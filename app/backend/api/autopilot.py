@@ -26,3 +26,26 @@ def set_autopilot(session_id: str, req: models.SetAutopilotRequest) -> models.Ba
         raise HTTPException(status_code=404, detail=str(e))
     except bt_session_service.InvalidSessionRequest as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/api/bt-sessions/{session_id}/decisions", response_model=models.SessionDecisions)
+def get_decisions(session_id: str, brief: bool = False) -> models.SessionDecisions:
+    """The strategy's decision records (entries, skips, exits) up to the session's cursor.
+    `brief` leaves out each record's inputs; fetch one in full below."""
+    try:
+        data = bt_session_service._read(session_id)
+    except bt_session_service.SessionNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return autopilot_service.session_decisions(session_id, data, brief=brief)
+
+
+@router.get("/api/bt-sessions/{session_id}/decisions/{decision_id}", response_model=models.DecisionRecord)
+def get_decision(session_id: str, decision_id: str) -> models.DecisionRecord:
+    try:
+        data = bt_session_service._read(session_id)
+    except bt_session_service.SessionNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    rec = autopilot_service.decision_record(session_id, data, decision_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"no decision {decision_id!r} at or before this session's cursor")
+    return rec

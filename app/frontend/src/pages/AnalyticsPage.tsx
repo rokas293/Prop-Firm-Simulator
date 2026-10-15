@@ -12,6 +12,7 @@ import { useAnalyticsSummary, useBtSessions, useRun, useStats, useTrades } from 
 import { MANUAL_ALL_SESSIONS_RUN_ID, manualRunId, type GroupStats, type PeriodBucket, type TradeRecord } from '../api/types'
 import AnalyticsTradesTable from '../analytics/AnalyticsTradesTable'
 import RrSimulatorCard from '../analytics/RrSimulatorCard'
+import RunCompareCard from '../analytics/RunCompareCard'
 import { AXIS_LINE_STYLE, AXIS_TICK_STYLE, TOOLTIP_CONTENT_STYLE } from '../chart/rechartsTheme'
 import { sessionDisplayName } from '../chart/sessionEnd'
 import KpiTile from '../components/KpiTile'
@@ -28,6 +29,7 @@ const SECTIONS = [
   { id: 'drawdown', label: 'Drawdown' },
   { id: 'rr', label: 'RR simulator' },
   { id: 'monte-carlo', label: 'Monte Carlo' },
+  { id: 'compare', label: 'Compare runs' },
   { id: 'trades', label: 'Trades' },
 ] as const
 
@@ -220,7 +222,7 @@ export default function AnalyticsPage() {
         <CsvExportMenu sessionId={scopeIsAll ? null : runId.replace(/^bt:/, '')} align="left" />
 
         <nav aria-label="Sections" className="ml-auto flex flex-wrap items-center gap-1">
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter((s) => s.id !== 'compare' || !scopeIsAll).map((s) => (
             <button
               key={s.id}
               type="button"
@@ -380,6 +382,16 @@ export default function AnalyticsPage() {
         {!empty && (
           <Section id="monte-carlo" title="Monte Carlo">
             <MonteCarloCard runId={runId} filters={tradeParams} />
+          </Section>
+        )}
+
+        {!scopeIsAll && (
+          <Section
+            id="compare"
+            title="Compare runs"
+            hint="Run the strategy engine over this session's window with up to four configs and compare them side by side. Any run can be opened as a replay."
+          >
+            <RunCompareCard sessionId={runId.replace(/^bt:/, '')} />
           </Section>
         )}
 

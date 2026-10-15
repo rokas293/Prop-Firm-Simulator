@@ -27,6 +27,8 @@ propbt/
                      # fed bars in batches; enforces execute-at-t+1. Shared by the offline
                      # backtest and Autopilot, so they are one computation
     backtester.py    # run_backtest = tag the frame, then step the engine until done
+    decisions.py     # DecisionLog: write-only record of what a strategy saw at each decision
+                     # (entry / skip / exit); attached or not, it changes no fill or number
   strategy/
     base.py          # Strategy interface: on_bar(state) -> orders
     session_open.py  # continuation + mean-reversion legs

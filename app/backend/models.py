@@ -5,7 +5,7 @@ so nothing downstream has to think about timezones again.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
@@ -512,6 +512,150 @@ class AutopilotState(BaseModel):
     rejections: int = 0
     slippage_ticks: int = 1
     commission_per_contract: float = 0.0
+    # G10b: how many decision records the run has written, by kind. The browser compares
+    # this across two saves to know a step produced a decision (pause on decision).
+    decisions: Dict[str, int] = Field(default_factory=lambda: {"entry": 0, "skip": 0, "exit": 0})
+
+
+class DecisionInput(BaseModel):
+    """One thing the strategy saw at a decision point (propbt/engine/decisions.py)."""
+    key: str
+    label: str
+    value: Optional[Union[float, str]] = None
+    unit: str = ""
+    used: bool = True                         # False: context the rule does not read
+
+
+class DecisionLevel(BaseModel):
+    key: str
+    label: str
+    price: float
+    role: str                                 # fair_value | swing | bos | sl | tp
+
+
+class DecisionExecution(BaseModel):
+    """What became of an entry decision: it fills at the NEXT bar's open, or is refused."""
+    status: str                               # pending | filled | rejected | cancelled
+    time: Optional[int] = None
+    price: Optional[float] = None
+    sl_price: Optional[float] = None
+    tp_price: Optional[float] = None
+    contracts: Optional[int] = None
+    reason: Optional[str] = None
+
+
+class DecisionExit(BaseModel):
+    entry_id: Optional[str] = None
+    exit_type: str
+    entry_price: Optional[float] = None
+    exit_price: float
+    points: Optional[float] = None
+    pnl_usd: Optional[float] = None
+
+
+class DecisionRecord(BaseModel):
+    """A strategy decision (entry / skip) or the exit of the position it opened,
+    written by the engine at the bar it was decided on."""
+    id: str
+    kind: str                                 # entry | skip | exit
+    leg: Optional[str] = None
+    session: Optional[str] = None
+    trading_day: Optional[str] = None
+    time: int                                 # the deciding bar's open time (unix s)
+    code: str
+    label: str
+    short: str
+    inputs: List[DecisionInput] = Field(default_factory=list)
+    levels: List[DecisionLevel] = Field(default_factory=list)
+    order: Optional[Dict[str, Union[float, int, str]]] = None
+    execution: Optional[DecisionExecution] = None
+    exit: Optional[DecisionExit] = None
+    trade_key: Optional[str] = None
+    trade_id: Optional[int] = None            # the journaled trade, once it has closed
+
+
+class SessionDecisions(BaseModel):
+    session_id: str
+    config_id: Optional[str] = None
+    config_label: Optional[str] = None
+    interrupted: bool = False
+    decisions: List[DecisionRecord] = Field(default_factory=list)
+
+
+class CompareVariantRequest(BaseModel):
+    """One strategy config to run over the window: a config file and the few knobs
+    that differ from it (see compare_service.OVERRIDES for the accepted keys)."""
+    label: Optional[str] = None
+    config_id: str
+    overrides: Dict[str, Union[float, int, str, bool]] = Field(default_factory=dict)
+
+
+class CompareRequest(BaseModel):
+    variants: List[CompareVariantRequest]
+    # The window defaults to the session's own: its first bar to the bar the cursor is
+    # on (never past it -- a compare must not show what the replay has not revealed).
+    from_time: Optional[int] = None
+    to_time: Optional[int] = None
+
+
+class CompareTrade(BaseModel):
+    entry_time: int
+    exit_time: int
+    side: str
+    leg: Optional[str] = None
+    session: Optional[str] = None
+    entry_price: float
+    exit_price: float
+    exit_type: str
+    pnl_usd: float
+    r_multiple: Optional[float] = None
+
+
+class CompareStats(BaseModel):
+    trades: int
+    wins: int
+    win_rate: Optional[float] = None          # None with no trades
+    expectancy_usd: Optional[float] = None
+    expectancy_r: Optional[float] = None
+    profit_factor: Optional[float] = None     # None with no losing trade
+    net_pnl_usd: float
+    max_drawdown_usd: float                   # peak-to-trough of the engine's per-bar equity
+    final_balance: float
+    rejections: int = 0
+    decisions: Dict[str, int] = Field(default_factory=dict)
+
+
+class CompareRun(BaseModel):
+    key: str                                  # "a" .. "d"
+    label: str
+    config_id: str
+    config_hash: str
+    overrides: Dict[str, Union[float, int, str, bool]] = Field(default_factory=dict)
+    summary: List[str] = Field(default_factory=list)
+    # passed | failed | in_progress (the engine's Combine verdict) | no_rules (practice account)
+    verdict: str
+    verdict_detail: Optional[str] = None
+    stats: CompareStats
+    equity: List[List[float]] = Field(default_factory=list)   # [unix s, equity], thinned for drawing
+    trades: List[CompareTrade] = Field(default_factory=list)
+    opened_session_id: Optional[str] = None   # the replay session this run was opened as
+
+
+class CompareWindow(BaseModel):
+    symbol: str
+    start: int                                # the first decision bar
+    end: int                                  # the last bar the run was fed
+    warmup_from: int
+    bars: int
+    start_balance: float
+
+
+class CompareResult(BaseModel):
+    id: str
+    session_id: str
+    created_at: str
+    window: CompareWindow
+    runs: List[CompareRun]
 
 
 class SetAutopilotRequest(BaseModel):

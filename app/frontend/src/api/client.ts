@@ -8,6 +8,8 @@ import type {
   BacktestSessionSummary,
   BrowserDrawingsImport,
   BrowserDrawingsImportResult,
+  CompareRequest,
+  CompareResult,
   CreateManualTradeRequest,
   CreateSessionRequest,
   DailyRiskPoint,
@@ -24,6 +26,8 @@ import type {
   RunMeta,
   RrSimulatorResponse,
   RunSummary,
+  DecisionRecord,
+  SessionDecisions,
   SessionDrawingsDoc,
   SetAutopilotRequest,
   SessionSetupOptions,
@@ -170,6 +174,17 @@ export const api = {
   getAutopilotConfigs: () => request<AutopilotConfigInfo[]>('/autopilot/configs'),
   setBtSessionAutopilot: (sessionId: string, body: SetAutopilotRequest) =>
     sendJson<BacktestSessionDetail, SetAutopilotRequest>(`/bt-sessions/${sessionId}/autopilot`, 'POST', body),
+  // G10b: the strategy's decision records (brief = without each record's inputs), one in full,
+  // and run compare (the engine offline over the session's window with 2-4 configs).
+  getBtSessionDecisions: (sessionId: string, brief = true) =>
+    request<SessionDecisions>(`/bt-sessions/${sessionId}/decisions`, { brief: brief ? 'true' : undefined }),
+  getBtSessionDecision: (sessionId: string, decisionId: string) =>
+    request<DecisionRecord>(`/bt-sessions/${sessionId}/decisions/${encodeURIComponent(decisionId)}`),
+  listCompares: (sessionId: string) => request<CompareResult[]>(`/bt-sessions/${sessionId}/compare`),
+  runCompare: (sessionId: string, body: CompareRequest) =>
+    sendJson<CompareResult, CompareRequest>(`/bt-sessions/${sessionId}/compare`, 'POST', body),
+  openCompareRun: (sessionId: string, compareId: string, key: string) =>
+    postRequest<BacktestSessionDetail>(`/bt-sessions/${sessionId}/compare/${compareId}/runs/${key}/replay`),
   // G8: the Analytics page's aggregates and RR simulator (any manual run id), and
   // the prop-rules modal's live status (`open_pnl` is the sim broker's float).
   getAnalyticsSummary: (runId: string, instrument?: string | null) =>

@@ -77,6 +77,7 @@ import {
   type WorkingOrder,
 } from '../chart/simBroker'
 import type { ContextMenuEntry } from '../components/ContextMenu'
+import type { BacktestSessionDetail, DecisionCounts, DecisionKind } from '../api/types'
 import { stepSpeed } from '../panels/ReplayControls'
 import MagnifierPanel from '../panels/MagnifierPanel'
 import PlaceOrderDialog from './PlaceOrderDialog'
@@ -93,6 +94,18 @@ import { DRAWING_SHORTCUTS, isTypingTarget } from '../keyboard/shortcuts'
 import TradePanel, { type PositionRow, type WorkingOrderRow } from './TradePanel'
 import PropRulesModal from './PropRulesModal'
 import PropOutcomeScreen from './PropOutcomeScreen'
+import DecisionPanel from './DecisionPanel'
+import {
+  grewKind,
+  levelsFor,
+  mergeLevelsByPrice,
+  newestOfKind,
+  pausedBy,
+  previousDecision,
+  visibleDecisions,
+  type DecisionFilters,
+  type PauseMode,
+} from '../chart/decisions'
 import TryAgainDialog from './TryAgainDialog'
 import SessionCompleteCard from './SessionCompleteCard'
 import { isSessionEnded, lastAllowedIndex, sessionDisplayName } from '../chart/sessionEnd'
@@ -119,6 +132,8 @@ import {
   useBtSession,
   useBtSessionTrades,
   useAutopilotConfigs,
+  useDecisionRecord,
+  useSessionDecisions,
   useBars,
   useCreateManualTrade,
   useAddTradeScreenshot,
@@ -152,6 +167,9 @@ import { AUTOPILOT_SAVE_WINDOW_MS, createPersistBatcher, type PersistBatcher } f
 import { fmtEtDateTime, fmtEtLongDate, fmtEtLongDateTime } from '../timeFormat'
 import { fmtPrice } from '../format'
 import { OPEN_ENTRY_ID, type OpenJournalEntry } from '../panels/journalEntry'
+
+// "Step to next decision": the gap between bars of the search (each bar also awaits its save).
+const SEEK_TICK_MS = 15
 
 // The journal drawer loads on first open, not in the entry chunk.
 const JournalPanel = lazy(() => import('../panels/JournalPanel'))
@@ -846,10 +864,29 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   const autopilotOnRef = useRef(false)
   autopilotOnRef.current = session?.autopilot?.enabled === true
   const batcherRef = useRef<PersistBatcher | null>(null)
+  // G10b: pause on decision. While it is armed, auto-play steps ONE bar per save and waits for
+  // the server's answer (the engine is the one that knows a decision was taken, so a batched
+  // save would let the cursor run past it); `pausedStepRef` holds the ticks that arrive meanwhile.
+  const pauseModeRef = useRef<PauseMode>('off')
+  pauseModeRef.current = prefs.pauseMode
+  const pausedStepRef = useRef(false)
+  // "Step to next decision": bar-by-bar, one awaited save each, until a decision of a kind that
+  // is switched on appears (or the replay's end, or another press of the button / Play).
+  const seekRef = useRef<{ hit: boolean } | null>(null)
+  const [seeking, setSeeking] = useState(false)
+  const endSeek = () => {
+    seekRef.current = null
+    setSeeking(false)
+  }
+  const decisionKindsRef = useRef<DecisionFilters>(prefs.decisionKinds)
+  decisionKindsRef.current = prefs.decisionKinds
+  const decisionCountsRef = useRef<DecisionCounts | null>(null)
+  const pendingPauseRef = useRef<{ kind: DecisionKind; count: number } | null>(null)
+  const [pauseNonce, setPauseNonce] = useState(0)
   const persist = (cursorTimeOverride?: number) => {
-    if (!session) return
+    if (!session) return undefined
     const cursorTime = cursorTimeOverride ?? cursorTimeRef.current
-    if (cursorTime === null) return
+    if (cursorTime === null) return undefined
     cursorTimeRef.current = cursorTime
     const held = Object.values(booksRef.current)
     if (session.discipline_lock && lockFloorRef.current === null && held.some((b) => b.position || b.workingOrders.length > 0)) {
@@ -873,6 +910,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
         }),
       )
       .catch(() => undefined)
+    return persistQueueRef.current as Promise<BacktestSessionDetail | undefined>
   }
 
   // Builds the journal request body from a closed trade -- shared by a
@@ -958,6 +996,8 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
 
   const advanceTo = async (newIndex: number) => {
     if (!session || !bars) return
+    // A decision-pausing step is waiting for its save: the next tick must not run under it.
+    if (pausedStepRef.current) return
     // end_date: never step past the last allowed bar. Reaching it ends playback.
     if (lastAllowedRef.current >= 0 && newIndex > lastAllowedRef.current) {
       newIndex = lastAllowedRef.current
@@ -1072,7 +1112,38 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     // last, rather than racing and possibly being silently overwritten.
     for (const trade of result.closedTrades) await journalClosedTrade(trade, trade.instrument)
     if (t !== undefined) {
-      if (autopilotOnRef.current && isPlayingRef.current) {
+      const seek = seekRef.current
+      if (seek || (autopilotOnRef.current && isPlayingRef.current && pauseModeRef.current !== 'off')) {
+        // One save per bar, answered before the next: pause the moment the engine decides.
+        batcherRef.current?.cancel()
+        pausedStepRef.current = true
+        try {
+          const detail = await persist(t)
+          const after = detail?.autopilot?.decisions
+          const kind = seek
+            ? grewKind(decisionCountsRef.current, after, decisionKindsRef.current)
+            : pausedBy(decisionCountsRef.current, after, pauseModeRef.current)
+          if (after) decisionCountsRef.current = after
+          if (kind && after && (seek || isPlayingRef.current)) {
+            // Stop NOW: the ref is what the interval's next tick reads, and the state it mirrors
+            // only changes at the next render (a tick in between would step past the decision).
+            isPlayingRef.current = false
+            setIsPlaying(false)
+            if (seek) {
+              seek.hit = true
+              endSeek()
+            }
+            // The decision to open is the newest of its kind once the list holds this many.
+            pendingPauseRef.current = { kind, count: after[kind] }
+            setPauseNonce((n) => n + 1)
+          }
+        } catch (e) {
+          if (seek) endSeek()
+          throw e
+        } finally {
+          pausedStepRef.current = false
+        }
+      } else if (autopilotOnRef.current && isPlayingRef.current) {
         // Remember where the cursor is now; the batcher's save reads the ref when it is sent.
         cursorTimeRef.current = t
         if (!batcherRef.current) batcherRef.current = createPersistBatcher(() => persist(), AUTOPILOT_SAVE_WINDOW_MS)
@@ -1115,26 +1186,98 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying])
   useEffect(() => () => batcherRef.current?.flush(), [])
+  // Pressing Play hands the replay back to the normal clock: a search for a decision ends.
+  useEffect(() => {
+    if (isPlaying && seekRef.current) endSeek()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying])
 
   useEffect(() => {
-    if (!isPlaying || !bars || bars.length === 0) return
+    if ((!isPlaying && !seeking) || !bars || bars.length === 0) return
     const id = setInterval(() => {
+      const seek = seekRef.current
+      // Paused by a decision (or anything else) since this interval was set up.
+      if (!seek && !isPlayingRef.current) return
       const prev = cursorIndexRef.current
       if (prev >= lastAllowedRef.current) {
         setIsPlaying(false)
+        if (seek) endSeek()
         return
       }
-      advanceTo(nextStepIndex(bars, prev, stepSeconds, lastAllowedRef.current))
-    }, 1000 / speed)
+      // A search for the next decision goes one base bar at a time (a decision is on a bar,
+      // never inside a step), and the save awaited in advanceTo holds the ticks meanwhile.
+      advanceTo(seek ? prev + 1 : nextStepIndex(bars, prev, stepSeconds, lastAllowedRef.current))
+    }, seeking ? SEEK_TICK_MS : 1000 / speed)
     return () => clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, bars, speed, stepSeconds])
+  }, [isPlaying, seeking, bars, speed, stepSeconds])
 
 
   // While the window swaps (bars briefly undefined) keep the logical cursor
   // time, never null: a null cursor means "no replay", which would reveal
   // every bar of the incoming window (look-ahead).
   const cursorTime = bars ? (bars[cursorIndex]?.time ?? null) : cursorTimeRef.current
+
+  // G10b: the strategy's decisions. The list is the server's (cut at its cursor); the chart is
+  // handed only those at or before THIS replay's cursor, of the kinds switched on, for the
+  // charted instrument.
+  const hasRun = !!session?.autopilot
+  const { data: decisionDoc } = useSessionDecisions(sessionId, hasRun)
+  const runSymbol = session?.autopilot?.symbol ?? null
+  useEffect(() => {
+    // The counts a save is compared against start from what the session last said.
+    if (session?.autopilot) decisionCountsRef.current = session.autopilot.decisions
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id, session?.autopilot?.enabled])
+  const visibleMarkers = useMemo(
+    () =>
+      prefs.showDecisions && runSymbol === activeInstrument
+        ? visibleDecisions(decisionDoc?.decisions ?? [], cursorTime, prefs.decisionKinds)
+        : [],
+    [prefs.showDecisions, prefs.decisionKinds, runSymbol, activeInstrument, decisionDoc, cursorTime],
+  )
+  const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(null)
+  const briefDecision = selectedDecisionId ? (visibleMarkers.find((d) => d.id === selectedDecisionId) ?? null) : null
+  const { data: fullDecision, isFetching: decisionFetching } = useDecisionRecord(
+    briefDecision ? sessionId : null,
+    briefDecision?.id ?? null,
+  )
+  // The brief record is the live one (its fill and trade link move); the full one adds the inputs.
+  const openDecision = briefDecision
+    ? fullDecision && fullDecision.id === briefDecision.id
+      ? { ...fullDecision, execution: briefDecision.execution, trade_key: briefDecision.trade_key, trade_id: briefDecision.trade_id, levels: briefDecision.levels }
+      : briefDecision
+    : null
+  const decisionLevelLines = useMemo(
+    () =>
+      openDecision
+        ? mergeLevelsByPrice(levelsFor(openDecision)).map((l) => ({
+            key: l.key,
+            role: l.role,
+            price: l.price,
+            text: `${l.label} ${fmtPrice(l.price, activeInstrument)}`,
+          }))
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [openDecision?.id, openDecision?.execution?.status, openDecision?.levels, activeInstrument],
+  )
+  // A marker that is no longer shown (its kind switched off, another session) closes its panel.
+  useEffect(() => {
+    if (selectedDecisionId && !briefDecision) setSelectedDecisionId(null)
+  }, [selectedDecisionId, briefDecision])
+  // The pause fired: open the decision that stopped the replay once the list has caught up.
+  useEffect(() => {
+    const pending = pendingPauseRef.current
+    if (!pending) return
+    const list = decisionDoc?.decisions ?? []
+    // A list fetched before the step does not have the new decision yet: wait for the one that does.
+    if (list.filter((d) => d.kind === pending.kind).length < pending.count) return
+    const rec = newestOfKind(list, pending.kind, cursorTime)
+    if (!rec) return
+    pendingPauseRef.current = null
+    setSelectedDecisionId(rec.id)
+    setToast(`Paused: ${rec.label}`)
+  }, [pauseNonce, decisionDoc, cursorTime])
 
   // What the chart is built from (null until the feed has loaded: it draws nothing).
   const replayFeed = useMemo(() => (bars && bars.length > 0 ? { feed: bars, cursorIndex } : null), [bars, cursorIndex])
@@ -1985,6 +2128,53 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     handleCursorIndexChange(prevStepIndex(bars, cursorIndexRef.current, stepSeconds, minIndex))
   }
 
+  // G10b: step to the next / previous Autopilot decision. Only a session with an Autopilot run
+  // has decisions. Forward is a search the engine answers (the client has not seen a bar past
+  // the cursor): bar by bar until a decision of a kind that is switched on appears. Back goes
+  // to one already revealed, and obeys the rewind rules exactly as the step-back button does.
+  const hasDecisionRun = !!session?.autopilot
+  const stepToNextDecision = () => {
+    if (seekRef.current) {
+      endSeek() // the same key again stops the search
+      return
+    }
+    if (!bars || !session?.autopilot || lastAllowedRef.current < 0 || cursorIndexRef.current >= lastAllowedRef.current) return
+    isPlayingRef.current = false
+    setIsPlaying(false)
+    // A save the batcher still holds carries the cursor; send it before the search starts.
+    batcherRef.current?.flush()
+    seekRef.current = { hit: false }
+    setSeeking(true)
+  }
+  const stepToPreviousDecision = () => {
+    if (!bars || !session?.autopilot) return
+    if (session.account.prop_ruleset) {
+      setOrderNotice(PROP_REWIND_MESSAGE)
+      return
+    }
+    const rec = previousDecision(decisionDoc?.decisions ?? [], cursorTimeRef.current, decisionKindsRef.current)
+    if (!rec) {
+      setToast('No earlier decision to go back to')
+      return
+    }
+    const target = lastIndexAtOrBefore(bars, rec.time)
+    if (target < 0) {
+      setToast('That decision is before the bars loaded: step back first')
+      return
+    }
+    if (session.discipline_lock && target < minIndex && lockFloorRef.current !== null) {
+      setOrderNotice(REWIND_BLOCKED_MESSAGE)
+      return
+    }
+    if (target < minIndex) {
+      setOrderNotice(target < autopilotFloorIndex ? AUTOPILOT_REWIND_MESSAGE : REWIND_BLOCKED_MESSAGE)
+      return
+    }
+    setIsPlaying(false)
+    setSelectedDecisionId(rec.id)
+    handleCursorIndexChange(target)
+  }
+
   // The chart's timeframe: the cursor and the broker are untouched; the chart reloads
   // its history for the new candle size, cut at the cursor, and keeps the camera in time
   // (ChartKL's timeframe-switch view).
@@ -2152,6 +2342,8 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     sessionGranularityDown: () => handleStepSizeChange(shiftTimeframe(stepSize, -1)),
     sessionStep: stepForward,
     sessionStepBack: stepBack,
+    sessionNextDecision: hasDecisionRun ? stepToNextDecision : undefined,
+    sessionPrevDecision: hasDecisionRun ? stepToPreviousDecision : undefined,
     sessionPlayPause: () => setIsPlaying((v) => !v),
     sessionSpeedUp: () => setSpeed((s) => stepSpeed(s, 1)),
     sessionSpeedDown: () => setSpeed((s) => stepSpeed(s, -1)),
@@ -2235,6 +2427,15 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
               ? AUTOPILOT_REWIND_MESSAGE
               : undefined,
           canStepForward: !!bars && cursorIndex < lastAllowed,
+          decisionSteps: hasDecisionRun
+            ? {
+                onPrev: stepToPreviousDecision,
+                onNext: stepToNextDecision,
+                canNext: !!bars && (seeking || cursorIndex < lastAllowed),
+                searching: seeking,
+                prevBlockedReason: session.account.prop_ruleset ? PROP_REWIND_MESSAGE : undefined,
+              }
+            : undefined,
           stepSize,
           onStepSizeChange: handleStepSizeChange,
           autoPlay: isPlaying,
@@ -2246,6 +2447,14 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
             busy: setAutopilot.isPending,
             error: autopilotError,
             blockedReason: session.status === 'archived' ? 'This session is archived.' : undefined,
+            decisions: {
+              show: prefs.showDecisions,
+              onShowChange: prefs.setShowDecisions,
+              kinds: prefs.decisionKinds,
+              onKindsChange: prefs.setDecisionKinds,
+              pause: prefs.pauseMode,
+              onPauseChange: prefs.setPauseMode,
+            },
             onSwitch: (enabled, configId) => {
               setAutopilotError(null)
               setIsPlaying(false)
@@ -2354,6 +2563,13 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
             indicators={indicators}
             sessionBands={chartBands}
             newsEvents={newsEvents}
+            decisions={visibleMarkers}
+            selectedDecisionId={selectedDecisionId}
+            decisionLevels={decisionLevelLines}
+            onDecisionClick={(id) => {
+              setIsPlaying(false)
+              setSelectedDecisionId(id)
+            }}
             prefs={indicatorPrefs}
             loading={barsFetching}
             preserveViewOnWindowChange
@@ -2388,6 +2604,15 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
             candleType={prefs.candleType}
             drawingScope={{ sessionId: session.id, showShared: sharedVisible }}
           />
+          {openDecision && (
+            <DecisionPanel
+              record={openDecision}
+              instrument={activeInstrument}
+              loading={decisionFetching && openDecision.inputs.length === 0}
+              onClose={() => setSelectedDecisionId(null)}
+              onOpenTrade={openTradeInJournal}
+            />
+          )}
           {/* Transient messages float over the chart's upper edge (clear of the
               volume pane and time axis) so they never shift the chart's size: why an order
               was refused, the resolved Combine, and the session-complete state. */}
@@ -2409,7 +2634,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
                 </p>
               )}
               {toast && (
-                <p className="pointer-events-auto rounded bg-surface-2 px-3 py-2 text-xs tabular-nums text-text shadow-lg" role="status">
+                <p className="propbt-fade-in pointer-events-auto rounded bg-surface-2 px-3 py-2 text-xs tabular-nums text-text shadow-lg" role="status">
                   {toast}
                 </p>
               )}

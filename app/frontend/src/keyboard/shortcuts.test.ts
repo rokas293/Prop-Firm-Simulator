@@ -170,6 +170,15 @@ describe('session hotkeys', () => {
     expect(sessionHotkeyAction(keyEvent({ key: '[', code: 'BracketLeft' }))).toBe('sessionSpeedDown')
   })
 
+  it('Shift+. / Shift+, are the decision steps; the plain keys stay the bar steps', () => {
+    expect(sessionHotkeyAction(keyEvent({ key: '>', code: 'Period', shiftKey: true }))).toBe('sessionNextDecision')
+    expect(sessionHotkeyAction(keyEvent({ key: '<', code: 'Comma', shiftKey: true }))).toBe('sessionPrevDecision')
+    expect(sessionHotkeyAction(keyEvent({ key: '.', code: 'Period' }))).toBe('sessionStep')
+    expect(sessionHotkeyAction(keyEvent({ key: ',', code: 'Comma' }))).toBe('sessionStepBack')
+    // Never with a browser chord.
+    expect(sessionHotkeyAction(keyEvent({ key: '>', code: 'Period', shiftKey: true, ctrlKey: true }))).toBeNull()
+  })
+
   it('every session hotkey is in the registry (so it reaches the "?" overlay)', () => {
     for (const id of SESSION_SHORTCUT_IDS) {
       const def = SHORTCUTS.find((s) => s.id === id)

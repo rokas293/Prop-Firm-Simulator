@@ -34,6 +34,7 @@ status "error" instead of carrying on from a state it cannot account for.
 """
 from __future__ import annotations
 
+import copy
 import dataclasses
 import datetime as dt
 import hashlib
@@ -50,6 +51,7 @@ from app.backend import models
 from app.backend.services import bar_service, prop_presets
 from app.backend.services import bt_session_service as bts
 from propbt.config import CONFIG_DIR, PropRulesConfig, load_contracts, load_execution, load_sessions
+from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill, FillType
 from propbt.engine.stepper import EngineStepper
 from propbt.reporting import run_bundle as rb
@@ -61,6 +63,7 @@ from propbt.strategy.session_open import SessionOpenRunConfig, parse_session_ope
 SUPPORTED_LEGS = ("continuation", "mean_reversion")
 TERMINAL = ("failed", "passed", "error")
 EQUITY_FILE = "autopilot_equity.jsonl"
+DECISIONS_FILE = "decisions.jsonl"
 
 # A practice account has no rules to be judged by; the engine still needs a tracker,
 # so it gets one that can never trip (the bot is then limited only by the cap, if any).
@@ -187,9 +190,10 @@ def _sessions_cfg():
     return load_sessions()
 
 
-def _new_strategy(ap: dict):
-    """A FRESH strategy: legs keep per-session state that must not carry over."""
-    return build_combined_strategy_factory(_run_cfg(ap), _sessions_cfg(), None)()
+def _new_strategy(ap: dict, decisions: Optional[DecisionLog] = None):
+    """A FRESH strategy: legs keep per-session state that must not carry over. The run's
+    decision log (write-only) is shared by every strategy the run attaches."""
+    return build_combined_strategy_factory(_run_cfg(ap), _sessions_cfg(), None, recorder=decisions)()
 
 
 # ----------------------------------------------------------------------------
@@ -199,6 +203,7 @@ def _new_strategy(ap: dict):
 @dataclass
 class _Live:
     stepper: EngineStepper
+    decisions: DecisionLog
     rows_written: int = 0       # equity_log rows already in autopilot_equity.jsonl
     fills_seen: int = 0         # engine fills already looked at for closed trades
 
@@ -239,11 +244,11 @@ def _ts(t: int) -> pd.Timestamp:
     return pd.Timestamp(t, unit="s", tz="UTC")
 
 
-def _new_stepper(data: dict, ap: dict, trading_start: Optional[pd.Timestamp]) -> EngineStepper:
+def _new_stepper(data: dict, ap: dict, trading_start: Optional[pd.Timestamp], decisions: DecisionLog) -> EngineStepper:
     return EngineStepper(
         symbol=ap["symbol"], contracts=_contracts(), prop_rules_config=engine_config(data),
         sessions_config=_sessions_cfg(), slippage_ticks=int(ap["slippage_ticks"]),
-        strategy=None, trading_start_ts=trading_start,
+        strategy=None, trading_start_ts=trading_start, decisions=decisions,
     )
 
 
@@ -292,6 +297,82 @@ def _rewrite_equity(session_id: str, live: _Live) -> None:
     log = live.stepper.equity_log
     path.write_text("".join(_row_json(r) + "\n" for r in log), encoding="utf-8")
     live.rows_written = len(log)
+
+
+# ---- decision records ---------------------------------------------------------------
+# One JSON object per line. A record is written when it is made and again whenever the
+# broker completes it (the fill, a rejection, the exit); the last line for an id wins.
+
+def _decisions_path(session_id: str) -> Path:
+    return bts._session_dir(session_id) / DECISIONS_FILE
+
+
+def _flush_decisions(session_id: str, live: _Live) -> None:
+    changed = live.decisions.drain_dirty()
+    if not changed:
+        return
+    with open(_decisions_path(session_id), "a", encoding="utf-8") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in changed))
+
+
+def _rewrite_decisions(session_id: str, live: _Live) -> None:
+    live.decisions.drain_dirty()
+    _decisions_path(session_id).write_text(
+        "".join(json.dumps(r) + "\n" for r in live.decisions.records), encoding="utf-8")
+
+
+def read_decision_records(session_id: str) -> List[dict]:
+    """The run's stored records, in the order they were decided."""
+    path = _decisions_path(session_id)
+    if not path.exists():
+        return []
+    by_id: Dict[str, dict] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line:
+            rec = json.loads(line)
+            by_id[rec["id"]] = rec
+    return list(by_id.values())
+
+
+def session_decisions(session_id: str, data: dict, brief: bool = False) -> models.SessionDecisions:
+    """What the run decided so far, as of the session's cursor. The engine can only have
+    consumed bars <= the cursor, so nothing later exists; the cut here is belt and braces,
+    and a fill stamped past the cursor is shown as still pending, never as known.
+    `brief` leaves out each record's `inputs` (the chart only needs the marker); one
+    record's full form is `decision_record`."""
+    ap = data.get("autopilot")
+    if not ap:
+        return models.SessionDecisions(session_id=session_id)
+    if not _decisions_path(session_id).exists():
+        # A run from before decision records existed: replaying the stored run writes them
+        # (the same rebuild a restart does), so its markers appear without a further step.
+        _live_for(session_id, copy.deepcopy(data))
+    cursor = int(data["cursor_time"])
+    trade_ids = {t.get("trade_key"): t["trade_id"] for t in bts._read_trades(session_id) if t.get("trade_key")}
+    out: List[models.DecisionRecord] = []
+    for rec in read_decision_records(session_id):
+        if rec["time"] > cursor:
+            continue
+        ex = rec.get("execution")
+        if ex and ex.get("time") is not None and ex["time"] > cursor:
+            rec = {**rec, "execution": {"status": "pending"}, "trade_key": None}
+        item = models.DecisionRecord.model_validate(rec)
+        item.trade_id = trade_ids.get(rec.get("trade_key"))
+        if brief:
+            item.inputs = []
+        out.append(item)
+    return models.SessionDecisions(
+        session_id=session_id, config_id=ap["config_id"], config_label=ap["config_label"],
+        interrupted=bool(ap.get("interrupted")), decisions=out,
+    )
+
+
+def decision_record(session_id: str, data: dict, decision_id: str) -> Optional[models.DecisionRecord]:
+    """One record in full (inputs included), or None when it does not exist yet."""
+    for rec in session_decisions(session_id, data).decisions:
+        if rec.id == decision_id:
+            return rec
+    return None
 
 
 # ---- trades ------------------------------------------------------------------
@@ -406,6 +487,7 @@ def _refresh_block(data: dict, live: _Live, cursor_ts: Optional[pd.Timestamp] = 
     ap["bot_balance"] = float(stepper.portfolio.balance)
     ap["slippage_ticks"] = int(ap["slippage_ticks"])
     ap["rejections"] = len(stepper.rejections)
+    ap["decisions"] = live.decisions.counts()
     last = stepper.equity_log[-1] if stepper.equity_log else None
     ap["daily_locked"] = bool(last.daily_locked) if last else False
     if stepper.last_held_ts is not None:
@@ -462,7 +544,8 @@ def _rebuild(session_id: str, data: dict) -> _Live:
     end = _ts(ap["processed_to"])
     start = _ts(ap["warmup_from"])
     first = frame.index.searchsorted(start, side="left")
-    stepper = _new_stepper(data, ap, _ts(ap["trading_start"]))
+    log = DecisionLog()
+    stepper = _new_stepper(data, ap, _ts(ap["trading_start"]), log)
 
     events: List[Tuple[int, str]] = []
     for i, seg in enumerate(ap["segments"]):
@@ -471,7 +554,7 @@ def _rebuild(session_id: str, data: dict) -> _Live:
         if seg["off_time"] is not None:
             events.append((seg["off_time"], "off"))
 
-    stepper.set_strategy(_new_strategy(ap))
+    stepper.set_strategy(_new_strategy(ap, log))
     held_to: Optional[pd.Timestamp] = None
     cursor_frame = frame.iloc[first:]
     for t, kind in events:
@@ -481,15 +564,15 @@ def _rebuild(session_id: str, data: dict) -> _Live:
         stepper.run()
         if kind == "off":
             stepper.set_strategy(None)
-            stepper.broker.cancel_pending(ap["symbol"])
+            log.cancel(stepper.broker.cancel_pending(ap["symbol"]))
         else:
-            stepper.set_strategy(_new_strategy(ap))
+            stepper.set_strategy(_new_strategy(ap, log))
     stepper.append(_reveal(cursor_frame, held_to, end))
     stepper.run()
     if not ap["segments"] or ap["segments"][-1]["off_time"] is not None or ap["status"] in TERMINAL:
         stepper.set_strategy(None)
 
-    live = _Live(stepper, fills_seen=len(stepper.portfolio.fills))
+    live = _Live(stepper, log, fills_seen=len(stepper.portfolio.fills))
     return live
 
 
@@ -530,6 +613,7 @@ def _live_for(session_id: str, data: dict) -> Optional[_Live]:
         _fail(data, f"the stored run does not rebuild to what was journaled: {problem}")
         return None
     _rewrite_equity(session_id, live)
+    _rewrite_decisions(session_id, live)
     _LIVE[key] = live
     return live
 
@@ -568,6 +652,7 @@ def advance(session_id: str, data: dict, cursor: int) -> int:
         live.stepper.run()
         n = _journal_new_trades(session_id, data, live)
         _flush_equity(session_id, live)
+        _flush_decisions(session_id, live)
         _refresh_block(data, live)
         if n:
             # The balance moves only when a trade closes (entries carry no commission).
@@ -597,7 +682,10 @@ def _check_session_can_run(data: dict) -> None:
         )
 
 
-def _enable(session_id: str, data: dict, config_id: Optional[str]) -> None:
+def _enable(
+    session_id: str, data: dict, config_id: Optional[str],
+    config_text: Optional[str] = None, config_label: Optional[str] = None,
+) -> None:
     _check_session_can_run(data)
     ap = data.get("autopilot")
     cursor = int(data["cursor_time"])
@@ -614,7 +702,9 @@ def _enable(session_id: str, data: dict, config_id: Optional[str]) -> None:
     if ap is None:
         if not config_id:
             raise bts.InvalidSessionRequest("choose a strategy config to start Autopilot")
-        snap = _snapshot(config_id, _config_text(config_id))
+        snap = _snapshot(config_id, config_text if config_text is not None else _config_text(config_id))
+        if config_label:
+            snap["config_label"] = config_label
         if snap["symbol"] not in data["assets"]:
             raise bts.InvalidSessionRequest(
                 f"Autopilot cannot start: {config_id}.yaml trades {snap['symbol']}, "
@@ -637,16 +727,19 @@ def _enable(session_id: str, data: dict, config_id: Optional[str]) -> None:
         }
         data["autopilot"] = ap
         try:
-            stepper = _new_stepper(data, ap, start)
-            stepper.set_strategy(_new_strategy(ap))
+            log = DecisionLog()
+            stepper = _new_stepper(data, ap, start, log)
+            stepper.set_strategy(_new_strategy(ap, log))
             # warm-up history, then the activation bar itself: it is revealed whole, so the bot may
             # decide on its close (and fill at the next bar's open, when the cursor gets there).
             stepper.append(_reveal(frame.iloc[frame.index.searchsorted(warm_from, side="left"):], None, start))
             stepper.run()
-            live = _Live(stepper)
+            live = _Live(stepper, log)
             _LIVE[_key(session_id)] = live
             _equity_path(session_id).write_text("", encoding="utf-8")
+            _decisions_path(session_id).write_text("", encoding="utf-8")
             _flush_equity(session_id, live)
+            _flush_decisions(session_id, live)
             n = _journal_new_trades(session_id, data, live)
             _refresh_block(data, live)
             ap["trades"] = n
@@ -654,6 +747,7 @@ def _enable(session_id: str, data: dict, config_id: Optional[str]) -> None:
         except Exception:
             forget(session_id)
             _equity_path(session_id).unlink(missing_ok=True)
+            _decisions_path(session_id).unlink(missing_ok=True)
             raise
         return
 
@@ -672,7 +766,7 @@ def _enable(session_id: str, data: dict, config_id: Optional[str]) -> None:
     live = _live_for(session_id, data)
     if live is None:
         raise bts.InvalidSessionRequest(f"Autopilot could not be resumed: {ap.get('status_detail')}")
-    live.stepper.set_strategy(_new_strategy(ap))
+    live.stepper.set_strategy(_new_strategy(ap, live.decisions))
     ap["segments"].append({"on_time": ap["processed_to"], "off_time": None})
     ap["interrupted"] = True
     ap["enabled"] = True
@@ -689,7 +783,8 @@ def _disable(session_id: str, data: dict) -> None:
     if live is None:
         return
     live.stepper.set_strategy(None)
-    live.stepper.broker.cancel_pending(ap["symbol"])
+    live.decisions.cancel(live.stepper.broker.cancel_pending(ap["symbol"]))
+    _flush_decisions(session_id, live)
     if ap["segments"] and ap["segments"][-1]["off_time"] is None:
         ap["segments"][-1]["off_time"] = ap["processed_to"]
     ap["enabled"] = False
@@ -704,6 +799,18 @@ def set_enabled(session_id: str, req: models.SetAutopilotRequest) -> models.Back
         _enable(session_id, data, req.config_id)
     else:
         _disable(session_id, data)
+    data["updated_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    bts._write(session_id, data)
+    return models.BacktestSessionDetail.model_validate(data)
+
+
+@bts._serialised
+def start_with_config(session_id: str, config_id: str, config_text: str, label: str) -> models.BacktestSessionDetail:
+    """Switch Autopilot on for a fresh session with an explicit config text (a compare
+    variant: a stored config file with a few knobs changed), recorded as `label`.
+    Server-side only: the public request carries a config id, never config text."""
+    data = bts._read(session_id)
+    _enable(session_id, data, config_id, config_text=config_text, config_label=label)
     data["updated_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
     bts._write(session_id, data)
     return models.BacktestSessionDetail.model_validate(data)

@@ -17,6 +17,7 @@ import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
 from propbt.engine.broker import Rejection
+from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill
 from propbt.engine.prop_rules import CombineResult
 from propbt.engine.stepper import EngineStepper, EquityLogRow  # noqa: F401 -- EquityLogRow is re-exported
@@ -41,6 +42,7 @@ def run_backtest(
     sessions_config: SessionsConfig,
     slippage_ticks: int = 1,
     trading_start_ts: Optional[pd.Timestamp] = None,
+    decisions: Optional[DecisionLog] = None,
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading
     actually starts (e.g. a Combine attempt wants swing/consolidation/fair-
@@ -48,11 +50,15 @@ def run_backtest(
     skipped entirely -- no fills, no prop-rule tracking, no strategy calls
     -- but they still count as `history` once trading does start, since
     that's legitimate already-happened market data, not a look-ahead.
+
+    `decisions`, if given, is a recorder the stepper completes as it goes
+    (propbt/engine/decisions.py); the strategy's legs write into it only if they
+    were built with the same log. It changes no fill, order or number.
     """
     stepper = EngineStepper(
         symbol=symbol, contracts=contracts, prop_rules_config=prop_rules_config,
         sessions_config=sessions_config, slippage_ticks=slippage_ticks,
-        strategy=strategy, trading_start_ts=trading_start_ts,
+        strategy=strategy, trading_start_ts=trading_start_ts, decisions=decisions,
     )
     stepper.append(df)
     stepper.run()

@@ -43,6 +43,16 @@ import {
 } from './sessionOverlay'
 import { buildNewsMarkerOverlays, ensureNewsMarkerOverlayRegistered, NEWS_MARKER_GROUP } from './newsOverlay'
 import {
+  DECISION_GROUP,
+  DECISION_LEVEL_GROUP,
+  buildDecisionLevelOverlays,
+  buildDecisionMarkerOverlays,
+  decisionMarkerLift,
+  ensureDecisionOverlaysRegistered,
+  type DecisionMarkerSpec,
+} from './decisionOverlay'
+import { planLabels, type LabelCandidate } from '../decisions'
+import {
   cameraRestoreIndex,
   captureTimeframeAnchor,
   captureViewAnchor,
@@ -76,9 +86,11 @@ import { KL_HEIKIN_ASHI, ensureHeikinAshiRegistered, setHeikinAshiColors } from 
 import { KL_DEFAULT_INDICATOR_LINES, ON_ACCENT_DARK, ON_ACCENT_LIGHT, useThemeStore, useThemeBase, type ThemeColors, type ThemeBase } from '../../state/themeStore'
 import { MIN_TEXT_CONTRAST, ensureContrast, ensureTextVariant, pickOnAccent } from '../../state/contrast'
 import { useIndicatorStore, type ColorableIndicatorKey, type IndicatorPrefs } from '../../state/indicatorStore'
-import type { Bar, IndicatorPoint, NewsEvent, TradeRecord } from '../../api/types'
+import type { Bar, DecisionRecord, IndicatorPoint, NewsEvent, TradeRecord } from '../../api/types'
 
 const NO_NEWS_EVENTS: NewsEvent[] = []
+const NO_DECISIONS: DecisionRecord[] = []
+const NO_DECISION_LEVELS: DecisionLevelLine[] = []
 import { filterBarsForReplay, filterTradesForReplay, type ReplayTradeView } from '../replay'
 import { computeMeasure, formatDuration, type MeasurePoint, type MeasureResult } from '../measure'
 import LoadingBar from '../../components/LoadingBar'
@@ -166,6 +178,13 @@ interface ChartKLProps {
   // The economic calendar's scheduled events (G7): when and what only, drawn when
   // prefs.newsEvents is on. May lie ahead of the cursor; carries no outcome.
   newsEvents?: NewsEvent[]
+  // FXR_V2_SPEC.md section 8 (G10b): the strategy's decisions to mark, ALREADY cut at the replay
+  // cursor and to the kinds switched on (chart/decisions.ts visibleDecisions); a marker sits on
+  // the candle its time falls in. The open one's levels draw as lines.
+  decisions?: DecisionRecord[]
+  selectedDecisionId?: string | null
+  decisionLevels?: DecisionLevelLine[]
+  onDecisionClick?: (id: string) => void
   prefs: IndicatorPrefs
   // All-trades bracket density (PART_A_REVISED_klinecharts.md parity audit
   // -- ported from PriceChart.tsx's TradeBracketPrimitive/Brackets toolbar,
@@ -303,6 +322,14 @@ interface ChartKLProps {
   // predates sessions -- locked and read-only. Unset (the automated-run review): the
   // per-instrument set, as before.
   drawingScope?: { sessionId: string; showShared: boolean } | null
+}
+
+// A horizontal line for the open decision panel: the levels the strategy saw or set.
+export interface DecisionLevelLine {
+  key: string
+  role: string
+  price: number
+  text: string
 }
 
 // The 1-minute bars a replay chart is built from, and how far the cursor is
@@ -568,6 +595,10 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     indicators,
     sessionBands,
     newsEvents = NO_NEWS_EVENTS,
+    decisions = NO_DECISIONS,
+    selectedDecisionId = null,
+    decisionLevels = NO_DECISION_LEVELS,
+    onDecisionClick,
     prefs,
     bracketDensity = 'auto',
     loading = false,
@@ -784,6 +815,14 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   sessionBandsRef.current = sessionBands
   const newsEventsRef = useRef(newsEvents)
   newsEventsRef.current = newsEvents
+  const decisionsRef = useRef(decisions)
+  decisionsRef.current = decisions
+  const selectedDecisionIdRef = useRef(selectedDecisionId)
+  selectedDecisionIdRef.current = selectedDecisionId
+  const decisionLevelsRef = useRef(decisionLevels)
+  decisionLevelsRef.current = decisionLevels
+  const onDecisionClickRef = useRef(onDecisionClick)
+  onDecisionClickRef.current = onDecisionClick
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
   const bracketDensityRef = useRef(bracketDensity)
@@ -816,6 +855,93 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   const rightMarginBars = (chart: Chart) => {
     const px = effectiveRightMarginPx(chart)
     return px ? Math.ceil(px / Math.max(1, chart.getBarSpace().bar)) : 0
+  }
+
+  // The strategy's decision markers and the open decision's level lines (G10b). Markers ride
+  // above the candle their time falls in; labels are laid out for what is on screen right now
+  // (planLabels), so this also runs when the view scrolls or zooms.
+  const rebuildDecisionOverlaysRef = useRef<() => void>(() => {})
+  rebuildDecisionOverlaysRef.current = () => {
+    const chart = chartRef.current
+    withReadyChart(chart, loadedBarsRef.current.length > 0, (chart) => {
+      chart.removeOverlay({ groupId: DECISION_GROUP })
+      chart.removeOverlay({ groupId: DECISION_LEVEL_GROUP })
+      const recs = decisionsRef.current
+      const lines = decisionLevelsRef.current
+      if (recs.length === 0 && lines.length === 0) {
+        if (containerRef.current) containerRef.current.dataset.decisionMarkers = '[]'
+        return
+      }
+      const base = baseRef.current
+      const colors = colorsRef.current
+      const data = chart.getDataList()
+      const toCandleMs = (t: number) => snapToChart(t) * 1000
+      const highAt = (ms: number): number | null => {
+        let lo = 0
+        let hi = data.length - 1
+        let found = -1
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1
+          if (data[mid].timestamp <= ms) {
+            found = mid
+            lo = mid + 1
+          } else hi = mid - 1
+        }
+        return found < 0 ? null : data[found].high
+      }
+      const width = containerRef.current?.clientWidth ?? 0
+      const stamps = recs.map((r) => toCandleMs(r.time))
+      const highs = stamps.map(highAt)
+      const px = recs.length
+        ? (chart.convertToPixel(
+            stamps.map((timestamp, i) => ({ timestamp, value: highs[i] ?? 0 })),
+            { paneId: 'candle_pane' },
+          ) as Array<{ x?: number; y?: number }>)
+        : []
+      const stacks = new Map<number, number>()
+      const specs: DecisionMarkerSpec[] = []
+      const candidates: LabelCandidate[] = []
+      const shown: Array<[string, string, number, number]> = []
+      recs.forEach((r, i) => {
+        const x = px[i]?.x
+        const high = highs[i]
+        if (x === undefined || high === null || x < -24 || x > width + 24) return
+        const stack = stacks.get(stamps[i]) ?? 0
+        stacks.set(stamps[i], stack + 1)
+        const selected = r.id === selectedDecisionIdRef.current
+        specs.push({
+          id: r.id, kind: r.kind, timestamp: stamps[i], anchorPrice: high, stack, selected, text: '', side: 'right',
+        })
+        candidates.push({
+          id: r.id, kind: r.kind, x, selected, time: r.time,
+          full: r.kind === 'skip' ? r.short : r.label, short: r.short,
+        })
+        shown.push([r.id, r.kind, Math.round(x), Math.round((px[i]?.y ?? 0) - decisionMarkerLift(stack))])
+      })
+      // What is on screen, for the click-through (pixel positions in the chart's own box).
+      if (containerRef.current) containerRef.current.dataset.decisionMarkers = JSON.stringify(shown)
+      const { labels } = planLabels(candidates, width)
+      for (const spec of specs) {
+        const l = labels.get(spec.id)
+        if (l) {
+          spec.text = l.text
+          spec.side = l.side
+        }
+      }
+      const overlays: OverlayCreate[] = buildDecisionMarkerOverlays(
+        specs,
+        { bg: base.bg, text: base.text, textMuted: base.textMuted, accent: colors.accent },
+        (id) => onDecisionClickRef.current?.(id),
+      )
+      if (lines.length > 0) {
+        overlays.push(
+          ...buildDecisionLevelOverlays(lines, anchorSec() * 1000, {
+            bg: base.bg, text: base.text, textMuted: base.textMuted, warning: base.warning, positive: colors.positive,
+          }),
+        )
+      }
+      if (overlays.length > 0) chart.createOverlay(overlays)
+    })
   }
 
   const rebuildOverlaysRef = useRef<() => void>(() => {})
@@ -871,6 +997,8 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
       if (entryExit.length > 0 || selected.length > 0 || brackets.length > 0) {
         chart.createOverlay([...entryExit, ...selected, ...brackets])
       }
+      // The scroll/zoom and every cursor step land here: keep the decision labels in step.
+      rebuildDecisionOverlaysRef.current()
     })
   }
 
@@ -1329,6 +1457,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     ensureHeikinAshiRegistered()
     ensureSessionBandOverlayRegistered()
     ensureNewsMarkerOverlayRegistered()
+    ensureDecisionOverlaysRegistered()
     ensurePositionToolOverlayRegistered()
     ensureOrderLabelOverlayRegistered()
     if (!containerRef.current) return
@@ -1911,6 +2040,11 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   useEffect(() => {
     rebuildSessionOverlaysRef.current()
   }, [sessionBands, newsEvents, prefs])
+
+  // The strategy's decisions (G10b): a different set, a different selection or its levels.
+  useEffect(() => {
+    rebuildDecisionOverlaysRef.current()
+  }, [decisions, selectedDecisionId, decisionLevels, colors, base])
 
   // Replay cursor moved (Phase A4): reslice the already-fetched bars
   // rather than treating it as a fresh window -- resetData() is v10's only

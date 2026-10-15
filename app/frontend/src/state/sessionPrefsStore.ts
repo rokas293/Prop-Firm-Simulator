@@ -8,6 +8,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { KLCandleType } from '../chart/kl/ChartKL'
 import type { BalanceBasis } from '../chart/orderTicket'
+import { ALL_DECISION_KINDS, type DecisionFilters, type PauseMode } from '../chart/decisions'
 
 export const PANEL_MIN_HEIGHT = 96
 export const PANEL_DEFAULT_HEIGHT = 192
@@ -37,6 +38,14 @@ interface SessionPrefsState {
   setPanelHeight: (h: number) => void
   panelTab: TradePanelTab
   setPanelTab: (t: TradePanelTab) => void
+  // G10b: the strategy's decisions on the chart (Autopilot): which kinds, and whether
+  // auto-play stops at each entry / skip so it can be studied.
+  showDecisions: boolean
+  setShowDecisions: (v: boolean) => void
+  decisionKinds: DecisionFilters
+  setDecisionKinds: (k: DecisionFilters) => void
+  pauseMode: PauseMode
+  setPauseMode: (m: PauseMode) => void
   // The Place Order dialog's balance basis (FXR_V2_SPEC.md 3.5): what a risk
   // percentage is a percentage OF. Remembered between orders.
   riskBasis: BalanceBasis
@@ -60,6 +69,12 @@ export const useSessionPrefsStore = create<SessionPrefsState>()(
       setPanelHeight: (panelHeight) => set({ panelHeight }),
       panelTab: 'positions',
       setPanelTab: (panelTab) => set({ panelTab }),
+      showDecisions: true,
+      setShowDecisions: (showDecisions) => set({ showDecisions }),
+      decisionKinds: ALL_DECISION_KINDS,
+      setDecisionKinds: (decisionKinds) => set({ decisionKinds }),
+      pauseMode: 'off',
+      setPauseMode: (pauseMode) => set({ pauseMode }),
       riskBasis: 'current',
       setRiskBasis: (riskBasis) => set({ riskBasis }),
     }),

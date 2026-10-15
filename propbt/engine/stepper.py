@@ -36,6 +36,7 @@ import pandas as pd
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
 from propbt.data.sessions import tag_sessions
 from propbt.engine.broker import Broker, Rejection
+from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Bar, Fill, FillType, Order
 from propbt.engine.portfolio import Portfolio
 from propbt.engine.prop_rules import BarRuleStatus, CombineResult, PropRulesTracker
@@ -94,8 +95,11 @@ class EngineStepper:
         slippage_ticks: int = 1,
         strategy: Optional[Strategy] = None,
         trading_start_ts: Optional[pd.Timestamp] = None,
+        decisions: Optional[DecisionLog] = None,
     ):
         self.symbol = symbol
+        # A recorder only: it is told what each processed bar did and decides nothing.
+        self.decisions = decisions
         self.sessions_config = sessions_config
         self.strategy = strategy
         self.trading_start_ts = trading_start_ts
@@ -163,7 +167,10 @@ class EngineStepper:
             trading_day = row["trading_day"]
             if trading_day is None:
                 continue  # maintenance-halt bar -- not a real trading bar
-            return self._process(i, row, trading_day)
+            outcome = self._process(i, row, trading_day)
+            if self.decisions is not None:
+                self.decisions.observe(outcome, self.broker.rejections)
+            return outcome
         return None
 
     def run(self) -> int:

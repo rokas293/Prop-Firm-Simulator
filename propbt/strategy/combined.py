@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from propbt.config import SessionsConfig
+from propbt.engine.decisions import DecisionLog
 from propbt.strategy.base import MultiLegStrategy, Strategy
 from propbt.strategy.news_spike import NewsSpikeConfig, build_news_legs
 from propbt.strategy.session_open import SessionOpenRunConfig, build_strategy
@@ -20,6 +21,7 @@ def build_combined_strategy_factory(
     news_config: Optional[NewsSpikeConfig] = None,
     news_start: Optional[str] = None,
     news_end: Optional[str] = None,
+    recorder: Optional[DecisionLog] = None,
 ) -> Callable[[], Strategy]:
     """Returns a factory (not a shared instance!) -- each call builds a
     FRESH set of leg objects with no state carried over, since Monte Carlo
@@ -27,7 +29,8 @@ def build_combined_strategy_factory(
     """
 
     def factory() -> Strategy:
-        session_open_strategy = build_strategy(run_config, sessions_config)
+        # `recorder` is the run's decision log (write-only), shared by every strategy built here
+        session_open_strategy = build_strategy(run_config, sessions_config, recorder)
         legs = []
         if session_open_strategy.continuation is not None:
             legs.append(session_open_strategy.continuation)

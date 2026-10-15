@@ -17,6 +17,8 @@ import {
   Play,
   PlusSquare,
   Settings,
+  ChevronsLeft,
+  ChevronsRight,
   SkipBack,
   SkipForward,
   Sun,
@@ -28,6 +30,7 @@ import Switch from '../components/Switch'
 import { fmtSignedUsd } from '../chart/orderEntry'
 import { fmtPrice } from '../format'
 import type { AutopilotConfigInfo, AutopilotState } from '../api/types'
+import type { DecisionFilters, PauseMode } from '../chart/decisions'
 
 // Colour is composed per state (never two text-* utilities on one element: they race on
 // Tailwind's own generated order), so a pressed button really does read brighter.
@@ -101,6 +104,16 @@ export interface PlaybackProps {
   // Prop sessions: step back stays visible but inert, and says why.
   stepBackBlockedReason?: string
   canStepForward: boolean
+  // G10b: step to the previous / next Autopilot decision. Absent = no Autopilot run, not offered.
+  decisionSteps?: {
+    onPrev: () => void
+    onNext: () => void
+    canNext: boolean
+    // The search for the next decision is running (the same button stops it).
+    searching: boolean
+    // Prop sessions never rewind: the previous button stays visible but inert, and says why.
+    prevBlockedReason?: string
+  }
   // How far one step advances: a timeframe id ('1min' ... '4h'), independent of the
   // chart's own timeframe (G5).
   stepSize: string
@@ -205,6 +218,15 @@ export interface AutopilotControlProps {
   // Why it cannot be switched on right now, for the switch's tooltip.
   blockedReason?: string
   onSwitch: (enabled: boolean, configId?: string) => void
+  // G10b: what the strategy decided, on the chart and in playback.
+  decisions?: {
+    show: boolean
+    onShowChange: (v: boolean) => void
+    kinds: DecisionFilters
+    onKindsChange: (k: DecisionFilters) => void
+    pause: PauseMode
+    onPauseChange: (m: PauseMode) => void
+  }
 }
 
 const AUTOPILOT_ENDED: Record<string, string> = {
@@ -386,6 +408,59 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
             </p>
           )}
 
+          {st && ap.decisions && (
+            <div className="mt-1 flex flex-col gap-2" role="group" aria-label="Decisions">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-text">Show decisions</span>
+                <Switch
+                  tone="neutral"
+                  checked={ap.decisions.show}
+                  label="Show decisions"
+                  onChange={(v) => ap.decisions?.onShowChange(v)}
+                />
+              </div>
+              {ap.decisions.show && (
+                <div className="flex items-center gap-1" role="group" aria-label="Kinds of decision to show">
+                  {(
+                    [
+                      ['entry', 'Entries', st.decisions.entry],
+                      ['exit', 'Exits', st.decisions.exit],
+                      ['skip', 'Skips', st.decisions.skip],
+                    ] as const
+                  ).map(([kind, label, count]) => {
+                    const on = ap.decisions!.kinds[kind]
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => ap.decisions?.onKindsChange({ ...ap.decisions.kinds, [kind]: !on })}
+                        className={`h-7 flex-1 rounded px-2 tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+                          on ? 'bg-surface text-text hover:bg-surface-2-hover' : 'text-text-muted hover:bg-surface-2-hover hover:text-text'
+                        }`}
+                      >
+                        {label} <span className="text-text-muted">{count}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <label className="flex flex-col gap-1 text-text-muted">
+                Pause playback at
+                <select
+                  value={ap.decisions.pause}
+                  onChange={(e) => ap.decisions?.onPauseChange(e.target.value as PauseMode)}
+                  aria-label="Pause playback at"
+                  className="propbt-input propbt-input--well w-full"
+                >
+                  <option value="off">Nothing</option>
+                  <option value="entries">Each entry</option>
+                  <option value="entries_skips">Each entry and skip</option>
+                </select>
+              </label>
+            </div>
+          )}
+
           <details className="text-xs text-text-muted">
             <summary className="cursor-pointer hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
               How it works
@@ -460,6 +535,35 @@ function PlaybackPill({ pb }: { pb: PlaybackProps }) {
       <IconButton label="Step forward" onClick={pb.onStepForward} disabled={!pb.canStepForward}>
         <SkipForward size={16} aria-hidden />
       </IconButton>
+      {pb.decisionSteps && (
+        <>
+          <button
+            type="button"
+            aria-label={pb.decisionSteps.prevBlockedReason ? 'Previous decision (unavailable)' : 'Previous decision'}
+            aria-disabled={pb.decisionSteps.prevBlockedReason ? true : undefined}
+            title={pb.decisionSteps.prevBlockedReason ?? 'Previous decision (Shift+,): back to the last decision the replay has revealed'}
+            onClick={pb.decisionSteps.onPrev}
+            className={`${ICON_BUTTON} ${pb.decisionSteps.prevBlockedReason ? 'cursor-not-allowed opacity-40 hover:bg-transparent hover:text-text-muted' : ''}`}
+          >
+            <ChevronsLeft size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label={pb.decisionSteps.searching ? 'Stop searching for the next decision' : 'Next decision'}
+            aria-pressed={pb.decisionSteps.searching}
+            disabled={!pb.decisionSteps.canNext}
+            title={
+              pb.decisionSteps.searching
+                ? 'Searching bar by bar for the next decision: press again to stop'
+                : 'Next decision (Shift+.): step bar by bar until the strategy decides'
+            }
+            onClick={pb.decisionSteps.onNext}
+            className={`${ICON_BUTTON} ${pb.decisionSteps.searching ? 'bg-surface-2 text-text' : ''} disabled:cursor-not-allowed disabled:opacity-40`}
+          >
+            <ChevronsRight size={16} aria-hidden />
+          </button>
+        </>
+      )}
       <button
         type="button"
         aria-pressed={pb.autoPlay}

@@ -4,6 +4,7 @@ import { fetchBarsInWorker } from '../workers/barsWorkerClient'
 import type { StatsScope, TradeQueryParams } from '../state/tradeStore'
 import type {
   AddScreenshotRequest,
+  AutopilotState,
   BacktestSessionDetail,
   CreateManualTradeRequest,
   CreateSessionRequest,
@@ -11,6 +12,7 @@ import type {
   ManualTrade,
   PersistedPosition,
   PersistedWorkingOrder,
+  CompareRequest,
   SetAutopilotRequest,
   UpdateSessionSettingsRequest,
   UpdateTradeJournalRequest,
@@ -240,6 +242,24 @@ export function useCreateBtSession() {
   })
 }
 
+// Whether a save moved anything a decision record shows: a new record, or the broker completing
+// one (the fill on the bar after the decision, a rejection, an exit). The counts alone miss a
+// fill, which completes an existing record without adding one.
+export function decisionsMoved(before: AutopilotState | null | undefined, after: AutopilotState | null | undefined): boolean {
+  if (!after) return false
+  const d0 = before?.decisions
+  const d1 = after.decisions
+  return (
+    d0?.entry !== d1.entry ||
+    d0?.skip !== d1.skip ||
+    d0?.exit !== d1.exit ||
+    (before?.trades ?? 0) !== after.trades ||
+    (before?.rejections ?? 0) !== after.rejections ||
+    (before?.pending.length ?? 0) !== after.pending.length ||
+    (before?.position?.entry_time ?? null) !== (after.position?.entry_time ?? null)
+  )
+}
+
 // Fired on a debounce as replay steps forward (see SessionWorkspace) --
 // updates the cached session in place rather than invalidating, so the
 // list/detail queries don't refetch on every cursor step.
@@ -262,6 +282,9 @@ export function useUpdateBtSessionCursor() {
       // the journal, the verdict and the analytics must be re-read when their number moved.
       const before = queryClient.getQueryData<BacktestSessionDetail>(['bt-session', updated.id])
       queryClient.setQueryData(['bt-session', updated.id], updated)
+      if (decisionsMoved(before?.autopilot, updated.autopilot)) {
+        void queryClient.invalidateQueries({ queryKey: ['bt-session-decisions', updated.id] })
+      }
       if ((before?.autopilot?.trades ?? 0) !== (updated.autopilot?.trades ?? 0)) {
         void queryClient.invalidateQueries({ queryKey: ['bt-session-trades', updated.id] })
         void queryClient.invalidateQueries({ queryKey: ['stats'] })
@@ -290,8 +313,62 @@ export function useSetAutopilot() {
     onSuccess: (updated) => {
       queryClient.setQueryData(['bt-session', updated.id], updated)
       void queryClient.invalidateQueries({ queryKey: ['bt-session-trades', updated.id] })
+      void queryClient.invalidateQueries({ queryKey: ['bt-session-decisions', updated.id] })
       void queryClient.invalidateQueries({ queryKey: ['stats'] })
       void queryClient.invalidateQueries({ queryKey: ['manual-analytics'] })
+      void queryClient.invalidateQueries({ queryKey: ['bt-sessions'] })
+    },
+  })
+}
+
+// G10b: the strategy's decision records for a session, up to its cursor. The list is the
+// brief form (no inputs); `useDecisionRecord` reads one in full for the panel. Refetched
+// when the run's counts change (see useUpdateBtSessionCursor).
+export function useSessionDecisions(sessionId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['bt-session-decisions', sessionId],
+    queryFn: () => api.getBtSessionDecisions(sessionId as string, true),
+    enabled: sessionId !== null && enabled,
+    staleTime: Infinity,
+  })
+}
+
+export function useDecisionRecord(sessionId: string | null, decisionId: string | null) {
+  return useQuery({
+    queryKey: ['bt-session-decision', sessionId, decisionId],
+    queryFn: () => api.getBtSessionDecision(sessionId as string, decisionId as string),
+    enabled: sessionId !== null && decisionId !== null,
+    staleTime: 30_000,
+  })
+}
+
+// G10b: run compare. The results are stored with the session; running one is a POST.
+export function useCompares(sessionId: string | null) {
+  return useQuery({
+    queryKey: ['bt-session-compares', sessionId],
+    queryFn: () => api.listCompares(sessionId as string),
+    enabled: sessionId !== null,
+  })
+}
+
+export function useRunCompare() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sessionId, body }: { sessionId: string; body: CompareRequest }) => api.runCompare(sessionId, body),
+    onSuccess: (_result, { sessionId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['bt-session-compares', sessionId] })
+    },
+  })
+}
+
+// Opens a compared run as a replay session (a fresh session with that config on Autopilot).
+export function useOpenCompareRun() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sessionId, compareId, key }: { sessionId: string; compareId: string; key: string }) =>
+      api.openCompareRun(sessionId, compareId, key),
+    onSuccess: (_session, { sessionId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['bt-session-compares', sessionId] })
       void queryClient.invalidateQueries({ queryKey: ['bt-sessions'] })
     },
   })

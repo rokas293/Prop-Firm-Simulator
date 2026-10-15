@@ -90,6 +90,9 @@ export const CHART_LINE_COLORS = {
 export const KL_DEFAULT_INDICATOR_LINES = ['#FF9600', '#935EBD', '#1677FF', '#E11D74', '#01C5C4']
 
 export const COMPARE_B_COLOR = '#e3b341'
+// Compare runs C and D (run compare, G10b): categorical like B, muted.
+export const COMPARE_C_COLOR = '#a371f7'
+export const COMPARE_D_COLOR = '#8b949e'
 
 // Candidate foregrounds for text ON an accent fill (`bg-accent text-on-accent`).
 // resolveTextTokens() picks whichever contrasts more with the live accent, so

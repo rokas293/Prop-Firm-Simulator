@@ -425,11 +425,164 @@ export interface AutopilotState {
   rejections: number
   slippage_ticks: number
   commission_per_contract: number
+  // G10b: decision records the run has written, by kind (compared across saves by pause-on-decision).
+  decisions: DecisionCounts
+}
+
+export interface DecisionCounts {
+  entry: number
+  skip: number
+  exit: number
 }
 
 export interface SetAutopilotRequest {
   enabled: boolean
   config_id?: string | null
+}
+
+// --- FXR_V2_SPEC.md section 8 (G10b): decision records and run compare ---------
+
+export type DecisionKind = 'entry' | 'skip' | 'exit'
+
+// One thing the strategy saw. `used: false` is context the rule does not read.
+export interface DecisionInput {
+  key: string
+  label: string
+  value: number | string | null
+  unit: string
+  used: boolean
+}
+
+export interface DecisionLevel {
+  key: string
+  label: string
+  price: number
+  // fair_value | swing | bos | sl | tp
+  role: string
+}
+
+export interface DecisionExecution {
+  // pending | filled | rejected | cancelled
+  status: string
+  time?: number | null
+  price?: number | null
+  sl_price?: number | null
+  tp_price?: number | null
+  contracts?: number | null
+  reason?: string | null
+}
+
+export interface DecisionExit {
+  entry_id: string | null
+  exit_type: string
+  entry_price: number | null
+  exit_price: number
+  points: number | null
+  pnl_usd: number | null
+}
+
+export interface DecisionRecord {
+  id: string
+  kind: DecisionKind
+  leg: string | null
+  session: string | null
+  trading_day: string | null
+  // The deciding bar's open time (unix s): decided on its close, filled at the next open.
+  time: number
+  code: string
+  label: string
+  short: string
+  // Empty in the brief list; the full record has them.
+  inputs: DecisionInput[]
+  levels: DecisionLevel[]
+  order: Record<string, number | string> | null
+  execution: DecisionExecution | null
+  exit: DecisionExit | null
+  trade_key: string | null
+  trade_id: number | null
+}
+
+export interface SessionDecisions {
+  session_id: string
+  config_id: string | null
+  config_label: string | null
+  interrupted: boolean
+  decisions: DecisionRecord[]
+}
+
+export interface CompareVariantRequest {
+  label?: string | null
+  config_id: string
+  overrides: Record<string, number | string | boolean>
+}
+
+export interface CompareRequest {
+  variants: CompareVariantRequest[]
+  from_time?: number | null
+  to_time?: number | null
+}
+
+export interface CompareTrade {
+  entry_time: number
+  exit_time: number
+  side: string
+  leg: string | null
+  session: string | null
+  entry_price: number
+  exit_price: number
+  exit_type: string
+  pnl_usd: number
+  r_multiple: number | null
+}
+
+export interface CompareStats {
+  trades: number
+  wins: number
+  win_rate: number | null
+  expectancy_usd: number | null
+  expectancy_r: number | null
+  profit_factor: number | null
+  net_pnl_usd: number
+  max_drawdown_usd: number
+  final_balance: number
+  rejections: number
+  decisions: Partial<DecisionCounts>
+}
+
+// passed | failed | in_progress (the engine's Combine verdict) | no_rules (a practice account)
+export type CompareVerdict = 'passed' | 'failed' | 'in_progress' | 'no_rules'
+
+export interface CompareRun {
+  key: string
+  label: string
+  config_id: string
+  config_hash: string
+  overrides: Record<string, number | string | boolean>
+  summary: string[]
+  verdict: CompareVerdict
+  verdict_detail: string | null
+  stats: CompareStats
+  // [unix s, equity] pairs, thinned for drawing.
+  equity: Array<[number, number]>
+  trades: CompareTrade[]
+  opened_session_id: string | null
+}
+
+export interface CompareWindow {
+  symbol: string
+  start: number
+  end: number
+  warmup_from: number
+  bars: number
+  start_balance: number
+}
+
+export interface CompareResult {
+  id: string
+  session_id: string
+  created_at: string
+  window: CompareWindow
+  runs: CompareRun[]
 }
 
 export interface BacktestSessionSummary {

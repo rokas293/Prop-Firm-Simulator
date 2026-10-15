@@ -131,6 +131,8 @@ export const SESSION_SHORTCUT_IDS = [
   'sessionNewTrade',
   'sessionStep',
   'sessionStepBack',
+  'sessionNextDecision',
+  'sessionPrevDecision',
   'sessionPlayPause',
   'sessionSpeedUp',
   'sessionSpeedDown',
@@ -157,6 +159,22 @@ const SESSION_SHORTCUTS: ShortcutDef[] = [
     category: 'Session',
   },
   { id: 'sessionStepBack', combos: [{ key: ',', ...PLAIN_MODS }], label: ',', description: 'Step the replay back one bar (blocked by the discipline lock)', category: 'Session' },
+  // G10b: Shift+. / Shift+, (matched on the physical key, like the brackets): the same keys as
+  // step / step back one modifier over. They only do anything in a session with an Autopilot run.
+  {
+    id: 'sessionNextDecision',
+    combos: [{ code: 'Period', ...TRADE_MODS }],
+    label: 'Shift+.',
+    description: 'Step bar by bar to the next Autopilot decision (needs an Autopilot run)',
+    category: 'Session',
+  },
+  {
+    id: 'sessionPrevDecision',
+    combos: [{ code: 'Comma', ...TRADE_MODS }],
+    label: 'Shift+,',
+    description: 'Jump back to the previous Autopilot decision (blocked in prop and discipline-locked sessions)',
+    category: 'Session',
+  },
   { id: 'sessionPlayPause', combos: [{ key: ' ', ...PLAIN_MODS }], label: 'Space', description: 'Play / pause the replay', category: 'Session' },
   { id: 'sessionSpeedUp', combos: [{ code: 'BracketRight', ...PLAIN_MODS }], label: ']', description: 'Replay speed up', category: 'Session' },
   { id: 'sessionSpeedDown', combos: [{ code: 'BracketLeft', ...PLAIN_MODS }], label: '[', description: 'Replay speed down', category: 'Session' },

@@ -5,7 +5,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AutopilotConfigInfo, AutopilotState } from '../api/types'
-import SessionTopBar, { type AutopilotControlProps } from './SessionTopBar'
+import SessionTopBar, { type AutopilotControlProps, type PlaybackProps } from './SessionTopBar'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -73,9 +73,10 @@ const STATE: AutopilotState = {
   rejections: 0,
   slippage_ticks: 1,
   commission_per_contract: 1.3,
+  decisions: { entry: 2, skip: 5, exit: 1 },
 }
 
-function render(ap: AutopilotControlProps) {
+function render(ap: AutopilotControlProps, decisionSteps?: PlaybackProps['decisionSteps']) {
   const noop = () => undefined
   act(() =>
     root.render(
@@ -104,6 +105,7 @@ function render(ap: AutopilotControlProps) {
           onStepForward: noop,
           canStepBack: true,
           canStepForward: true,
+          decisionSteps,
           stepSize: '1min',
           onStepSizeChange: noop,
           autoPlay: false,
@@ -132,6 +134,40 @@ const open = () => {
   act(() => btn.click())
   return host.querySelector('[role="dialog"][aria-label="Autopilot"]') as HTMLElement
 }
+
+describe('step to next / previous decision buttons', () => {
+  const AP: AutopilotControlProps = { state: STATE, configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn() }
+  const btn = (label: string) => host.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement | null
+
+  it('are not offered without an Autopilot run', () => {
+    render(AP, undefined)
+    expect(btn('Next decision')).toBeNull()
+    expect(btn('Previous decision')).toBeNull()
+  })
+
+  it('call their handlers; a search shows as pressed and the same button stops it', () => {
+    const onPrev = vi.fn()
+    const onNext = vi.fn()
+    render(AP, { onPrev, onNext, canNext: true, searching: false })
+    act(() => btn('Previous decision')!.click())
+    act(() => btn('Next decision')!.click())
+    expect(onPrev).toHaveBeenCalledTimes(1)
+    expect(onNext).toHaveBeenCalledTimes(1)
+    render(AP, { onPrev, onNext, canNext: true, searching: true })
+    const stop = btn('Stop searching for the next decision')!
+    expect(stop.getAttribute('aria-pressed')).toBe('true')
+    act(() => stop.click())
+    expect(onNext).toHaveBeenCalledTimes(2)
+  })
+
+  it('previous is inert and says why in a prop session; next is off at the end of the replay', () => {
+    render(AP, { onPrev: vi.fn(), onNext: vi.fn(), canNext: false, searching: false, prevBlockedReason: 'Prop sessions cannot rewind.' })
+    const prev = btn('Previous decision (unavailable)')!
+    expect(prev.getAttribute('aria-disabled')).toBe('true')
+    expect(prev.title).toBe('Prop sessions cannot rewind.')
+    expect(btn('Next decision')!.disabled).toBe(true)
+  })
+})
 
 describe('Autopilot control', () => {
   it('lists runnable configs and says why a refused one cannot run', () => {
@@ -255,5 +291,54 @@ describe('Autopilot control', () => {
     const summaries = [...dialog.querySelectorAll('details > summary')].map((s) => s.textContent)
     expect(summaries).toEqual(['Strategy cannot run', 'How it works'])
     expect([...dialog.querySelectorAll('details')].every((d) => !d.open)).toBe(true)
+  })
+
+  describe('decisions', () => {
+    const state = STATE
+
+    it('shows the toggle, the kind chips with their counts, and the pause choice once a run exists', () => {
+      const decisions = {
+        show: true, onShowChange: vi.fn(), kinds: { entry: true, exit: true, skip: false }, onKindsChange: vi.fn(),
+        pause: 'off' as const, onPauseChange: vi.fn(),
+      }
+      render({ state, configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn(), decisions })
+      const dialog = open()
+      const group = dialog.querySelector('[role="group"][aria-label="Decisions"]') as HTMLElement
+      expect(group).not.toBeNull()
+      expect(group.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
+      const chips = [...group.querySelectorAll('button[aria-pressed]')] as HTMLButtonElement[]
+      expect(chips.map((c) => [c.textContent, c.getAttribute('aria-pressed')])).toEqual([
+        ['Entries 2', 'true'],
+        ['Exits 1', 'true'],
+        ['Skips 5', 'false'],
+      ])
+      act(() => chips[2].click())
+      expect(decisions.onKindsChange).toHaveBeenCalledWith({ entry: true, exit: true, skip: true })
+      const select = group.querySelector('select') as HTMLSelectElement
+      expect([...select.options].map((o) => o.value)).toEqual(['off', 'entries', 'entries_skips'])
+    })
+
+    it('pausing is a choice the user makes, reported as one', () => {
+      const decisions = {
+        show: true, onShowChange: vi.fn(), kinds: { entry: true, exit: true, skip: true }, onKindsChange: vi.fn(),
+        pause: 'off' as const, onPauseChange: vi.fn(),
+      }
+      render({ state, configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn(), decisions })
+      const dialog = open()
+      const select = dialog.querySelector('select[aria-label="Pause playback at"]') as HTMLSelectElement
+      act(() => {
+        select.value = 'entries_skips'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(decisions.onPauseChange).toHaveBeenCalledWith('entries_skips')
+    })
+
+    it('offers nothing before a run exists', () => {
+      render({
+        state: null, configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn(),
+        decisions: { show: true, onShowChange: vi.fn(), kinds: { entry: true, exit: true, skip: true }, onKindsChange: vi.fn(), pause: 'off', onPauseChange: vi.fn() },
+      })
+      expect(open().querySelector('[aria-label="Decisions"]')).toBeNull()
+    })
   })
 })
