@@ -107,6 +107,15 @@ class PropRulesConfig:
     max_open_contracts: Optional[int]
     commissions: Dict[str, float]
     mll_type: str = "eod_trailing"
+    # Holding / news restrictions (FXR_V2_SPEC.md section 8, G10c). Off unless a rule set
+    # turns them on, so `load_prop_rules()` and every config the offline research runs
+    # keep the loop they always had. `close_time` is ET "HH:MM"; the news calendar itself
+    # is handed to the stepper, not carried here.
+    no_overnight: bool = False
+    no_weekend: bool = False
+    no_news: bool = False
+    news_window_minutes: int = 5
+    close_time: Optional[str] = None
 
 
 def load_prop_rules(path: str = "prop_rules.yaml") -> PropRulesConfig:
@@ -122,6 +131,14 @@ def load_prop_rules(path: str = "prop_rules.yaml") -> PropRulesConfig:
         max_open_contracts=int(raw["position_limit"]["max_open_contracts"]),
         commissions={k: float(v) for k, v in raw["commissions"].items()},
     )
+
+
+def load_flat_by_et(path: str = "prop_rules.yaml") -> Optional[str]:
+    """The ET "HH:MM" every position must be flat by (prop_rules.yaml `holding.flat_by_et`),
+    or None when the file records none. Recorded, not enforced, by `load_prop_rules()`."""
+    raw = _load_yaml(path)
+    value = (raw.get("holding") or {}).get("flat_by_et")
+    return None if value is None else str(value)
 
 
 @dataclass(frozen=True)

@@ -27,9 +27,10 @@ RECORDS per-bar bookkeeping that already exists in `status`/`prop_rules`.
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 import pandas as pd
 
@@ -38,9 +39,13 @@ from propbt.data.sessions import tag_sessions
 from propbt.engine.broker import Broker, Rejection
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Bar, Fill, FillType, Order
+from propbt.engine.overlay import AccountOverlay
 from propbt.engine.portfolio import Portfolio
 from propbt.engine.prop_rules import BarRuleStatus, CombineResult, PropRulesTracker
+from propbt.engine.restrictions import next_close_after, restrictions_for
 from propbt.strategy.base import BarState, Strategy
+
+_ONE_BAR = pd.Timedelta(minutes=1)
 
 
 @dataclass(frozen=True)
@@ -96,6 +101,9 @@ class EngineStepper:
         strategy: Optional[Strategy] = None,
         trading_start_ts: Optional[pd.Timestamp] = None,
         decisions: Optional[DecisionLog] = None,
+        news_events: Optional[Sequence[pd.Timestamp]] = None,
+        overlay: Optional[AccountOverlay] = None,
+        prop_rules: Optional[PropRulesTracker] = None,
     ):
         self.symbol = symbol
         # A recorder only: it is told what each processed bar did and decides nothing.
@@ -104,15 +112,39 @@ class EngineStepper:
         self.strategy = strategy
         self.trading_start_ts = trading_start_ts
 
+        # No-overnight / no-weekend / no-news, only when the rule set enables them (all off
+        # for every config the offline research uses, so the loop below is unchanged).
+        self.restrictions = restrictions_for(prop_rules_config, news_events)
+        self._holding = self.restrictions.holding
+        self._next_close: Optional[pd.Timestamp] = None   # the close the position must be flat by
+        self._close_ready = False
+        self._prev_bar: Optional[Bar] = None
+
         self.broker = Broker(
             contracts=contracts,
             slippage_ticks=slippage_ticks,
             commissions=prop_rules_config.commissions,
             max_open_contracts=prop_rules_config.max_open_contracts,
+            restrictions=self.restrictions if self.restrictions.any else None,
         )
         self.portfolio = Portfolio(contracts=contracts, start_balance=prop_rules_config.start_balance)
-        self.prop_rules = PropRulesTracker(prop_rules_config)
+        # `prop_rules` lets a caller hand in a tracker that already holds history (Autopilot seeds it
+        # with the account's manual days before the bot is switched on); None = a fresh one.
+        self.prop_rules = prop_rules if prop_rules is not None else PropRulesTracker(prop_rules_config)
         self.equity_log: List[EquityLogRow] = []
+
+        # G10c: the rest of the account. With an overlay the tracker judges the WHOLE account (this
+        # book plus the overlay's) and the broker counts the overlay's contracts against the cap.
+        # `account_log` is every observation the tracker was given, in order, as
+        # (ts, trading_day, balance, equity, is_bar_row): the verdict is a replay of it. Without an
+        # overlay none of this is touched and `account_log` stays empty.
+        self.overlay = overlay
+        self.account_log: List[tuple] = []
+        self._last_day: Optional[dt.date] = None
+        self._applied_realized = 0.0
+        self._last_bot_float = 0.0
+        if overlay is not None:
+            self.broker.external_contracts = lambda ts: overlay.view(ts).contracts
 
         self.frame: Optional[pd.DataFrame] = None   # tagged bars (warm-up + everything appended)
         self._i = 0                                  # next frame index to consume
@@ -168,6 +200,7 @@ class EngineStepper:
             if trading_day is None:
                 continue  # maintenance-halt bar -- not a real trading bar
             outcome = self._process(i, row, trading_day)
+            self._prev_bar = outcome.bar
             if self.decisions is not None:
                 self.decisions.observe(outcome, self.broker.rejections)
             return outcome
@@ -191,6 +224,24 @@ class EngineStepper:
         )
         bar_fills: List[Fill] = []
 
+        # (account overlay only) the previous trading day's last exits are credited to that day:
+        # decided now, from the book as it stood BEFORE this bar's fills.
+        catch_up = self._catch_up_needed(trading_day, ts) if self.overlay is not None else None
+
+        # 0. (no-overnight / no-weekend only) a close that fell in a gap before this bar:
+        # the position was last priced at the bar before it, and nothing fills on this one.
+        holding = self._holding
+        if holding is not None:
+            if not self._close_ready:
+                self._next_close = next_close_after(holding, ts)
+                self._close_ready = True
+            while self._next_close is not None and ts >= self._next_close:
+                if self._prev_bar is not None:
+                    for f in broker.flatten(self._prev_bar, FillType.SESSION_CLOSE_FLATTEN):
+                        portfolio.apply_fill(f)
+                        bar_fills.append(f)
+                self._next_close = next_close_after(holding, self._next_close)
+
         # 1. fills for decisions made on earlier bars, using only bar i's OHLC
         for f in broker.process_bar(bar):
             portfolio.apply_fill(f)
@@ -201,7 +252,10 @@ class EngineStepper:
         equity = portfolio.mark_to_market(bar.ts, {symbol: bar.close}, broker.open_positions)
 
         # 3. prop rules
-        status = prop_rules.on_bar(bar.ts, bar.trading_day, balance, equity)
+        if self.overlay is None:
+            status = prop_rules.on_bar(bar.ts, bar.trading_day, balance, equity)
+        else:
+            status = self._observe_account(bar, trading_day, balance, equity, catch_up)
 
         self.equity_log.append(EquityLogRow(
             ts=bar.ts, balance=balance, equity=equity, mll_floor=status.mll_floor,
@@ -225,6 +279,15 @@ class EngineStepper:
             self.finished = "passed"
             return BarOutcome(bar, bar_fills, status, balance, equity, [], False, self.finished)
 
+        # 3b. (no-overnight / no-weekend only) the close lands at this bar's end: flat at its close.
+        if holding is not None:
+            end = ts + _ONE_BAR
+            while self._next_close is not None and end >= self._next_close:
+                for f in broker.flatten(bar, FillType.SESSION_CLOSE_FLATTEN):
+                    portfolio.apply_fill(f)
+                    bar_fills.append(f)
+                self._next_close = next_close_after(holding, self._next_close)
+
         # 4. strategy sees bar i (and everything before it) only
         orders: List[Order] = []
         called = False
@@ -242,6 +305,54 @@ class EngineStepper:
 
         return BarOutcome(bar, bar_fills, status, balance, equity, orders, called, None)
 
+    # ---- the account overlay (G10c) ------------------------------------------
+
+    def _catch_up_needed(self, trading_day: dt.date, ts: pd.Timestamp):
+        """None, or (previous day, realized, bot balance, bot float): a manual exit stamped on the
+        last bar of a trading day becomes visible one bar later (rule A1), which is on the NEXT
+        trading day; it must be credited to the day it happened, so the tracker is told once
+        more about the old day before it rolls over."""
+        if self._last_day is None or trading_day == self._last_day:
+            return None
+        view = self.overlay.view(ts)
+        if view.realized == self._applied_realized:
+            return None
+        return (self._last_day, view.realized, self.portfolio.balance, self._last_bot_float)
+
+    def _observe_account(self, bar: Bar, trading_day: dt.date, balance: float, equity: float, catch_up):
+        """Feed the tracker this bar as ONE account: this book plus the overlay's. Several
+        observations may be needed for one bar (the day catch-up, a favourable extreme first for an
+        intraday-trailing floor, then the bar's own); the aggregate of their events is the bar's."""
+        prop_rules = self.prop_rules
+        view = self.overlay.view(bar.ts)
+        newly_failed = newly_locked = newly_passed = False
+        status = None
+
+        def feed(ts, day, bal, eq, bar_row):
+            nonlocal newly_failed, newly_locked, newly_passed, status
+            status = prop_rules.on_bar(ts, day, bal, eq)
+            self.account_log.append((ts, day, bal, eq, bar_row))
+            newly_failed = newly_failed or status.newly_failed
+            newly_locked = newly_locked or status.newly_daily_locked
+            newly_passed = newly_passed or status.newly_passed
+
+        if catch_up is not None:
+            day, realized, bot_balance, bot_float = catch_up
+            bal = bot_balance + realized
+            feed(bar.ts, day, bal, bal + bot_float, False)
+
+        acct_balance = balance + view.realized
+        if prop_rules.config.mll_type == "intraday_trailing" and view.open_pnl_best > 0:
+            feed(bar.ts, bar.trading_day, acct_balance, equity + view.realized + view.open_pnl_best, False)
+        feed(bar.ts, bar.trading_day, acct_balance, equity + view.realized + view.open_pnl, True)
+
+        self._last_day = trading_day
+        self._applied_realized = view.realized
+        self._last_bot_float = equity - balance
+        return dataclasses.replace(
+            status, newly_failed=newly_failed, newly_daily_locked=newly_locked, newly_passed=newly_passed,
+        )
+
     # ---- results -----------------------------------------------------------
 
     @property
@@ -253,4 +364,7 @@ class EngineStepper:
         MUTATES the tracker (it trails the floor and logs the day): call it
         once, when the run is over -- not mid-stream for a "where do things
         stand" reading."""
-        return self.prop_rules.finalize(final_balance=self.portfolio.balance)
+        balance = self.portfolio.balance
+        if self.overlay is not None:
+            balance += self._applied_realized     # the account's, not this book's alone
+        return self.prop_rules.finalize(final_balance=balance)

@@ -33,6 +33,8 @@ class FillType(str, Enum):
     TAKE_PROFIT = "take_profit"
     DAILY_LOCK_FLATTEN = "daily_lock_flatten"
     MLL_BREACH_FLATTEN = "mll_breach_flatten"
+    # no-overnight / no-weekend: flat at the configured close (propbt/engine/restrictions.py)
+    SESSION_CLOSE_FLATTEN = "session_close_flatten"
 
 
 @dataclass(frozen=True)

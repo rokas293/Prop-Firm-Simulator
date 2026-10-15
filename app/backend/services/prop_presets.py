@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 from app.backend import models
-from propbt.config import PropRulesConfig, load_prop_rules
+from propbt.config import PropRulesConfig, load_flat_by_et, load_prop_rules
 
 TOPSTEP_50K = "topstep_50k"
 CUSTOM = "custom"
@@ -23,6 +23,30 @@ PRESET_LABELS = {TOPSTEP_50K: "Topstep 50k"}
 
 class UnknownPreset(ValueError):
     pass
+
+
+def _topstep_rules(cfg: PropRulesConfig, *, holding: bool) -> models.PropRules:
+    flat_by = load_flat_by_et()
+    return models.PropRules(
+        profit_target=cfg.profit_target,
+        max_loss_type="eod_trailing",
+        max_loss=cfg.mll_initial_offset,
+        max_loss_locks_at_start=True,
+        daily_loss_limit=cfg.daily_loss_limit,
+        consistency_pct=None if cfg.consistency_max_pct is None else cfg.consistency_max_pct * 100,
+        max_contracts=cfg.max_open_contracts,
+        # G10c: the faithful preset is flat by the close Topstep requires (prop_rules.yaml
+        # `holding.flat_by_et`). `no_weekend` stays off: flat every trading day already covers it.
+        no_overnight=bool(holding and flat_by),
+        **({"close_time": flat_by} if holding and flat_by else {}),
+    )
+
+
+def legacy_topstep_rules() -> models.PropRules:
+    """What the "Topstep 50k" preset was before G10c: the same numbers, no holding restriction
+    (close_time at its 16:00 default, off). Sessions saved before then are judged by exactly
+    this, so the legacy migration maps onto it rather than onto the current preset."""
+    return _topstep_rules(load_prop_rules(), holding=False)
 
 
 def topstep_50k() -> models.PropPreset:
@@ -39,15 +63,7 @@ def topstep_50k() -> models.PropPreset:
         id=TOPSTEP_50K,
         label=PRESET_LABELS[TOPSTEP_50K],
         starting_balance=cfg.start_balance,
-        rules=models.PropRules(
-            profit_target=cfg.profit_target,
-            max_loss_type="eod_trailing",
-            max_loss=cfg.mll_initial_offset,
-            max_loss_locks_at_start=True,
-            daily_loss_limit=cfg.daily_loss_limit,
-            consistency_pct=None if cfg.consistency_max_pct is None else cfg.consistency_max_pct * 100,
-            max_contracts=cfg.max_open_contracts,
-        ),
+        rules=_topstep_rules(cfg, holding=True),
     )
 
 
@@ -67,6 +83,10 @@ def label_for(rules: models.PropRules, starting_balance: float) -> str:
     balance, else "custom" -- so the stored label can never misdescribe the rules."""
     for p in list_presets():
         if rules == p.rules and starting_balance == p.starting_balance:
+            return p.id
+        # The Topstep numbers a session saved before G10c was judged by (no holding rule) are
+        # still "Topstep 50k": the id names the numbers, the restrictions are listed beside it.
+        if p.id == TOPSTEP_50K and rules == legacy_topstep_rules() and starting_balance == p.starting_balance:
             return p.id
     return CUSTOM
 
@@ -90,6 +110,13 @@ def engine_config(
         max_open_contracts=rules.max_contracts,
         commissions=dict(commissions or {}),
         mll_type=rules.max_loss_type,
+        # G10c: the engine enforces the account's holding / news restrictions too (the
+        # browser's sim broker has always applied them to a manual position).
+        no_overnight=rules.no_overnight,
+        no_weekend=rules.no_weekend,
+        no_news=rules.no_news,
+        news_window_minutes=rules.news_window_minutes,
+        close_time=rules.close_time if (rules.no_overnight or rules.no_weekend) else None,
     )
 
 
@@ -102,7 +129,8 @@ def rules_for_saved_account(account: dict) -> Optional[models.PropRules]:
 def legacy_rules(prop_ruleset: str) -> models.PropRules:
     """What a session saved before G6 (prop_ruleset only) was judged by."""
     if prop_ruleset == TOPSTEP_50K:
-        return topstep_50k().rules
+        # Not `topstep_50k().rules`: a session saved before G6 keeps what it was judged by.
+        return legacy_topstep_rules()
     raise UnknownPreset(f"cannot resolve rules for saved prop_ruleset {prop_ruleset!r}")
 
 

@@ -16,12 +16,13 @@ has an open position is rejected, not queued or pyramided.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 import pandas as pd
 
 from propbt.config import ContractSpec
 from propbt.engine.events import Bar, Fill, FillType, Order, OrderType, Side
+from propbt.engine.restrictions import Restrictions
 
 
 @dataclass
@@ -53,11 +54,17 @@ class Broker:
         slippage_ticks: int,
         commissions: Dict[str, float],
         max_open_contracts: Optional[int],   # None = no position cap (a custom rule set may have none)
+        restrictions: Optional[Restrictions] = None,
     ):
         self.contracts = contracts
         self.slippage_ticks = slippage_ticks
         self.commissions = commissions
         self.max_open_contracts = max_open_contracts
+        # No-overnight / no-news entry refusals; None (the default) = the loop as it always was.
+        self.restrictions = restrictions
+        # G10c: contracts the account holds in another book at a bar's open (Autopilot beside a
+        # human). None offline and in a bot-only session, so the cap is judged as it always was.
+        self.external_contracts: Optional[Callable[[pd.Timestamp], int]] = None
 
         self._pending: List[Order] = []
         self.open_positions: Dict[str, Position] = {}
@@ -137,11 +144,18 @@ class Broker:
         return base_price + direction * self.slippage_ticks * spec.tick_size
 
     def _try_fill_entry(self, bar: Bar, order: Order) -> List[Fill]:
+        if self.restrictions is not None and self.restrictions.any:
+            # An order lives for exactly one bar here, so refusing it is cancelling it.
+            reason = self.restrictions.entry_refusal(bar.ts)
+            if reason is not None:
+                self.rejections.append(Rejection(bar.ts, bar.symbol, order.ts, reason))
+                return []
         if bar.symbol in self.open_positions:
             self.rejections.append(Rejection(bar.ts, bar.symbol, order.ts, "position_already_open"))
             return []
+        external = 0 if self.external_contracts is None else self.external_contracts(bar.ts)
         if self.max_open_contracts is not None and (
-            self.total_open_contracts + order.contracts > self.max_open_contracts
+            self.total_open_contracts + external + order.contracts > self.max_open_contracts
         ):
             self.rejections.append(Rejection(bar.ts, bar.symbol, order.ts, "position_limit"))
             return []

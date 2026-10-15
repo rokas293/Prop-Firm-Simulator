@@ -515,6 +515,13 @@ class AutopilotState(BaseModel):
     # G10b: how many decision records the run has written, by kind. The browser compares
     # this across two saves to know a step produced a decision (pause on decision).
     decisions: Dict[str, int] = Field(default_factory=lambda: {"entry": 0, "skip": 0, "exit": 0})
+    # G10c: 2 = the bot's tracker and position cap judge the WHOLE account (its own book plus the
+    # manual one); 1 = a run from before that, which keeps its own-book gating and its verdict walk.
+    coupling: int = 1
+    # Contracts the run holds back from the manual book while it is on (or holds a position):
+    # the largest size an enabled leg can place. The browser's cap for manual orders is
+    # account.max_contracts minus this.
+    reserved_contracts: int = 0
 
 
 class DecisionInput(BaseModel):

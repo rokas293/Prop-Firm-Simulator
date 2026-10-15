@@ -468,8 +468,16 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
             <p className="pt-1">
               Decides on a bar&apos;s close and fills at the next bar&apos;s open, with the engine&apos;s slippage
               {st ? ` (${st.slippage_ticks} tick${st.slippage_ticks === 1 ? '' : 's'})` : ''} and commission
-              {st ? ` ($${st.commission_per_contract.toFixed(2)}/contract)` : ''}. Your manual trades share this account;
-              the bot&apos;s loss limits and position cap see only its own trades.
+              {st ? ` ($${st.commission_per_contract.toFixed(2)}/contract)` : ''}.
+            </p>
+            <p className="pt-1">
+              {st && st.coupling < 2
+                ? 'This run predates shared limits: its loss limits and position cap count only the bot’s own trades.'
+                : `Your manual trades share this account. The bot’s loss limits (daily loss, max loss) and position cap count them${
+                    st && st.reserved_contracts > 0
+                      ? `, and Autopilot keeps ${st.reserved_contracts} contract${st.reserved_contracts === 1 ? '' : 's'} of the cap for itself while it is on`
+                      : ''
+                  }.`}
             </p>
           </details>
         </div>

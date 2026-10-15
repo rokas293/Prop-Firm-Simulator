@@ -19,7 +19,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import ChartKL, { type ChartKLHandle, type OrderLineSpec, type PositionToolSpec } from '../chart/kl/ChartKL'
 import { revealedSessionBands, type SessionBand } from '../chart/kl/sessionOverlay'
-import { capRoom, openContractsElsewhere, positionCapMessage } from '../chart/positionCap'
+import { dailyLockRefusal, manualEntriesLocked } from '../chart/dailyLock'
+import { capRoom, manualCap, openContractsElsewhere, positionCapMessage } from '../chart/positionCap'
 import { entryRefusal, flattenNotice, holdingRule } from '../chart/holdingRestrictions'
 import { newsRule, newsWindowRefusal } from '../chart/newsWindow'
 import { defaultToolLevels } from '../chart/positionTool'
@@ -131,6 +132,7 @@ import { dropLegacyScalper, readLegacyScalper, readScalper, useScalperStore } fr
 import {
   useBtSession,
   useBtSessionTrades,
+  usePropRulesStatus,
   useAutopilotConfigs,
   useDecisionRecord,
   useSessionDecisions,
@@ -993,6 +995,9 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   // timeframe is independent of it, and every fill is evaluated on every 1m bar the
   // step passes over (advanceReplay), so how it is stepped never changes a result.
   const stepSeconds = timeframeSeconds(stepSize)
+  // What the human may hold: the account's cap less what an Autopilot run reserves (G10c).
+  const reservedContracts = session?.autopilot?.reserved_contracts ?? 0
+  const manualMaxContracts = manualCap(session?.account.max_contracts ?? null, reservedContracts)
 
   const advanceTo = async (newIndex: number) => {
     if (!session || !bars) return
@@ -1054,11 +1059,11 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
       toTime: bars[newIndex].time,
       commissions,
       holding,
-      cap: session.account.max_contracts ?? null,
+      cap: manualMaxContracts,
       newsRefusal: (barTime) => newsWindowRefusal(newsEventsRef.current, newsGate, barTime),
       capMessage: (contracts, elsewhere) =>
-        positionCapMessage(contracts, session.account.max_contracts, 'Order', elsewhere, elsewhereLabel(booksBefore, undefined)) ??
-        `This fill would take the account over its ${session.account.max_contracts}-contract limit.`,
+        positionCapMessage(contracts, manualMaxContracts, 'Order', elsewhere, elsewhereLabel(booksBefore, undefined), reservedContracts) ??
+        `This fill would take the account over its ${manualMaxContracts ?? session.account.max_contracts}-contract limit.`,
     })
     // A no-overnight / no-weekend close flattened the position (and cancelled working
     // orders): say so, and stop auto-play so it is seen.
@@ -1412,7 +1417,18 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   const flat = !position && workingOrders.length === 0
   // G7: why a new entry on the bar opening at `barTime` is refused by the session's
   // no-news rule (a high-impact event within its window), or null.
-  const newsEntryRefusal = (barTime: number): string | null => newsWindowRefusal(newsEventsRef.current, newsGate, barTime)
+  // G10c: a prop session whose daily loss limit has been reached takes no new entry until the
+  // next trading day (exits stay allowed). The server judges it (PropRulesTracker, the same
+  // verdict the Prop Rules modal shows) and refuses the save as well. The status is fetched
+  // for the cursor's hour: a lock arises from a trade closing (the trade count is in the key)
+  // and ends at the 18:00 ET trading-day boundary, which is a whole UTC hour.
+  const lockBucket = cursorTime !== null ? Math.floor(cursorTime / 3600) * 3600 : null
+  const { data: lockStatus } = usePropRulesStatus(
+    session?.account.prop_ruleset ? session.id : null, 0, lockBucket, manualTrades?.length ?? 0,
+  )
+  const manualLocked = manualEntriesLocked(lockStatus, session?.autopilot)
+  const newsEntryRefusal = (barTime: number): string | null =>
+    dailyLockRefusal(manualLocked) ?? newsWindowRefusal(newsEventsRef.current, newsGate, barTime)
   // Why trading is refused right now (null = open): the end date, a no-overnight /
   // no-weekend close, an open trade, or no bars yet. Buy, Sell, Place order and the
   // position tool dim with this as their tooltip.
@@ -1458,7 +1474,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   const enterPosition = (side: Side) => {
     if (!session || !bars || !bars[cursorIndex] || !flat || sessionEnded) return
     const cc = capContext()
-    const capMsg = positionCapMessage(quickQty, session.account.max_contracts, 'Market order', cc.elsewhere, cc.label)
+    const capMsg = positionCapMessage(quickQty, manualMaxContracts, 'Market order', cc.elsewhere, cc.label, reservedContracts)
     if (capMsg) {
       setOrderNotice(capMsg)
       return
@@ -1646,7 +1662,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   const defaultRiskUsd = balances ? Math.round((defaultRiskPct / 100) * balanceFor(riskBasis, balances) * 100) / 100 : null
   // What the dialog, the tool's sizing and the quantity box bound against: the cap
   // less what is open in the other instrument (null = uncapped).
-  const positionCap = capRoom(session?.account.max_contracts ?? null, openContractsElsewhere(books, activeInstrument))
+  const positionCap = capRoom(manualMaxContracts, openContractsElsewhere(books, activeInstrument))
 
   // What the dialog (and its rules) need to know about the market right now --
   // the cursor bar's close and the ATR up to it, never a later bar.
@@ -1703,7 +1719,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   const placeOrder = (order: OrderRequest, journal: boolean) => {
     if (!session || !bars || !bars[cursorIndex] || !flat || sessionEnded) return
     const cc = capContext()
-    const capMsg = positionCapMessage(order.contracts, session.account.max_contracts, 'Order', cc.elsewhere, cc.label)
+    const capMsg = positionCapMessage(order.contracts, manualMaxContracts, 'Order', cc.elsewhere, cc.label, reservedContracts)
     if (capMsg) {
       setOrderNotice(capMsg)
       return
@@ -1793,7 +1809,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
       onSelect: () => {
         if (!bars[cursorIndex]) return
         const cc = capContext()
-        const capMsg = positionCapMessage(o.contracts, session.account.max_contracts, 'Order', cc.elsewhere, cc.label)
+        const capMsg = positionCapMessage(o.contracts, manualMaxContracts, 'Order', cc.elsewhere, cc.label, reservedContracts)
         if (capMsg) {
           setOrderNotice(capMsg)
           return
@@ -2355,7 +2371,8 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   // (the x still dismisses it sooner).
   useEffect(() => {
     if (!orderNotice) return
-    const id = window.setTimeout(() => setOrderNotice(null), 6000)
+    // A refusal that explains a reservation carries more to read than a bare "over the limit".
+    const id = window.setTimeout(() => setOrderNotice(null), orderNotice.includes('Autopilot reserves') ? 10000 : 6000)
     return () => window.clearTimeout(id)
   }, [orderNotice])
 

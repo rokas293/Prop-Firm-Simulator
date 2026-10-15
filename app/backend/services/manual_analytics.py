@@ -587,6 +587,89 @@ def replay_prop_rules_per_bar(
     return replay
 
 
+def replay_prop_rules_coupled(
+    df: pd.DataFrame,
+    cfg: PropRulesConfig,
+    account_rows: List[Tuple[int, str, float, float, bool]],
+    bot_balance: float,
+    manual_exits: List[Tuple[int, float]],
+    mark: Optional[Tuple[pd.Timestamp, float]] = None,
+) -> PropReplay:
+    """The verdict of a session whose Autopilot run is COUPLED to the manual book (G10c).
+
+    There is nothing to mark here: the engine's tracker already judged the whole account, bar
+    by bar, with the manual book marked once (propbt/engine/overlay.py,
+    services/account_book.py) -- and `account_rows` is every observation it was given, seeds
+    first. This replays them through a fresh `PropRulesTracker`, which is deterministic, so the
+    verdict IS what the engine saw: the bot's lock, floor and cap and this verdict cannot
+    disagree. The balance is the ledger's: the bot portfolio's own (which holds a flatten
+    booked after the last logged bar) plus the manual exits -- all of them while the Combine is
+    open (including one stamped on the last logged bar, which the observations only show a bar
+    later), only those before the resolving bar once it is resolved.
+    """
+    sessions_cfg = load_sessions()
+    tracker = PropRulesTracker(cfg)
+    replay = PropReplay(combine=None)  # type: ignore[arg-type]
+    target_level = cfg.start_balance + cfg.profit_target
+
+    def observe(ts: pd.Timestamp, day, bal: float, eq: float, keep_row: bool = True):
+        st = tracker.on_bar(ts, day, bal, eq)
+        row = {
+            "time": ts, "balance": bal, "open_pnl": eq - bal, "equity": eq, "mll_floor": tracker.mll_floor,
+            "daily_loss_floor": (
+                float("nan") if cfg.daily_loss_limit is None else tracker.day_start_balance - cfg.daily_loss_limit
+            ),
+            "target_level": target_level,
+            "trading_day": day.isoformat() if day else None,
+            "day_start_balance": tracker.day_start_balance,
+            "breached": tracker.failed, "daily_locked": tracker.daily_locked,
+        }
+        if keep_row:
+            replay.rows.append(row)
+        replay.samples.append(row)
+        return st
+
+    resolved_at: Optional[pd.Timestamp] = None
+    for t, day_iso, bal, eq, bar_row in account_rows:
+        ts = pd.Timestamp(t, unit="s", tz="UTC")
+        st = observe(ts, dt.date.fromisoformat(day_iso), bal, eq, keep_row=bar_row)
+        if st.failed or st.passed:
+            resolved_at = ts
+            break
+
+    all_rows = list(df.itertuples(index=False))
+    if resolved_at is not None:
+        order = sorted(all_rows, key=lambda t: (t.exit_time, t.entry_time))
+        live_now = [t for t in all_rows if t.entry_time <= resolved_at <= t.exit_time]
+        pick = max(live_now, key=lambda t: t.entry_time) if live_now else next(
+            (t for t in reversed(order) if t.exit_time <= resolved_at), None)
+        last = replay.rows[-1]
+        replay.resolved_time = _unix(resolved_at)
+        replay.resolved_trade_id = int(pick.trade_id) if pick is not None else None
+        replay.trades_to_result = 1 + sum(1 for t in all_rows if t.exit_time < resolved_at)
+        replay.equity_at_result = float(last["equity"])
+        replay.mll_floor_at_result = float(last["mll_floor"])
+        cutoff = _unix(resolved_at)
+        balance = bot_balance + sum(pnl for t, pnl in manual_exits if t < cutoff)
+    else:
+        balance = bot_balance + sum(pnl for _, pnl in manual_exits)
+        if mark is not None:
+            ts, open_pnl = mark
+            observe(ts, trading_day_of(ts, sessions_cfg), balance, balance + open_pnl, keep_row=False)
+            if tracker.failed:
+                replay.resolved_time = _unix(ts)
+
+    replay.live = LiveState(
+        mll_floor=tracker.mll_floor, mll_frozen=tracker.mll_frozen, day_start_balance=tracker.day_start_balance,
+        daily_locked=tracker.daily_locked, daily_pnls=dict(tracker.daily_pnls),
+        in_day=tracker.current_trading_day is not None, target_hit=tracker.target_hit,
+        consistency_passed=tracker.consistency_passed,
+    )
+    replay.combine = tracker.finalize(balance)
+    replay.balance = balance
+    return replay
+
+
 def _replay_overlap(members, spec_of, cfg, balance, observe, sessions_cfg):
     """Walks trades in different instruments that were open at the same time, one
     1m bar at a time, as ONE account. `members` is [(position in the frame, trade)].
@@ -704,9 +787,22 @@ def replay_for_session(session: models.BacktestSessionDetail, df: pd.DataFrame, 
         key = _walk_key(session.id) if mark is None else None
         if key is not None and key in _WALK_CACHE:
             return _WALK_CACHE[key]
-        replay = replay_prop_rules_per_bar(
-            df, session.instrument, cfg, autopilot_service.read_equity_rows(session.id), ap.bot_balance, mark=mark,
-        )
+        if ap.coupling >= 2:
+            exits = []
+            for r in bts._read_trades(session.id):
+                if r.get("source", "manual") == "bot":
+                    continue
+                if r.get("exits"):
+                    exits += [(int(e["time"]), float(e["pnl_usd"])) for e in r["exits"]]
+                else:
+                    exits.append((int(r["exit_time"]), float(r["pnl_usd"])))
+            replay = replay_prop_rules_coupled(
+                df, cfg, autopilot_service.read_account_rows(session.id), ap.bot_balance, exits, mark=mark,
+            )
+        else:
+            replay = replay_prop_rules_per_bar(
+                df, session.instrument, cfg, autopilot_service.read_equity_rows(session.id), ap.bot_balance, mark=mark,
+            )
         if key is not None:
             if len(_WALK_CACHE) >= 16:
                 _WALK_CACHE.pop(next(iter(_WALK_CACHE)))
@@ -724,7 +820,7 @@ def _walk_key(session_id: str) -> Optional[tuple]:
     d = bts._session_dir(session_id)
     try:
         parts = []
-        for name in ("session.json", "trades.json", "autopilot_equity.jsonl"):
+        for name in ("session.json", "trades.json", "autopilot_equity.jsonl", "autopilot_account.jsonl"):
             f = d / name
             if f.exists():
                 st = f.stat()

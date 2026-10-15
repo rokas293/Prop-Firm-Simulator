@@ -90,6 +90,14 @@ values overridable:
   session to the CME trading day it falls within, so Asia (20:00 ET), the
   following London (03:00 ET), and NY (09:30 ET) all belong to ONE
   trading day and share one daily loss limit and one EOD stamp.
+- **No holding past the close** (`holding.flat_by_et: "16:10"` in `prop_rules.yaml`): every position
+  must be closed before **3:10:00 PM CT = 4:10 PM ET**, each weekday (so nothing is held overnight
+  or into the weekend); Topstep's risk desk starts flattening at 3:08 PM CT, and trading resumes at
+  5:00 PM CT = 18:00 ET (the `globex_reopen` anchor). Source: Topstep help center, "When and what
+  products can I trade" (https://intercom.help/topstep-llc/en/articles/8284206-when-and-what-products-can-i-trade).
+  Re-verify there before relying on it. The offline research metric does **not** enforce this (it would
+  move every offline number); the manual-session preset and the live engine rule sets that enable
+  `no_overnight` do (FXR_V2_SPEC.md section 8, G10c).
 - **Commissions:** round-turn per contract, configurable **per
   instrument** (micros ~$0.75–$1.30 round-turn; **ZN is a full-size
   contract with its own, higher round-turn — give it a separate config

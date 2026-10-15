@@ -81,7 +81,7 @@ class Offline:
 
 def offline_run(
     frame: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, *, slippage_ticks: Optional[int] = None,
-    prop_cfg=None, config_id: str = CONFIG_ID, config_path: Optional[str] = None,
+    prop_cfg=None, config_id: str = CONFIG_ID, config_path: Optional[str] = None, news_events=None,
 ) -> Offline:
     """What `run_backtest` says for the window: the same warm-up the service uses, trading
     from the activation bar, ending at the last bar the replay revealed."""
@@ -95,7 +95,7 @@ def offline_run(
         df, symbol=SYMBOL, strategy=strategy, contracts=load_contracts(), prop_rules_config=prop_cfg,
         sessions_config=SESS,
         slippage_ticks=load_execution().slippage_ticks if slippage_ticks is None else slippage_ticks,
-        trading_start_ts=start,
+        trading_start_ts=start, news_events=news_events,
     )
     spec = load_contracts()[SYMBOL]
     risk = {}
@@ -113,7 +113,12 @@ def offline_run(
 
 # ---- driving the session through the API ---------------------------------------------------
 
-def create_session(api, start: pd.Timestamp, end: pd.Timestamp, *, commission: float = 1.3, prop: bool = True) -> dict:
+def create_session(
+    api, start: pd.Timestamp, end: pd.Timestamp, *, commission: float = 1.3, prop: bool = True, faithful: bool = False,
+) -> dict:
+    """`prop`: a Topstep 50k session. By default it carries the Topstep numbers WITHOUT the G10c
+    flat-by-16:10 holding rule (the rules these parity tests were written against, equal to
+    `load_prop_rules()`); `faithful=True` takes the preset as a new session gets it."""
     body = {
         "instrument": SYMBOL, "base_timeframe": "1min", "start_time": _unix(start), "end_date": _unix(end),
         "starting_balance": 50000.0, "risk_per_trade_percent": 1.0, "quick_quantity": 1,
@@ -121,6 +126,8 @@ def create_session(api, start: pd.Timestamp, end: pd.Timestamp, *, commission: f
     }
     if prop:
         body["prop_ruleset"] = "topstep_50k"
+        if not faithful:
+            body["prop_rules"] = prop_presets.legacy_topstep_rules().model_dump()
     r = api.post("/api/bt-sessions", json=body)
     assert r.status_code == 200, r.text
     return r.json()
@@ -177,7 +184,8 @@ TRADE_FIELDS = [
     ("size_contracts", lambda t, r: t.contracts),
     ("entry_price", lambda t, r: t.entry_price),
     ("exit_price", lambda t, r: t.exit_price),
-    ("exit_type", lambda t, r: t.exit_type.value),
+    # a close-time flatten journals as the manual broker's `session_close`
+    ("exit_type", lambda t, r: "session_close" if t.exit_type.value == "session_close_flatten" else t.exit_type.value),
     ("commission_usd", lambda t, r: t.commission),
     ("pnl_usd", lambda t, r: t.realized_pnl),
     ("leg", lambda t, r: t.leg),

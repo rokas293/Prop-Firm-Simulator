@@ -45,6 +45,7 @@ _EXIT_TYPE_MAP = {
     FillType.STOP_LOSS.value: "sl",
     FillType.DAILY_LOCK_FLATTEN.value: "daily_lock",
     FillType.MLL_BREACH_FLATTEN.value: "eod",
+    FillType.SESSION_CLOSE_FLATTEN.value: "session_close",
 }
 
 TRADE_COLUMNS = [

@@ -343,13 +343,91 @@ def _rules_label(account: dict) -> str:
     return prop_presets.PRESET_LABELS.get(account.get("prop_ruleset") or "", "custom prop rules")
 
 
-def _check_cap(data: dict, contracts: int, what: str) -> None:
+def _coupled_run(data: dict) -> Optional[dict]:
+    """The session's Autopilot block when it is a coupled (G10c) run that is still consuming bars."""
+    ap = data.get("autopilot")
+    if not ap or int(ap.get("coupling", 1)) < 2 or ap.get("status") in ("failed", "passed", "error"):
+        return None
+    return ap
+
+
+def reserved_contracts(data: dict) -> int:
+    """Contracts the bot's run holds back from the manual book (plan B1): the largest position
+    an enabled leg can place, or the open bot position until it closes. 0 without a coupled run."""
+    ap = _coupled_run(data)
+    return int(ap.get("reserved_contracts", 0)) if ap else 0
+
+
+def _check_cap(data: dict, contracts: int, what: str, *, manual: bool = True) -> None:
+    """`manual`: a placement by the human, which may use only what the bot has not reserved.
+    A journaled exit of an already-held position is judged against the whole account's cap."""
     cap = _contract_cap(data)
-    if cap is not None and contracts > cap:
+    if cap is None:
+        return
+    reserved = reserved_contracts(data) if manual else 0
+    room = max(0, cap - reserved)
+    if contracts > room:
+        why = (
+            f" (Autopilot reserves {reserved} of the {cap} contracts for the bot)" if reserved and contracts <= cap else ""
+        )
         raise InvalidSessionRequest(
             f"{what} of {contracts} contracts would put the position over this session's "
-            f"{_rules_label(data['account'])} limit of {cap} contracts"
+            f"{_rules_label(data['account'])} limit of {room if reserved else cap} contracts{why}"
         )
+
+
+def _check_not_late(data: dict, *, key: Optional[str], entry_time: int, exit_time: Optional[int], known: set) -> None:
+    """A manual event stamped before a bar the bot's engine has already consumed would change a
+    view the engine already used (plan A1: an event is seen from the bar after its stamp). The UI
+    never produces one -- its stamp is the cursor, which is never behind the engine -- so this
+    only refuses a hand-built or stale client, with the reason."""
+    ap = _coupled_run(data)
+    if ap is None:
+        return
+    done = int(ap["processed_to"])
+    seen = key is not None and key in known
+    if exit_time is not None and exit_time < done:
+        raise InvalidSessionRequest(
+            f"the bot has already traded up to {done}: a manual exit stamped {exit_time} cannot be recorded behind it"
+        )
+    if not seen and exit_time is None and entry_time < done:
+        raise InvalidSessionRequest(
+            f"the bot has already traded up to {done}: a manual position entered at {entry_time} cannot be added behind it"
+        )
+    if not seen and exit_time is not None and entry_time < done:
+        raise InvalidSessionRequest(
+            f"the bot has already traded up to {done}: a manual trade entered at {entry_time} cannot be added behind it"
+        )
+
+
+DAILY_LOCK_MESSAGE = "daily loss limit reached: no new trades until the next trading day"
+
+
+def _check_daily_lock(data: dict, req: models.UpdateCursorRequest) -> None:
+    """A prop session whose daily loss limit has been reached takes no NEW entry (a market
+    position, a new working order) until the next trading day; exits stay allowed. The verdict
+    is the tracker's, the same one the Prop Rules modal shows. A position that is a resting order
+    placed BEFORE the lock filling during it is not a new decision and is let through, so the
+    browser and the server cannot disagree about a book the browser already holds."""
+    if not data["account"].get("prop_rules"):
+        return
+    primary = data["instrument"]
+    held_keys = {p.get("trade_key") or f"pos:{p.get('instrument') or primary}:{p['entry_time']}"
+                 for p in data.get("positions", [])}
+    working = {o["id"] for o in data.get("working_orders", [])}
+    new_orders = [o for o in req.working_orders if o.id not in working]
+    new_positions = [
+        p for p in req.positions
+        if (p.trade_key or f"pos:{p.instrument or primary}:{p.entry_time}") not in held_keys
+        and (p.trade_key not in working)
+    ]
+    if not new_orders and not new_positions:
+        return                                  # the common save: nothing is being entered
+    from app.backend.services import manual_analytics  # lazy: it imports this module
+
+    status = manual_analytics.prop_rules_status(data["id"], 0.0, req.cursor_time)
+    if status.daily_locked and status.status == "incomplete":
+        raise InvalidSessionRequest(DAILY_LOCK_MESSAGE)
 
 
 def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
@@ -376,8 +454,21 @@ def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
             raise InvalidSessionRequest(f"working order in {sym!r}, which is not one of the session's assets {assets}")
         _check_cap(data, o.contracts, "working order")
 
+    _check_daily_lock(data, req)
     total = sum(p.contracts for p in req.positions)
-    _check_cap(data, total, "positions" if len(req.positions) > 1 else "position")
+    # A position the book already holds (open before Autopilot reserved room) is grandfathered:
+    # the save may keep it, never grow past what the manual book may hold.
+    held = sum(int(p.get("contracts", 0)) for p in data.get("positions", []))
+    if total > held or not reserved_contracts(data):
+        _check_cap(data, total, "positions" if len(req.positions) > 1 else "position")
+    if _coupled_run(data):
+        from app.backend.services import account_book  # noqa: F401 -- the rule it documents
+
+        known = {p.get("trade_key") or f"pos:{p.get('instrument') or primary}:{p['entry_time']}" for p in data.get("positions", [])}
+        known |= {t.get("trade_key") or f"row:{t['trade_id']}" for t in _read_trades(data["id"]) if t.get("source") != "bot"}
+        for p in req.positions:
+            key = p.trade_key or f"pos:{p.instrument or primary}:{p.entry_time}"
+            _check_not_late(data, key=key, entry_time=p.entry_time, exit_time=None, known=known)
 
     rules = data["account"].get("prop_rules")
     if rules and rules.get("no_news"):
@@ -759,9 +850,14 @@ def record_trade(session_id: str, req: models.CreateManualTradeRequest) -> model
         raise InvalidSessionRequest(f"side must be 'long' or 'short', got {req.side!r}")
 
     size = req.initial_contracts if req.initial_contracts is not None else req.size_contracts
-    _check_cap(data, size, "trade")
+    _check_cap(data, size, "trade", manual=False)
 
     existing = _read_trades(session_id)
+    if _coupled_run(data):
+        known = {t.get("trade_key") or f"row:{t['trade_id']}" for t in existing if t.get("source") != "bot"}
+        known |= {p.get("trade_key") or f"pos:{p.get('instrument') or data['instrument']}:{p['entry_time']}"
+                  for p in data.get("positions", [])}
+        _check_not_late(data, key=req.trade_key, entry_time=req.entry_time, exit_time=req.exit_time, known=known)
     new_exit = _exit_from_request(req)
     match_idx = (
         next((i for i, t in enumerate(existing) if t.get("trade_key") == req.trade_key), None)

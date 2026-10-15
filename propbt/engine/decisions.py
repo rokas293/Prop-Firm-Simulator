@@ -43,6 +43,7 @@ EXIT_LABELS = {
     FillType.STOP_LOSS: "Stop loss",
     FillType.DAILY_LOCK_FLATTEN: "Daily loss lock · flattened",
     FillType.MLL_BREACH_FLATTEN: "Max loss limit breached · flattened",
+    FillType.SESSION_CLOSE_FLATTEN: "Session close · flattened",
 }
 
 

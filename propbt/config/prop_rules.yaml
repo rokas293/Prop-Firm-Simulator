@@ -20,6 +20,20 @@ daily_loss_limit:
 consistency_rule:
   max_single_day_pct_of_profit: 0.50   # best day must be <=50% of total profit when target is hit
 
+# Holding restriction (FXR_V2_SPEC.md section 8, G10c). Topstep requires every position to be
+# closed before 3:10:00 PM Central = 4:10 PM ET each weekday (no overnight, hence no weekend
+# holding either); trading resumes 5:00 PM CT = 18:00 ET, the `globex_reopen` in sessions.yaml.
+# Source: Topstep help center, "When and what products can I trade"
+# (https://intercom.help/topstep-llc/en/articles/8284206-when-and-what-products-can-i-trade).
+# Re-verify on that page before trusting it, like everything else in this file.
+#
+# This block only RECORDS the time: `load_prop_rules()` does not read it, so the offline
+# research metric (and every existing config / golden) is unchanged and does not flatten at
+# 16:10. The manual-session preset "Topstep 50k" derives its no-overnight close from it, for
+# NEW sessions only (app/backend/services/prop_presets.py).
+holding:
+  flat_by_et: "16:10"
+
 # Flat count across ALL instruments -- Topstep does NOT give micros a 10:1
 # discount (unlike Apex). 5 MES, 5 MNQ, or 5 ZN (or any mix) all max this out.
 position_limit:

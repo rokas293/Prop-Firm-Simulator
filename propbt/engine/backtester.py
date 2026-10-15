@@ -11,7 +11,7 @@ tests/test_backtester.py for the structural tests.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -43,6 +43,7 @@ def run_backtest(
     slippage_ticks: int = 1,
     trading_start_ts: Optional[pd.Timestamp] = None,
     decisions: Optional[DecisionLog] = None,
+    news_events: Optional[Sequence[pd.Timestamp]] = None,
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading
     actually starts (e.g. a Combine attempt wants swing/consolidation/fair-
@@ -54,11 +55,16 @@ def run_backtest(
     `decisions`, if given, is a recorder the stepper completes as it goes
     (propbt/engine/decisions.py); the strategy's legs write into it only if they
     were built with the same log. It changes no fill, order or number.
+
+    `news_events` (high-impact event instants, UTC) is only read when the rule set has
+    `no_news` on; the holding restrictions need nothing but the config. With every
+    restriction off (every existing config) the run is byte-for-byte what it was.
     """
     stepper = EngineStepper(
         symbol=symbol, contracts=contracts, prop_rules_config=prop_rules_config,
         sessions_config=sessions_config, slippage_ticks=slippage_ticks,
         strategy=strategy, trading_start_ts=trading_start_ts, decisions=decisions,
+        news_events=news_events,
     )
     stepper.append(df)
     stepper.run()

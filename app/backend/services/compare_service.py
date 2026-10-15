@@ -163,7 +163,7 @@ def _run_one(
     res = run_backtest(
         df, symbol=symbol, strategy=strategy, contracts=ap_svc._contracts(), prop_rules_config=prop_cfg,
         sessions_config=ap_svc._sessions_cfg(), slippage_ticks=int(load_execution().slippage_ticks),
-        trading_start_ts=start, decisions=log,
+        trading_start_ts=start, decisions=log, news_events=ap_svc.news_events_for(data),
     )
     session_by_ts = tag_sessions(df, ap_svc._sessions_cfg())["session"]
     trades: List[Trade] = pair_trades(res.fills, session_by_ts, ap_svc._risk_by_leg(run_cfg, symbol))

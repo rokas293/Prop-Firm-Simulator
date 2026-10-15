@@ -85,9 +85,12 @@ def test_unknown_config_and_wrong_symbol_and_missing_config_are_400(api, mnq):
     assert r.status_code == 400 and "MNQ" in r.json()["detail"] and "assets" in r.json()["detail"]
 
 
-def test_a_session_with_holding_or_news_restrictions_is_refused(api, mnq):
+def test_a_session_with_holding_or_news_restrictions_is_no_longer_refused(api, mnq):
+    """G10a refused these because the engine did not enforce them; G10c enforces them, so the bot
+    runs on such a session (the exact-equality check against the offline engine is in
+    test_autopilot_restrictions.py)."""
     start = reopen("2023-03-07")
-    rules = {"profit_target": 3000, "max_loss": 2000, "no_overnight": True, "close_time": "16:00"}
+    rules = {"profit_target": 3000, "max_loss": 2000, "no_overnight": True, "no_news": True, "close_time": "16:10"}
     r = api.post("/api/bt-sessions", json={
         "instrument": SYMBOL, "base_timeframe": "1min", "start_time": _unix(start), "end_date": _unix(start + H),
         "starting_balance": 50000.0, "risk_per_trade_percent": 1.0, "commission_per_contract": 1.3,
@@ -96,7 +99,8 @@ def test_a_session_with_holding_or_news_restrictions_is_refused(api, mnq):
     assert r.status_code == 200, r.text
     sid = r.json()["id"]
     r = api.post(f"/api/bt-sessions/{sid}/autopilot", json={"enabled": True, "config_id": CONFIG_ID})
-    assert r.status_code == 400 and "no overnight holding" in r.json()["detail"]
+    assert r.status_code == 200, r.text
+    assert r.json()["autopilot"]["status"] == "running"
 
 
 def test_a_client_cannot_forge_a_bot_trade(api, mnq):
@@ -358,19 +362,36 @@ def _manual_trade(window, i0, i1, side="long", price=None, pnl=-60.0, mae=40.0, 
     }
 
 
-def test_manual_and_bot_trades_share_one_ledger_and_the_verdict_is_judged_per_source(api, mnq):
+def _position(window, i0, price, tid, contracts=1, side="long"):
+    """An open manual position as the browser saves it with the cursor."""
+    return {
+        "instrument": SYMBOL, "side": side, "contracts": contracts, "initial_contracts": contracts,
+        "entry_price": price, "entry_time": _unix(window[i0]), "trade_key": tid,
+    }
+
+
+def save(api, sid: str, t: int, positions=()) -> dict:
+    r = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": list(positions)})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_manual_and_bot_trades_share_one_ledger_and_the_verdict_is_the_coupled_accounts(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 16)
     sid = create_session(api, start, window[-1])["id"]
     switch_on(api, sid)
     plan = cursor_plan(window, "hour")
-    for t in plan[: len(plan) // 2]:
-        move_cursor(api, sid, t)
-
-    before = get(api, sid)
-    bot_balance = before["autopilot"]["bot_balance"]
     i0 = 300
-    manual = _manual_trade(window, i0, i0 + 30, price=float(mnq.loc[window[i0], "close"]), tid="m1")
+    save(api, sid, _unix(window[i0]))
+
+    # what the UI does: the position is saved open with the cursor, steps carry it, and its exit is
+    # journaled (stamped at the cursor) before the save that follows
+    price = float(mnq.loc[window[i0], "close"])
+    held = [_position(window, i0, price, "m1")]
+    save(api, sid, _unix(window[i0 + 15]), held)
+    manual = _manual_trade(window, i0, i0 + 30, price=price, tid="m1")
+    bot_balance = save(api, sid, _unix(window[i0 + 30]), held)["autopilot"]["bot_balance"]
     r = api.post(f"/api/bt-sessions/{sid}/trades", json=manual)
     assert r.status_code == 200, r.text
     assert r.json()["trade"]["source"] == "manual"
@@ -378,13 +399,16 @@ def test_manual_and_bot_trades_share_one_ledger_and_the_verdict_is_judged_per_so
     manual_sum = manual["pnl_usd"]
     assert after["account"]["balance"] == after["autopilot"]["bot_balance"] + manual_sum
     assert after["autopilot"]["bot_balance"] == bot_balance        # a manual trade does not touch the bot's book
+    save(api, sid, _unix(window[i0 + 30]), [])
 
-    for t in plan[len(plan) // 2:]:
-        move_cursor(api, sid, t)
+    for t in plan:
+        if t > _unix(window[i0 + 30]):
+            move_cursor(api, sid, t)
     allt = trades(api, sid)
     assert {t["source"] for t in allt} == {"manual", "bot"}
     assert sum(1 for t in allt if t["source"] == "manual") == 1
     final = get(api, sid)
+    assert final["autopilot"]["coupling"] == 2
     assert final["account"]["balance"] == final["autopilot"]["bot_balance"] + manual_sum
 
     stats = api.get(f"/api/runs/bt:{sid}/stats").json()
@@ -397,32 +421,32 @@ def test_manual_and_bot_trades_share_one_ledger_and_the_verdict_is_judged_per_so
     assert len(bot_list) == len(allt) - 1 and {t["source"] for t in bot_list} == {"bot"}
     assert stats["result"]["status"] == "incomplete"
 
-    # the verdict is the combined account's: judged with the manual trade's bar extreme
+    # the verdict is the combined account's
     status = api.get(f"/api/manual-analytics/sessions/{sid}/prop-rules").json()
     assert status["balance"] == final["account"]["balance"]
 
 
-def test_a_manual_loss_can_fail_the_account_while_the_bot_is_still_running(api, mnq):
+def test_a_manual_float_loss_past_the_max_loss_fails_the_account_and_stops_the_bot(api, mnq):
+    """G10a left the bot trading after the human had failed the account; coupled, the one tracker
+    sees the manual position marked at the bar's extreme and the run ends at that bar."""
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 12)
     sid = create_session(api, start, window[-1])["id"]
     switch_on(api, sid)
-    plan = cursor_plan(window, "hour")
-    for t in plan[: len(plan) // 2]:
-        move_cursor(api, sid, t)
     i0 = 200
-    # A manual position is marked against the real bars' extremes, so give it an entry 1,100 points
-    # above the market: 1 MNQ x ~1,100 pt x $2 is a $2,200 float loss, past the $2,000 max loss.
-    big = _manual_trade(window, i0, i0 + 20, price=float(mnq.loc[window[i0], "close"]) + 1100.0, pnl=-60.0, mae=1100.0, tid="big")
-    assert api.post(f"/api/bt-sessions/{sid}/trades", json=big).status_code == 200
-    for t in plan[len(plan) // 2:]:
-        move_cursor(api, sid, t)
+    save(api, sid, _unix(window[i0]))
+    # 1 MNQ x ~1,100 pt x $2 is a ~$2,200 float loss from the first bar it is alive in: past the max loss
+    big = _position(window, i0, float(mnq.loc[window[i0], "close"]) + 1100.0, "big")
+    save(api, sid, _unix(window[i0 + 5]), [big])
+
+    s = get(api, sid)
+    assert s["autopilot"]["status"] == "failed" and s["autopilot"]["enabled"] is False
     stats = api.get(f"/api/runs/bt:{sid}/stats").json()["result"]
     assert stats["status"] == "failed" and stats["fail_reason"] == "mll_breach"
-    assert stats["resolved_time"] is not None
-    assert _unix(window[i0]) <= stats["resolved_time"] <= _unix(window[i0 + 20])
-    # (G10a: the bot's own gating sees only bot P&L, so it was still trading -- documented, G10b couples it)
-    assert get(api, sid)["autopilot"]["status"] == "running"
+    assert stats["resolved_time"] == _unix(window[i0 + 1])          # the first bar the position is alive in
+    # and the bot's account failed at the same bar: no further bar was traded
+    rows = autopilot_service.read_equity_rows(sid)
+    assert rows[-1][0] == _unix(window[i0 + 1])
 
 
 def test_the_per_bar_verdict_is_cached_until_something_it_depends_on_changes(api, mnq):

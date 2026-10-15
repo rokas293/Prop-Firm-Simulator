@@ -100,8 +100,15 @@ const EXIT_NAMES: Record<string, string> = {
   stop_loss: 'Stop loss',
   daily_lock_flatten: 'Daily loss lock',
   mll_breach_flatten: 'Max loss limit breached',
+  session_close_flatten: 'Session close',
 }
 export const exitName = (t: string): string => EXIT_NAMES[t] ?? t
+
+// Why the broker refused an entry, where the code reads worse than the sentence (G10c rules).
+const REFUSAL_NAMES: Record<string, string> = {
+  after_close: 'after the session close',
+  news_window: 'inside a news window',
+}
 
 // What became of an entry decision, in a few words, for the panel.
 export function executionSummary(rec: DecisionRecord, fmtPrice: (p: number) => string): string | null {
@@ -113,7 +120,7 @@ export function executionSummary(rec: DecisionRecord, fmtPrice: (p: number) => s
     case 'filled':
       return ex.price != null ? `Filled at ${fmtPrice(ex.price)} on the next bar’s open` : 'Filled'
     case 'rejected':
-      return `Refused by the broker${ex.reason ? ` (${ex.reason.replace(/_/g, ' ')})` : ''}`
+      return `Refused by the broker${ex.reason ? ` (${REFUSAL_NAMES[ex.reason] ?? ex.reason.replace(/_/g, ' ')})` : ''}`
     case 'cancelled':
       return 'Cancelled before it filled (Autopilot was switched off)'
     default:

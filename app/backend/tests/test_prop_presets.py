@@ -10,6 +10,7 @@ recorded from the pre-G6 engine (tests/fixtures/topstep_regression).
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import shutil
 from dataclasses import replace
@@ -23,7 +24,7 @@ from app.backend.services import bt_session_service as bts
 from app.backend.services import home_service
 from app.backend.services import manual_analytics as ma
 from app.backend.services import prop_presets
-from propbt.config import load_prop_rules
+from propbt.config import load_flat_by_et, load_prop_rules
 
 FIXTURES = Path(__file__).parent / "fixtures" / "topstep_regression"
 
@@ -99,7 +100,9 @@ def test_a_saved_topstep_session_is_mapped_onto_the_preset_on_load(tmp_path, mon
     monkeypatch.setenv("PROPBT_BT_SESSIONS_DIR", str(sessions_dir))
     s = bts.get_session("real_20261003T200033Z_fbb5d32f")
     assert s.account.prop_ruleset == "topstep_50k"
-    assert s.account.prop_rules == prop_presets.topstep_50k().rules
+    # Not the current preset (which is flat by 16:10 since G10c): what the session was always judged by.
+    assert s.account.prop_rules == prop_presets.legacy_topstep_rules()
+    assert s.account.prop_rules != prop_presets.topstep_50k().rules
     assert s.account.max_contracts == 5
     assert s.account.commissions == {"MES": 1.3}
     assert s.account.prop_rules.no_overnight is False and s.account.prop_rules.no_weekend is False  # as it always was
@@ -108,10 +111,36 @@ def test_a_saved_topstep_session_is_mapped_onto_the_preset_on_load(tmp_path, mon
 def test_the_topstep_preset_is_the_yaml_config_to_the_last_field():
     cfg = load_prop_rules()
     preset = prop_presets.topstep_50k()
+    # The numbers are the yaml's to the last field (the holding rule is the one thing it adds) ...
     built = prop_presets.engine_config(preset.rules, preset.starting_balance, cfg.commissions)
-    assert built == cfg
+    assert dataclasses.replace(built, no_overnight=False, close_time=None) == cfg
+    legacy = prop_presets.engine_config(prop_presets.legacy_topstep_rules(), preset.starting_balance, cfg.commissions)
+    assert legacy == cfg
     assert (preset.rules.max_loss_type, preset.rules.max_loss, preset.rules.max_contracts) == ("eod_trailing", 2000.0, 5)
     assert preset.rules.consistency_pct == 50.0
+
+
+def test_the_topstep_preset_is_flat_by_the_time_the_yaml_records():
+    """G10c: Topstep requires positions closed before 3:10 PM CT = 4:10 PM ET; the time lives in
+    prop_rules.yaml (`holding.flat_by_et`), not in this module."""
+    assert load_flat_by_et() == "16:10"
+    r = prop_presets.topstep_50k().rules
+    assert (r.no_overnight, r.no_weekend, r.no_news, r.close_time) == (True, False, False, "16:10")
+    legacy = prop_presets.legacy_topstep_rules()
+    assert (legacy.no_overnight, legacy.no_weekend, legacy.no_news, legacy.close_time) == (False, False, False, "16:00")
+    # the engine's config carries the holding rule only when it is on
+    assert prop_presets.engine_config(r, 50000.0).close_time == "16:10"
+    assert prop_presets.engine_config(legacy, 50000.0).close_time is None
+    # and the offline research config never does
+    cfg = load_prop_rules()
+    assert (cfg.no_overnight, cfg.no_weekend, cfg.no_news, cfg.close_time) == (False, False, False, None)
+
+
+def test_rules_equal_to_the_pre_g10c_preset_keep_the_topstep_label():
+    legacy = prop_presets.legacy_topstep_rules()
+    assert prop_presets.label_for(legacy, 50000.0) == "topstep_50k"
+    assert prop_presets.label_for(prop_presets.topstep_50k().rules, 50000.0) == "topstep_50k"
+    assert prop_presets.label_for(legacy.model_copy(update={"no_news": True}), 50000.0) == "custom"
 
 
 # ----------------------------- creating prop sessions -----------------------------

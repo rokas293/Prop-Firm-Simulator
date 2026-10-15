@@ -53,6 +53,8 @@ const STATE: AutopilotState = {
   status_detail: null,
   daily_locked: false,
   interrupted: false,
+  coupling: 2,
+  reserved_contracts: 1,
   segments: [{ on_time: 1, off_time: null }],
   trading_start: 1,
   processed_to: 100,
@@ -202,6 +204,21 @@ describe('Autopilot control', () => {
     expect(sw.getAttribute('aria-checked')).toBe('true')
     act(() => sw.click())
     expect(onSwitch).toHaveBeenCalledWith(false, undefined)
+  })
+
+  it('says the bot is judged on the whole account and what it holds back from the manual book', () => {
+    render({ state: STATE, configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn() })
+    const text = open().textContent as string
+    expect(text).toContain('Your manual trades share this account')
+    expect(text).toContain('Autopilot keeps 1 contract of the cap for itself')
+    expect(text).not.toContain('only the bot')
+  })
+
+  it('a run from before coupling says its limits see only the bot', () => {
+    render({ state: { ...STATE, coupling: 1, reserved_contracts: 0 }, configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn() })
+    const text = open().textContent as string
+    expect(text).toContain('predates shared limits')
+    expect(text).toContain('count only the bot')
   })
 
   it('an interrupted run is flagged as no longer matching an offline backtest', () => {

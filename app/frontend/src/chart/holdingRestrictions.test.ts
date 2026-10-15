@@ -1,5 +1,7 @@
 // FXR_V2_SPEC.md section 4 (G6): no-overnight / no-weekend holding -- the pure
 // close-time arithmetic, and the broker flattening at it with no look-ahead.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Bar } from '../api/types'
 import { etWallTimeToUnix } from '../timeFormat'
@@ -192,5 +194,32 @@ describe('advanceReplay with a holding rule', () => {
     const r = advanceReplay(feed, 0, 10, longAt(feed, 0), [], SPEC, 0, rules())
     expect(r.closedTrades).toHaveLength(1)
     expect(r.closedTrades[0].exitTime).toBe(feed[4].time) // the 15:59 bar
+  })
+})
+
+// The Python engine's restrictions (propbt/engine/restrictions.py) read the same file, so the two
+// implementations of the close arithmetic cannot drift (FXR_V2_SPEC.md section 8, G10c).
+describe('shared vectors with the engine', () => {
+  const vectors = JSON.parse(
+    readFileSync(join(__dirname, '../../../../tests/fixtures/restrictions_vectors.json'), 'utf-8'),
+  ) as {
+    holding: { label: string; no_overnight: boolean; no_weekend: boolean; close_time: string; after: number; next_close: number }[]
+    refusal: { label: string; no_overnight: boolean; no_weekend: boolean; close_time: string; at: number; refused: boolean }[]
+  }
+
+  it('the next close after an instant', () => {
+    expect(vectors.holding.length).toBeGreaterThan(5)
+    for (const v of vectors.holding) {
+      const rule = holdingRule({ no_overnight: v.no_overnight, no_weekend: v.no_weekend, close_time: v.close_time }) as HoldingRule
+      expect(nextCloseAfter(rule, v.after), v.label).toBe(v.next_close)
+    }
+  })
+
+  it('whether a new order is refused at an instant (the engine judges the bar open; the browser the bar end)', () => {
+    for (const v of vectors.refusal) {
+      const rule = holdingRule({ no_overnight: v.no_overnight, no_weekend: v.no_weekend, close_time: v.close_time }) as HoldingRule
+      // entryRefusal takes the bar's open time and judges its end (a market fill at the bar's close)
+      expect(entryRefusal(rule, v.at - 60) !== null, v.label).toBe(v.refused)
+    }
   })
 })

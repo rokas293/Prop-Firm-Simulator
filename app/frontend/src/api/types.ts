@@ -427,6 +427,12 @@ export interface AutopilotState {
   commission_per_contract: number
   // G10b: decision records the run has written, by kind (compared across saves by pause-on-decision).
   decisions: DecisionCounts
+  // G10c: 2 = the bot's lock, max loss and cap are judged on the whole account (its trades and
+  // yours); 1 = a run from before that, which sees only its own book.
+  coupling: number
+  // Contracts the run holds back from your orders (the largest size an enabled leg can place,
+  // or the open bot position until it closes). Your cap is account.max_contracts minus this.
+  reserved_contracts: number
 }
 
 export interface DecisionCounts {

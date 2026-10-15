@@ -48,11 +48,12 @@ import pandas as pd
 import yaml
 
 from app.backend import models
-from app.backend.services import bar_service, prop_presets
+from app.backend.services import account_book, bar_service, prop_presets
 from app.backend.services import bt_session_service as bts
 from propbt.config import CONFIG_DIR, PropRulesConfig, load_contracts, load_execution, load_sessions
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill, FillType
+from propbt.engine.prop_rules import PropRulesTracker
 from propbt.engine.stepper import EngineStepper
 from propbt.reporting import run_bundle as rb
 from propbt.reporting.metrics import Trade, pair_trades
@@ -63,6 +64,8 @@ from propbt.strategy.session_open import SessionOpenRunConfig, parse_session_ope
 SUPPORTED_LEGS = ("continuation", "mean_reversion")
 TERMINAL = ("failed", "passed", "error")
 EQUITY_FILE = "autopilot_equity.jsonl"
+ACCOUNT_FILE = "autopilot_account.jsonl"
+COUPLING_VERSION = 2
 DECISIONS_FILE = "decisions.jsonl"
 
 # A practice account has no rules to be judged by; the engine still needs a tracker,
@@ -206,6 +209,9 @@ class _Live:
     decisions: DecisionLog
     rows_written: int = 0       # equity_log rows already in autopilot_equity.jsonl
     fills_seen: int = 0         # engine fills already looked at for closed trades
+    book: Optional[account_book.ManualBook] = None   # the manual book the engine is coupled to (coupling 2)
+    seeds: Optional[list] = None                     # observations from before the bot was on
+    account_written: int = 0    # account_log rows already in autopilot_account.jsonl
 
 
 _LIVE: Dict[Tuple[str, str], _Live] = {}
@@ -244,11 +250,48 @@ def _ts(t: int) -> pd.Timestamp:
     return pd.Timestamp(t, unit="s", tz="UTC")
 
 
-def _new_stepper(data: dict, ap: dict, trading_start: Optional[pd.Timestamp], decisions: DecisionLog) -> EngineStepper:
+def news_events_for(data: dict) -> Optional[List[pd.Timestamp]]:
+    """The high-impact calendar the engine refuses entries around, when this session's rules
+    have no-news on (the same file and events the chart and `_check_book` use), else None."""
+    rules = (data.get("account") or {}).get("prop_rules") or {}
+    if not rules.get("no_news"):
+        return None
+    from app.backend.services import news_service
+
+    return [_ts(e.time) for e in news_service.all_events()]
+
+
+def is_coupled(ap: Optional[dict]) -> bool:
+    return bool(ap) and int(ap.get("coupling", 1)) >= COUPLING_VERSION
+
+
+def _book_for(session_id: str, data: dict) -> account_book.ManualBook:
+    """The session's manual book as of what is journaled and saved right now."""
+    return account_book.ManualBook(_contracts(), data["instrument"]).refresh(
+        bts._read_trades(session_id), data.get("positions") or [])
+
+
+def _seeded(data: dict, book: account_book.ManualBook, trading_start: pd.Timestamp):
+    """A tracker that has already watched the manual account up to the activation bar (so the
+    trailing floor, the day's start balance and the consistency days are the ACCOUNT's), and the
+    observations it was given. A session with no manual history gets a fresh tracker."""
+    cfg = engine_config(data)
+    tracker = PropRulesTracker(cfg)
+    obs = book.seed_observations(trading_start, cfg.start_balance, cfg.mll_type == "intraday_trailing", _sessions_cfg())
+    for ts, day, bal, eq, _ in obs:
+        tracker.on_bar(ts, day, bal, eq)
+    return tracker, obs
+
+
+def _new_stepper(
+    data: dict, ap: dict, trading_start: Optional[pd.Timestamp], decisions: DecisionLog,
+    book: Optional[account_book.ManualBook] = None, tracker: Optional[PropRulesTracker] = None,
+) -> EngineStepper:
     return EngineStepper(
         symbol=ap["symbol"], contracts=_contracts(), prop_rules_config=engine_config(data),
         sessions_config=_sessions_cfg(), slippage_ticks=int(ap["slippage_ticks"]),
         strategy=None, trading_start_ts=trading_start, decisions=decisions,
+        news_events=news_events_for(data), overlay=book, prop_rules=tracker,
     )
 
 
@@ -297,6 +340,47 @@ def _rewrite_equity(session_id: str, live: _Live) -> None:
     log = live.stepper.equity_log
     path.write_text("".join(_row_json(r) + "\n" for r in log), encoding="utf-8")
     live.rows_written = len(log)
+
+
+# ---- the account's observations (coupling 2) -------------------------------------------
+# One JSON row per observation the tracker was given: [unix, trading_day, balance, equity, bar_row].
+# Seeds (the manual history before the bot was on) come first, then the engine's. The verdict
+# is a replay of this file through a fresh tracker.
+
+def _account_path(session_id: str) -> Path:
+    return bts._session_dir(session_id) / ACCOUNT_FILE
+
+
+def _account_row(r) -> str:
+    ts, day, bal, eq, bar_row = r
+    return json.dumps([_unix(ts), day.isoformat(), float(bal), float(eq), 1 if bar_row else 0])
+
+
+def read_account_rows(session_id: str) -> List[Tuple[int, str, float, float, bool]]:
+    path = _account_path(session_id)
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line:
+            t, d, b, e, k = json.loads(line)
+            out.append((int(t), d, float(b), float(e), bool(k)))
+    return out
+
+
+def _flush_account(session_id: str, live: _Live) -> None:
+    rows = live.stepper.account_log[live.account_written:]
+    if not rows:
+        return
+    with open(_account_path(session_id), "a", encoding="utf-8") as f:
+        f.write("".join(_account_row(r) + "\n" for r in rows))
+    live.account_written += len(rows)
+
+
+def _rewrite_account(session_id: str, live: _Live) -> None:
+    rows = list(live.seeds or []) + list(live.stepper.account_log)
+    _account_path(session_id).write_text("".join(_account_row(r) + "\n" for r in rows), encoding="utf-8")
+    live.account_written = len(live.stepper.account_log)
 
 
 # ---- decision records ---------------------------------------------------------------
@@ -424,6 +508,8 @@ def _trade_dict(session_id: str, ap: dict, stepper: EngineStepper, trade: Trade,
 
     exit_price = float(trade.exit_price)
     exit_t = _unix(trade.exit_ts)
+    # a no-overnight / no-weekend flatten journals as the manual broker's `session_close`
+    exit_type = "session_close" if trade.exit_type is FillType.SESSION_CLOSE_FLATTEN else trade.exit_type.value
     t = models.ManualTrade(
         trade_id=trade_id, session_id=session_id, source="bot", bot_segment=_segment_of(ap, entry.order_ts),
         entry_time=_unix(trade.entry_ts), exit_time=exit_t, instrument=trade.symbol, side=trade.side.value,
@@ -432,13 +518,14 @@ def _trade_dict(session_id: str, ap: dict, stepper: EngineStepper, trade: Trade,
         sl_price=opt(trade.sl_price), tp_price=opt(trade.tp_price),
         entry_sl_price=opt(trade.sl_price), entry_tp_price=opt(trade.tp_price),
         sl_points=opt(row["sl_points"]), tp_points=opt(row["tp_points"]), rr_planned=opt(row["rr_planned"]),
-        exit_type=trade.exit_type.value, pnl_usd=float(trade.realized_pnl), r_multiple=opt(row["r_multiple"]),
+        exit_type=exit_type,
+        pnl_usd=float(trade.realized_pnl), r_multiple=opt(row["r_multiple"]),
         commission_usd=float(trade.commission), mae_points=float(row["mae_points"]), mfe_points=float(row["mfe_points"]),
         mae_r=opt(row["mae_r"]), mfe_r=opt(row["mfe_r"]), bars_held=int(row["bars_held"]),
         trade_key=f"bot:{_unix(trade.entry_ts)}",
         exits=[models.TradeExit(
             time=exit_t, price=exit_price, contracts=int(trade.contracts), pnl_usd=float(trade.realized_pnl),
-            commission_usd=float(trade.commission), exit_type=trade.exit_type.value,
+            commission_usd=float(trade.commission), exit_type=exit_type,
             risk_usd=opt(trade.risk_dollars), mae_points=float(row["mae_points"]),
         )],
     )
@@ -486,6 +573,7 @@ def _refresh_block(data: dict, live: _Live, cursor_ts: Optional[pd.Timestamp] = 
     spec = _contracts()[ap["symbol"]]
     ap["bot_balance"] = float(stepper.portfolio.balance)
     ap["slippage_ticks"] = int(ap["slippage_ticks"])
+    ap["coupling"] = int(ap.get("coupling", 1))
     ap["rejections"] = len(stepper.rejections)
     ap["decisions"] = live.decisions.counts()
     last = stepper.equity_log[-1] if stepper.equity_log else None
@@ -522,6 +610,20 @@ def _refresh_block(data: dict, live: _Live, cursor_ts: Optional[pd.Timestamp] = 
                 ap["segments"][-1]["off_time"] = ap["processed_to"]
     elif ap["status"] not in TERMINAL:
         ap["status"] = "running" if ap["enabled"] else "off"
+    ap["reserved_contracts"] = _reserved(ap) if is_coupled(ap) else 0
+
+
+def _reserved(ap: dict) -> int:
+    """What the manual book may not use (plan B1): the largest position an enabled leg can place
+    while the run is on; the open bot position's size until it closes once it is off."""
+    if ap["status"] in TERMINAL:
+        return 0
+    if ap["enabled"]:
+        run_cfg = _run_cfg(ap)
+        sizes = [leg.contracts for leg in (run_cfg.continuation, run_cfg.mean_reversion) if leg is not None]
+        return int(max(sizes)) if sizes else 0
+    pos = ap.get("position")
+    return int(pos["contracts"]) if pos else 0
 
 
 def _fail(data: dict, detail: str) -> None:
@@ -545,7 +647,13 @@ def _rebuild(session_id: str, data: dict) -> _Live:
     start = _ts(ap["warmup_from"])
     first = frame.index.searchsorted(start, side="left")
     log = DecisionLog()
-    stepper = _new_stepper(data, ap, _ts(ap["trading_start"]), log)
+    book = seeds = tracker = None
+    if is_coupled(ap):
+        # The manual history as it is journaled now: a view of bar t uses only what is stamped
+        # before t, so the rebuild sees exactly what the live run saw for every bar it consumed.
+        book = _book_for(session_id, data)
+        tracker, seeds = _seeded(data, book, _ts(ap["trading_start"]))
+    stepper = _new_stepper(data, ap, _ts(ap["trading_start"]), log, book, tracker)
 
     events: List[Tuple[int, str]] = []
     for i, seg in enumerate(ap["segments"]):
@@ -572,7 +680,7 @@ def _rebuild(session_id: str, data: dict) -> _Live:
     if not ap["segments"] or ap["segments"][-1]["off_time"] is not None or ap["status"] in TERMINAL:
         stepper.set_strategy(None)
 
-    live = _Live(stepper, log, fills_seen=len(stepper.portfolio.fills))
+    live = _Live(stepper, log, fills_seen=len(stepper.portfolio.fills), book=book, seeds=seeds)
     return live
 
 
@@ -613,6 +721,8 @@ def _live_for(session_id: str, data: dict) -> Optional[_Live]:
         _fail(data, f"the stored run does not rebuild to what was journaled: {problem}")
         return None
     _rewrite_equity(session_id, live)
+    if live.book is not None:
+        _rewrite_account(session_id, live)
     _rewrite_decisions(session_id, live)
     _LIVE[key] = live
     return live
@@ -648,10 +758,14 @@ def advance(session_id: str, data: dict, cursor: int) -> int:
         chunk = _reveal(frame, _ts(ap["processed_to"]), _ts(cursor))
         if len(chunk) == 0:
             return 0
+        if live.book is not None:
+            live.book.refresh(bts._read_trades(session_id), data.get("positions") or [])
         live.stepper.append(chunk)
         live.stepper.run()
         n = _journal_new_trades(session_id, data, live)
         _flush_equity(session_id, live)
+        if live.book is not None:
+            _flush_account(session_id, live)
         _flush_decisions(session_id, live)
         _refresh_block(data, live)
         if n:
@@ -672,14 +786,9 @@ def advance(session_id: str, data: dict, cursor: int) -> int:
 def _check_session_can_run(data: dict) -> None:
     if data.get("status") == "archived":
         raise bts.InvalidSessionRequest("Autopilot cannot start on an archived session")
-    rules = data["account"].get("prop_rules") or {}
-    held = [name for name, key in (("no overnight holding", "no_overnight"), ("no weekend holding", "no_weekend"),
-                                   ("no news trading", "no_news")) if rules.get(key)]
-    if held:
-        raise bts.InvalidSessionRequest(
-            f"Autopilot cannot start: this session's rules include {', '.join(held)}, which the bot's "
-            f"orders are not held to yet (the engine does not enforce them), so it would break them silently."
-        )
+    # No-overnight / no-weekend / no-news used to be refused here. Since G10c the engine
+    # enforces them (propbt/engine/restrictions.py) exactly as the sim broker does for a
+    # manual position, so the bot is held to the rule instead of being kept off the session.
 
 
 def _enable(
@@ -724,21 +833,33 @@ def _enable(
             "position": None, "pending": [], "trades": 0, "rejections": 0,
             "slippage_ticks": int(load_execution().slippage_ticks),
             "commission_per_contract": float((data["account"].get("commissions") or {}).get(snap["symbol"], 0.0)),
+            "coupling": COUPLING_VERSION, "reserved_contracts": 0,
         }
         data["autopilot"] = ap
         try:
             log = DecisionLog()
-            stepper = _new_stepper(data, ap, start, log)
+            # One account: the bot's tracker also watches what the human has done and holds.
+            book = _book_for(session_id, data)
+            tracker, seeds = _seeded(data, book, start)
+            if tracker.failed or tracker.passed:
+                raise bts.InvalidSessionRequest(
+                    "Autopilot cannot start: this account has already "
+                    + (f"failed ({tracker.fail_reason})" if tracker.failed else "reached its target")
+                    + " before this point, so there is nothing left for a bot to trade"
+                )
+            stepper = _new_stepper(data, ap, start, log, book, tracker)
             stepper.set_strategy(_new_strategy(ap, log))
             # warm-up history, then the activation bar itself: it is revealed whole, so the bot may
             # decide on its close (and fill at the next bar's open, when the cursor gets there).
             stepper.append(_reveal(frame.iloc[frame.index.searchsorted(warm_from, side="left"):], None, start))
             stepper.run()
-            live = _Live(stepper, log)
+            live = _Live(stepper, log, book=book, seeds=seeds)
             _LIVE[_key(session_id)] = live
             _equity_path(session_id).write_text("", encoding="utf-8")
             _decisions_path(session_id).write_text("", encoding="utf-8")
+            _rewrite_account(session_id, live)          # the seeds; the engine's rows are appended below
             _flush_equity(session_id, live)
+            _flush_account(session_id, live)
             _flush_decisions(session_id, live)
             n = _journal_new_trades(session_id, data, live)
             _refresh_block(data, live)
@@ -747,7 +868,9 @@ def _enable(
         except Exception:
             forget(session_id)
             _equity_path(session_id).unlink(missing_ok=True)
+            _account_path(session_id).unlink(missing_ok=True)
             _decisions_path(session_id).unlink(missing_ok=True)
+            data.pop("autopilot", None)
             raise
         return
 
