@@ -183,6 +183,21 @@ def test_a_restart_rebuilds_the_coupled_run_exactly(api, mnq):
         assert after[key] == before[key], key
 
 
+def _as_before_r1(sid: str) -> None:
+    """These G10c tests hold a position THROUGH a daily lock, which a convention-2 session (every new
+    one) refuses: its sim broker flattens at the lock and the server cross-checks it (R1,
+    test_daily_lock_flat.py). What they pin -- the coupled bot lock, and which saves a lock refuses --
+    is the same on a session saved before R1, so they run on one (no `engine_convention`)."""
+    import json as _json
+
+    from app.backend.services import bt_session_service as _bts
+
+    path = _bts._session_dir(sid) / "session.json"
+    raw = _json.loads(path.read_text(encoding="utf-8"))
+    raw.pop("engine_convention", None)
+    path.write_text(_json.dumps(raw), encoding="utf-8")
+
+
 # ---------------------------------------------------------------------------------------------
 # a manual loss gates the bot
 # ---------------------------------------------------------------------------------------------
@@ -191,6 +206,7 @@ def test_a_manual_loss_locks_the_bot_for_the_trading_day_and_it_resumes_the_next
     start = reopen("2023-03-07")                    # Monday 18:00 ET: trading day 2023-03-07 starts
     window = window_of(mnq, start, 30)
     sid = create_session(api, start, window[-1])["id"]
+    _as_before_r1(sid)
     switch_on(api, sid)
 
     i0, i1 = 10, 40
@@ -397,6 +413,7 @@ def test_the_daily_lock_never_refuses_an_exit_or_a_resting_order_placed_before_i
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 8)
     sid = create_session(api, start, window[-1])["id"]
+    _as_before_r1(sid)
     px = float(mnq.loc[window[10], "close"])
     wo = {"id": "early", "instrument": SYMBOL, "side": "long", "order_type": "limit", "price": px - 30.0, "contracts": 1,
           "placed_time": _unix(window[10])}

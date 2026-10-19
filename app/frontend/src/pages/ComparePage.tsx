@@ -1,3 +1,5 @@
+import ConventionNotice from '../components/ConventionNotice'
+import { mixedConventionNotice } from '../analytics/engineConvention'
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useEquity, useRun, useStats, type StatsScope } from '../api/hooks'
@@ -102,6 +104,12 @@ export default function ComparePage() {
         >
           Exit compare
         </button>
+      </div>
+
+      <div className="mb-4">
+        <ConventionNotice
+          message={mixedConventionNotice([runA?.engine_convention, runB?.engine_convention], 'These two runs')}
+        />
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-4 text-sm">

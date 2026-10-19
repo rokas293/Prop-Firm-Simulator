@@ -322,7 +322,7 @@ def test_engine_gating_through_a_daily_lock_and_mll_breach_is_causal(mnq):
     start = df.index[0]
 
     def make(_df):
-        return RandomStrategy(contracts=5, sl_points=25.0, tp_points=25.0, trade_prob=0.05, seed=2)
+        return RandomStrategy(contracts=5, sl_points=25.0, tp_points=25.0, trade_prob=0.05, seed=1)   # R1: seed 1 locks then breaches under v2 + holding
 
     full = _run(df, make, start)
     kinds = {f.fill_type.value for f in full.result.fills}

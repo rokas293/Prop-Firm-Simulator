@@ -95,9 +95,22 @@ values overridable:
   or into the weekend); Topstep's risk desk starts flattening at 3:08 PM CT, and trading resumes at
   5:00 PM CT = 18:00 ET (the `globex_reopen` anchor). Source: Topstep help center, "When and what
   products can I trade" (https://intercom.help/topstep-llc/en/articles/8284206-when-and-what-products-can-i-trade).
-  Re-verify there before relying on it. The offline research metric does **not** enforce this (it would
-  move every offline number); the manual-session preset and the live engine rule sets that enable
-  `no_overnight` do (FXR_V2_SPEC.md section 8, G10c).
+  Re-verify there before relying on it. Since R1, `load_prop_rules()` reads `holding.flat_by_et` and
+  turns the engine's `no_overnight` rule on at that time (no entries from 16:10 until the 18:00
+  reopen), so the offline research metric, Autopilot and the manual-session preset all judge the same
+  holding rule. Numbers recorded before R1 did not flatten at 16:10 and are not comparable
+  (see "Engine convention" below).
+- **Engine convention (R1)** (`propbt/engine/convention.py`; `max_loss_limit.breach_check:
+  bar_adverse_extreme` in `prop_rules.yaml`, which `load_prop_rules()` refuses to read as anything
+  else): **v2** (default) judges the account at each bar's *worst point* — every open position at
+  its adverse extreme, summed — so an MLL breach or a daily lock that a bar touched is seen even if
+  it closed back above it, and a forced flatten fills at the **worse of the bar close and the price
+  the threshold was crossed at**, plus adverse slippage. Known limitation: with several open
+  positions or an overlay account the flatten price is the close plus slippage (the crossing price is
+  not attributable to one position). **v1** (close-marked, no holding rule) is frozen so a run or
+  session recorded under it keeps reproducing; it is recorded as `engine_convention` on bundles,
+  sessions, Autopilot runs and compare results (absent = 1), and every side-by-side view warns when
+  two versions are shown together.
 - **Commissions:** round-turn per contract, configurable **per
   instrument** (micros ~$0.75–$1.30 round-turn; **ZN is a full-size
   contract with its own, higher round-turn — give it a separate config

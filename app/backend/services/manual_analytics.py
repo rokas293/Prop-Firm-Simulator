@@ -590,7 +590,7 @@ def replay_prop_rules_per_bar(
 def replay_prop_rules_coupled(
     df: pd.DataFrame,
     cfg: PropRulesConfig,
-    account_rows: List[Tuple[int, str, float, float, bool]],
+    account_rows: List[tuple],
     bot_balance: float,
     manual_exits: List[Tuple[int, float]],
     mark: Optional[Tuple[pd.Timestamp, float]] = None,
@@ -612,7 +612,7 @@ def replay_prop_rules_coupled(
     replay = PropReplay(combine=None)  # type: ignore[arg-type]
     target_level = cfg.start_balance + cfg.profit_target
 
-    def observe(ts: pd.Timestamp, day, bal: float, eq: float, keep_row: bool = True):
+    def observe(ts: pd.Timestamp, day, bal: float, eq: float, keep_row: bool = True, curve_eq=None):
         st = tracker.on_bar(ts, day, bal, eq)
         row = {
             "time": ts, "balance": bal, "open_pnl": eq - bal, "equity": eq, "mll_floor": tracker.mll_floor,
@@ -625,14 +625,16 @@ def replay_prop_rules_coupled(
             "breached": tracker.failed, "daily_locked": tracker.daily_locked,
         }
         if keep_row:
-            replay.rows.append(row)
-        replay.samples.append(row)
+            # Convention 2: the rules judged `eq` (the bar's worst point); the curve draws `curve_eq`.
+            replay.rows.append(row if curve_eq is None else {**row, "equity": curve_eq, "open_pnl": curve_eq - bal})
+        replay.samples.append(row)      # the closest approach to a floor is measured at the worst point
         return st
 
     resolved_at: Optional[pd.Timestamp] = None
-    for t, day_iso, bal, eq, bar_row in account_rows:
+    for t, day_iso, bal, eq, bar_row, *curve in account_rows:
         ts = pd.Timestamp(t, unit="s", tz="UTC")
-        st = observe(ts, dt.date.fromisoformat(day_iso), bal, eq, keep_row=bar_row)
+        st = observe(ts, dt.date.fromisoformat(day_iso), bal, eq, keep_row=bar_row,
+                     curve_eq=curve[0] if curve else None)
         if st.failed or st.passed:
             resolved_at = ts
             break
@@ -773,6 +775,15 @@ def _session_replay(run_id: str) -> Tuple[Optional[models.BacktestSessionDetail]
     return (sessions[0] if scope.kind == "session" and sessions else None), df, None
 
 
+def session_convention(session: models.BacktestSessionSummary) -> int:
+    """The account-judging convention a session's numbers were produced under (R1): its Autopilot
+    run's own when it has one (a run keeps the convention it was started under), else the one the
+    session was created with (absent = 1, a session from before R1)."""
+    if session.autopilot is not None:
+        return int(session.autopilot.convention)
+    return int(session.engine_convention)
+
+
 def replay_for_session(session: models.BacktestSessionDetail, df: pd.DataFrame, mark=None) -> PropReplay:
     """A prop session's replay: the trade-resolution walk, or -- once Autopilot has run on it --
     the per-bar walk over the engine's log (see replay_prop_rules_per_bar)."""
@@ -900,6 +911,8 @@ def get_meta(run_id: str) -> models.RunMetaResponse:
         autopilot_sessions=sum(1 for x in sessions if x.autopilot is not None),
         autopilot_interrupted=any(x.autopilot is not None and x.autopilot.interrupted for x in sessions),
         autopilot_interruptions=sum(max(0, len(x.autopilot.segments) - 1) for x in sessions if x.autopilot is not None),
+        engine_convention=min([session_convention(x) for x in sessions], default=2),
+        engine_conventions=sorted({session_convention(x) for x in sessions}),
     )
 
 

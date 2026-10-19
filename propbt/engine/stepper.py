@@ -37,6 +37,7 @@ import pandas as pd
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
 from propbt.data.sessions import tag_sessions
 from propbt.engine.broker import Broker, Rejection
+from propbt.engine.convention import V2, EngineConvention
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Bar, Fill, FillType, Order
 from propbt.engine.overlay import AccountOverlay
@@ -62,6 +63,8 @@ class EquityLogRow:
     day_start_balance: float
     breached: bool         # True only on the exact bar a newly_failed MLL breach occurred
     daily_locked: bool
+    # The worst equity the account touched in the bar (convention v2 only; None = v1 saw the close).
+    equity_low: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -104,8 +107,11 @@ class EngineStepper:
         news_events: Optional[Sequence[pd.Timestamp]] = None,
         overlay: Optional[AccountOverlay] = None,
         prop_rules: Optional[PropRulesTracker] = None,
+        convention: EngineConvention = V2,
     ):
         self.symbol = symbol
+        self.convention = convention
+        self.contracts = contracts
         # A recorder only: it is told what each processed bar did and decides nothing.
         self.decisions = decisions
         self.sessions_config = sessions_config
@@ -243,35 +249,56 @@ class EngineStepper:
                 self._next_close = next_close_after(holding, self._next_close)
 
         # 1. fills for decisions made on earlier bars, using only bar i's OHLC
+        worst_point = self.convention.worst_point
+        start_positions = dict(broker.open_positions) if worst_point else None
+        balance_start = portfolio.balance
+        step1_fills: List[Fill] = []
         for f in broker.process_bar(bar):
             portfolio.apply_fill(f)
             bar_fills.append(f)
+            step1_fills.append(f)
 
         # 2. mark to market as of this bar's close
         balance = portfolio.balance
         equity = portfolio.mark_to_market(bar.ts, {symbol: bar.close}, broker.open_positions)
 
-        # 3. prop rules
+        # 3. prop rules (convention v2: judged at the bar's worst point, not its close)
+        worst: Optional[float] = None
+        best: Optional[float] = None
+        if worst_point:
+            worst, best = self._bar_extremes(bar, start_positions, balance_start, step1_fills, equity)
         if self.overlay is None:
-            status = prop_rules.on_bar(bar.ts, bar.trading_day, balance, equity)
+            if worst_point:
+                status = self._observe_bar(bar, trading_day, balance, equity, worst, best)
+            else:
+                status = prop_rules.on_bar(bar.ts, bar.trading_day, balance, equity)
         else:
-            status = self._observe_account(bar, trading_day, balance, equity, catch_up)
+            status = self._observe_account(bar, trading_day, balance, equity, catch_up, worst, best)
 
         self.equity_log.append(EquityLogRow(
             ts=bar.ts, balance=balance, equity=equity, mll_floor=status.mll_floor,
             trading_day=trading_day, day_start_balance=prop_rules.day_start_balance,
             breached=status.newly_failed, daily_locked=status.is_daily_locked,
+            equity_low=worst,
         ))
 
         if status.newly_failed:
-            for f in broker.flatten(bar, FillType.MLL_BREACH_FLATTEN):
+            for f in broker.flatten(
+                bar, FillType.MLL_BREACH_FLATTEN,
+                price=self._crossing_flatten_price(bar, balance, prop_rules.mll_floor),
+            ):
                 portfolio.apply_fill(f)
                 bar_fills.append(f)
             self.finished = "failed"
             return BarOutcome(bar, bar_fills, status, balance, equity, [], False, self.finished)
 
         if status.newly_daily_locked:
-            for f in broker.flatten(bar, FillType.DAILY_LOCK_FLATTEN):
+            for f in broker.flatten(
+                bar, FillType.DAILY_LOCK_FLATTEN,
+                price=self._crossing_flatten_price(
+                    bar, balance, prop_rules.day_start_balance - (prop_rules.config.daily_loss_limit or 0.0),
+                ),
+            ):
                 portfolio.apply_fill(f)
                 bar_fills.append(f)
 
@@ -305,6 +332,100 @@ class EngineStepper:
 
         return BarOutcome(bar, bar_fills, status, balance, equity, orders, called, None)
 
+    # ---- R1: the worst point of a bar (convention v2) --------------------------
+
+    def _bar_extremes(self, bar: Bar, start_positions, balance_start: float, step1_fills: List[Fill],
+                      close_equity: float):
+        """(worst, best) equity this book touched inside `bar`, from that bar's own OHLC only.
+
+        One position per symbol, so a bar holds at most two exposures one after the other: the
+        position open when the bar began (until its SL/TP fill, if any), then a position entered
+        in the bar. Per exposure the worst point is its float at the bar's adverse extreme (a
+        long's low, a short's high), except: a stop-loss exit's worst point IS the stop fill (the
+        position ends there), and a take-profit exit's is the lesser of the adverse extreme and
+        the profit itself. A position entered in the bar is exposed to the bar's whole extreme
+        (a stop/limit entry: a bound, not a path -- the extreme may precede the fill).
+        Commission is charged at exit, so a flat book's worst == its balance == its close.
+        """
+        pv = self.contracts[self.symbol].point_value
+        start = start_positions.get(self.symbol)
+        exit_types = (FillType.STOP_LOSS, FillType.TAKE_PROFIT)
+        fills = list(step1_fills)
+
+        def exposure(side, contracts, entry_price, exit_fill):
+            sign = side.sign
+            adv, fav = (bar.low, bar.high) if sign == 1 else (bar.high, bar.low)
+            f_adv = sign * (adv - entry_price) * pv * contracts
+            f_fav = sign * (fav - entry_price) * pv * contracts
+            if exit_fill is None:
+                f_close = sign * (bar.close - entry_price) * pv * contracts
+                return min(f_adv, f_close), max(f_fav, f_close)
+            realized = float(exit_fill.realized_pnl)
+            if exit_fill.fill_type is FillType.STOP_LOSS:
+                return realized, max(f_fav, realized)
+            return min(f_adv, realized), realized
+
+        worst = best = close_equity
+        balance_now = balance_start
+        if start is not None:
+            ex = fills.pop(0) if fills and fills[0].fill_type in exit_types else None
+            w, b = exposure(start.side, start.contracts, start.entry_price, ex)
+            worst = min(worst, balance_start + w)
+            best = max(best, balance_start + b)
+            if ex is not None:
+                balance_now = balance_start + float(ex.realized_pnl) - ex.commission
+        if fills and fills[0].fill_type is FillType.ENTRY:
+            en = fills.pop(0)
+            ex = fills.pop(0) if fills and fills[0].fill_type in exit_types else None
+            w, b = exposure(en.side, en.contracts, en.price, ex)
+            worst = min(worst, balance_now + w)
+            best = max(best, balance_now + b)
+        return worst, best
+
+    def _observe_bar(self, bar: Bar, trading_day: dt.date, balance: float, equity: float,
+                     worst: float, best: float):
+        """No-overlay v2 observation: a trailing floor sees the favourable extreme first (the
+        stricter order, as the journal replay does), then the account is judged at the worst point."""
+        prop_rules = self.prop_rules
+        failed = locked = passed = False
+        status = None
+
+        def feed(eq):
+            nonlocal failed, locked, passed, status
+            status = prop_rules.on_bar(bar.ts, trading_day, balance, eq)
+            failed = failed or status.newly_failed
+            locked = locked or status.newly_daily_locked
+            passed = passed or status.newly_passed
+
+        if prop_rules.config.mll_type == "intraday_trailing" and best > equity:
+            feed(best)
+        feed(worst)
+        return dataclasses.replace(status, newly_failed=failed, newly_daily_locked=locked, newly_passed=passed)
+
+    def _crossing_flatten_price(self, bar: Bar, balance: float, threshold_equity: float) -> Optional[float]:
+        """v2 forced flatten: the WORSE of the bar's close and the price at which the account's
+        equity crossed `threshold_equity` (a long's lower, a short's higher). None = fill at the
+        close as before: v1, no single open position to price, or other exposure on the account
+        (an overlay), where no single crossing price exists -- a recorded limitation (close +
+        slippage is used there)."""
+        if not self.convention.flatten_worse_of:
+            return None
+        pos = self.broker.open_positions.get(self.symbol)
+        if pos is None or len(self.broker.open_positions) != 1:
+            return None
+        extra = 0.0
+        if self.overlay is not None:
+            view = self.overlay.view(bar.ts)
+            if view.contracts or view.open_pnl or view.open_pnl_best:
+                return None
+            extra = view.realized
+        pv = self.contracts[self.symbol].point_value
+        sign = pos.side.sign
+        crossing = pos.entry_price + (threshold_equity - (balance + extra)) / (sign * pv * pos.contracts)
+        if pos.entry_ts < bar.ts:   # open before the bar: if it opened beyond the level, it crossed at the open
+            crossing = min(crossing, bar.open) if sign == 1 else max(crossing, bar.open)
+        return min(bar.close, crossing) if sign == 1 else max(bar.close, crossing)
+
     # ---- the account overlay (G10c) ------------------------------------------
 
     def _catch_up_needed(self, trading_day: dt.date, ts: pd.Timestamp):
@@ -319,7 +440,10 @@ class EngineStepper:
             return None
         return (self._last_day, view.realized, self.portfolio.balance, self._last_bot_float)
 
-    def _observe_account(self, bar: Bar, trading_day: dt.date, balance: float, equity: float, catch_up):
+    def _observe_account(
+        self, bar: Bar, trading_day: dt.date, balance: float, equity: float, catch_up,
+        worst: Optional[float] = None, best: Optional[float] = None,
+    ):
         """Feed the tracker this bar as ONE account: this book plus the overlay's. Several
         observations may be needed for one bar (the day catch-up, a favourable extreme first for an
         intraday-trailing floor, then the bar's own); the aggregate of their events is the bar's."""
@@ -328,10 +452,12 @@ class EngineStepper:
         newly_failed = newly_locked = newly_passed = False
         status = None
 
-        def feed(ts, day, bal, eq, bar_row):
+        def feed(ts, day, bal, eq, bar_row, curve_eq=None):
             nonlocal newly_failed, newly_locked, newly_passed, status
             status = prop_rules.on_bar(ts, day, bal, eq)
-            self.account_log.append((ts, day, bal, eq, bar_row))
+            # convention 2: a bar row also carries the equity the CURVE shows (the book at its close, the
+            # other book at its extreme -- what v1 observed), because `eq` is the worst point the rules saw.
+            self.account_log.append((ts, day, bal, eq, bar_row) if curve_eq is None else (ts, day, bal, eq, bar_row, curve_eq))
             newly_failed = newly_failed or status.newly_failed
             newly_locked = newly_locked or status.newly_daily_locked
             newly_passed = newly_passed or status.newly_passed
@@ -342,9 +468,12 @@ class EngineStepper:
             feed(bar.ts, day, bal, bal + bot_float, False)
 
         acct_balance = balance + view.realized
-        if prop_rules.config.mll_type == "intraday_trailing" and view.open_pnl_best > 0:
-            feed(bar.ts, bar.trading_day, acct_balance, equity + view.realized + view.open_pnl_best, False)
-        feed(bar.ts, bar.trading_day, acct_balance, equity + view.realized + view.open_pnl, True)
+        bot_worst = equity if worst is None else worst      # v1: the close
+        bot_best = equity if best is None else best
+        if prop_rules.config.mll_type == "intraday_trailing" and (view.open_pnl_best > 0 or bot_best > equity):
+            feed(bar.ts, bar.trading_day, acct_balance, bot_best + view.realized + view.open_pnl_best, False)
+        feed(bar.ts, bar.trading_day, acct_balance, bot_worst + view.realized + view.open_pnl, True,
+             None if worst is None else equity + view.realized + view.open_pnl)
 
         self._last_day = trading_day
         self._applied_realized = view.realized

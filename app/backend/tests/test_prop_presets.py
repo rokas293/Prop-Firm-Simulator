@@ -111,11 +111,12 @@ def test_a_saved_topstep_session_is_mapped_onto_the_preset_on_load(tmp_path, mon
 def test_the_topstep_preset_is_the_yaml_config_to_the_last_field():
     cfg = load_prop_rules()
     preset = prop_presets.topstep_50k()
-    # The numbers are the yaml's to the last field (the holding rule is the one thing it adds) ...
+    # R1: the yaml's holding rule is part of `load_prop_rules()`, so the preset IS the yaml config ...
     built = prop_presets.engine_config(preset.rules, preset.starting_balance, cfg.commissions)
-    assert dataclasses.replace(built, no_overnight=False, close_time=None) == cfg
+    assert built == cfg
+    # ... and the pre-G10c rules a saved session keeps are the same numbers without the holding rule.
     legacy = prop_presets.engine_config(prop_presets.legacy_topstep_rules(), preset.starting_balance, cfg.commissions)
-    assert legacy == cfg
+    assert legacy == dataclasses.replace(cfg, no_overnight=False, close_time=None)
     assert (preset.rules.max_loss_type, preset.rules.max_loss, preset.rules.max_contracts) == ("eod_trailing", 2000.0, 5)
     assert preset.rules.consistency_pct == 50.0
 
@@ -131,9 +132,9 @@ def test_the_topstep_preset_is_flat_by_the_time_the_yaml_records():
     # the engine's config carries the holding rule only when it is on
     assert prop_presets.engine_config(r, 50000.0).close_time == "16:10"
     assert prop_presets.engine_config(legacy, 50000.0).close_time is None
-    # and the offline research config never does
+    # R1: and so does the offline research config (it is the preset's source)
     cfg = load_prop_rules()
-    assert (cfg.no_overnight, cfg.no_weekend, cfg.no_news, cfg.close_time) == (False, False, False, None)
+    assert (cfg.no_overnight, cfg.no_weekend, cfg.no_news, cfg.close_time) == (True, False, False, "16:10")
 
 
 def test_rules_equal_to_the_pre_g10c_preset_keep_the_topstep_label():

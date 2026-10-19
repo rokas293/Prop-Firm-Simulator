@@ -5,6 +5,8 @@
 // Engine-truth: every number here is the server's -- the summary endpoint
 // (services/manual_analytics.analytics_summary), the RR simulator, the same trade
 // list the table pages through, and the existing Monte Carlo. This file lays them out.
+import ConventionNotice from '../components/ConventionNotice'
+import { mixedConventionNotice } from '../analytics/engineConvention'
 import CsvExportMenu from '../components/CsvExportMenu'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -236,6 +238,9 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="mx-auto flex max-w-[1100px] flex-col gap-8 px-6 py-6">
+        <ConventionNotice
+          message={mixedConventionNotice(run?.engine_conventions ?? [], 'The sessions in this scope')}
+        />
         <Section
           id="stats"
           title="Session stats"

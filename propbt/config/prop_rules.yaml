@@ -11,7 +11,10 @@ max_loss_limit:                # trailing drawdown ("MLL")
   trail_on: eod_balance          # trails on end-of-day balance, not intraday
   freeze_trigger_balance: 52000  # once EOD balance reaches this...
   freeze_floor: 50000             # ...the floor freezes here and stops trailing
-  breach_check: intraday_equity   # breached against live (realized+open) equity, every bar
+  # R1: the floor is checked against each bar's WORST point (every open position at its adverse
+  # extreme, summed), not the bar close. `load_prop_rules()` refuses any other value, so this
+  # line and the engine cannot disagree again.
+  breach_check: bar_adverse_extreme
 
 daily_loss_limit:
   amount: 1000                  # day locked (not a Combine fail) if breached
@@ -27,10 +30,10 @@ consistency_rule:
 # (https://intercom.help/topstep-llc/en/articles/8284206-when-and-what-products-can-i-trade).
 # Re-verify on that page before trusting it, like everything else in this file.
 #
-# This block only RECORDS the time: `load_prop_rules()` does not read it, so the offline
-# research metric (and every existing config / golden) is unchanged and does not flatten at
-# 16:10. The manual-session preset "Topstep 50k" derives its no-overnight close from it, for
-# NEW sessions only (app/backend/services/prop_presets.py).
+# R1: `load_prop_rules()` reads it and turns the engine's no-overnight rule on at this time
+# (flat by 16:10 ET, no entries from then until the 18:00 reopen), so the offline research
+# metric, Autopilot and the manual-session preset "Topstep 50k" (app/backend/services/
+# prop_presets.py, new sessions only) all judge the same holding rule.
 holding:
   flat_by_et: "16:10"
 

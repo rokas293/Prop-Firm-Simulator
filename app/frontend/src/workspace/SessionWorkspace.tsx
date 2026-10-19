@@ -19,7 +19,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import ChartKL, { type ChartKLHandle, type OrderLineSpec, type PositionToolSpec } from '../chart/kl/ChartKL'
 import { revealedSessionBands, type SessionBand } from '../chart/kl/sessionOverlay'
-import { dailyLockRefusal, manualEntriesLocked } from '../chart/dailyLock'
+import { DAILY_LOCK_FLATTENED, buildDailyLockRule, dailyLockRefusal, manualEntriesLocked } from '../chart/dailyLock'
 import { capRoom, manualCap, openContractsElsewhere, positionCapMessage } from '../chart/positionCap'
 import { entryRefusal, flattenNotice, holdingRule } from '../chart/holdingRestrictions'
 import { newsRule, newsWindowRefusal } from '../chart/newsWindow'
@@ -83,6 +83,7 @@ import { stepSpeed } from '../panels/ReplayControls'
 import MagnifierPanel from '../panels/MagnifierPanel'
 import PlaceOrderDialog from './PlaceOrderDialog'
 import SessionTopBar from './SessionTopBar'
+import { sessionConventionNote } from '../analytics/engineConvention'
 import SessionBottomBar from './SessionBottomBar'
 import SessionChartToolbar from './SessionChartToolbar'
 import KLDrawingToolbar from '../panels/KLDrawingToolbar'
@@ -1061,6 +1062,15 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
       holding,
       cap: manualMaxContracts,
       newsRefusal: (barTime) => newsWindowRefusal(newsEventsRef.current, newsGate, barTime),
+      // R1: the daily loss lock: flatten, cancel, no entries until the next trading day. The numbers
+      // are the server's reading (balance, the day's start, the limit); the bot's float rides along.
+      // A session created before R1 (no `engine_convention`) keeps its old rules: no lock flatten.
+      dailyLock: (session.engine_convention ?? 1) < 2 ? null : buildDailyLockRule(
+        lockStatus,
+        session.account.balance,
+        fromTime,
+        session.autopilot?.position?.unrealized_usd ?? 0,
+      ),
       capMessage: (contracts, elsewhere) =>
         positionCapMessage(contracts, manualMaxContracts, 'Order', elsewhere, elsewhereLabel(booksBefore, undefined), reservedContracts) ??
         `This fill would take the account over its ${manualMaxContracts ?? session.account.max_contracts}-contract limit.`,
@@ -1070,6 +1080,11 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     if (result.flattenedAtClose && holding) {
       setIsPlaying(false)
       setOrderNotice(flattenNotice(holding, active))
+    }
+    // The account reached its daily loss limit inside this step: everything was flattened.
+    if (result.dailyLockFired) {
+      setIsPlaying(false)
+      setOrderNotice(DAILY_LOCK_FLATTENED)
     }
     // A resting order the account's rules refused at the moment it would have
     // filled (the cross-instrument cap): cancelled with its reason.
@@ -2501,6 +2516,12 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
           isFullscreen,
         }}
       />
+      {sessionConventionNote(session.engine_convention) && (
+        <p role="note" className="border-b border-border bg-surface px-3 py-1 text-xs text-text-muted">
+          <span className="text-warning">Older engine convention. </span>
+          {sessionConventionNote(session.engine_convention)}
+        </p>
+      )}
 
       <SessionChartToolbar
         assets={session.assets}

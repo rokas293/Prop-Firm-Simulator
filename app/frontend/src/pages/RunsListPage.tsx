@@ -1,3 +1,5 @@
+import ConventionNotice from '../components/ConventionNotice'
+import { conventionLabel, conventionOf, mixedConventionNotice } from '../analytics/engineConvention'
 import { useState } from 'react'
 import { usePrefetchRun, useRuns } from '../api/hooks'
 import { useUiStore } from '../state/uiStore'
@@ -84,7 +86,8 @@ export default function RunsListPage() {
           </div>
         )}
       </div>
-      <table className="w-full border-collapse text-xs">
+      <ConventionNotice message={mixedConventionNotice(runs.map((r) => r.engine_convention), 'The runs listed here')} />
+      <table className="mt-3 w-full border-collapse text-xs">
         <thead>
           <tr className="h-8 border-b border-border text-left">
             <th className="micro-label py-1 pr-4 text-left" title="Select up to 2 runs to compare">
@@ -95,6 +98,7 @@ export default function RunsListPage() {
             <th className="micro-label py-1 pr-4 text-left">Date range</th>
             <th className="micro-label py-1 pr-4 text-left">Result</th>
             <th className="num micro-label py-1 pr-4">Params</th>
+            <th className="micro-label py-1 pr-4 text-left" title="Engine convention the run was made under">Engine</th>
             <th className="micro-label py-1 pr-4 text-left"></th>
           </tr>
         </thead>
@@ -156,6 +160,13 @@ export default function RunsListPage() {
               </td>
               <td className="num cursor-pointer pr-4 text-text" onClick={() => selectRun(run.run_id)}>
                 {run.params_count}
+              </td>
+              <td
+                className="cursor-pointer pr-4 tabular-nums text-text-muted"
+                onClick={() => selectRun(run.run_id)}
+                title={conventionLabel(run.engine_convention)}
+              >
+                v{conventionOf(run.engine_convention)}
               </td>
               <td className="pr-4">
                 <a

@@ -5,9 +5,11 @@
 // cursor: a compare never shows bars the replay has not); this card edits the configs, lays the
 // engine's per-run equity and stats side by side, and opens any run as a replay session. It
 // computes nothing itself.
+import ConventionNotice from '../components/ConventionNotice'
+import { CURRENT_ENGINE_CONVENTION, conventionOf, staleConventionNotice } from './engineConvention'
 import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { useAutopilotConfigs, useCompares, useOpenCompareRun, useRunCompare } from '../api/hooks'
+import { useAutopilotConfigs, useBtSession, useCompares, useOpenCompareRun, useRunCompare } from '../api/hooks'
 import type { CompareResult, CompareRun } from '../api/types'
 import { AXIS_LINE_STYLE, AXIS_TICK_STYLE, TOOLTIP_CONTENT_STYLE } from '../chart/rechartsTheme'
 import Skeleton from '../components/Skeleton'
@@ -42,6 +44,9 @@ function useRunColors(): string[] {
 export default function RunCompareCard({ sessionId }: { sessionId: string }) {
   const { data: configs } = useAutopilotConfigs()
   const { data: stored } = useCompares(sessionId)
+  // The convention the engine runs under for this session: its Autopilot run's own, else the current one.
+  const { data: sessionDetail } = useBtSession(sessionId)
+  const runConvention = sessionDetail?.autopilot?.convention ?? CURRENT_ENGINE_CONVENTION
   const run = useRunCompare()
   const open = useOpenCompareRun()
   const selectSession = useUiStore((s) => s.selectSession)
@@ -177,7 +182,17 @@ export default function RunCompareCard({ sessionId }: { sessionId: string }) {
       {run.isPending ? (
         <Skeleton className="h-[240px]" />
       ) : result ? (
-        <CompareResultView result={result} onWatch={onWatch} watching={open.isPending} />
+        <>
+          <ConventionNotice
+            message={
+              staleConventionNotice(result.engine_convention, 'This comparison') ??
+              (conventionOf(runConvention) !== conventionOf(result.engine_convention)
+                ? staleConventionNotice(result.engine_convention, 'This comparison', conventionOf(runConvention))
+                : null)
+            }
+          />
+          <CompareResultView result={result} onWatch={onWatch} watching={open.isPending} />
+        </>
       ) : (
         <p className="text-xs text-text-muted">
           Nothing compared yet. Each config runs the engine over this session&apos;s window, from its first bar to where

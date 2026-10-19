@@ -21,6 +21,8 @@ export interface RunSummary {
   is_oos_split_date: string | null
   result: RunResult
   params_count: number
+  // R1: 1 = judged at bar closes, no 16:10 holding; 2 = worst-point marking + flat by 16:10. Absent = 1.
+  engine_convention?: number
 }
 
 export interface RunMeta extends RunSummary {
@@ -38,6 +40,8 @@ export interface RunMeta extends RunSummary {
   autopilot_sessions?: number
   autopilot_interrupted?: boolean
   autopilot_interruptions?: number
+  // R1: every convention present in the scope (a scope of sessions can span both).
+  engine_conventions?: number[]
 }
 
 export const MANUAL_RUN_PREFIX = 'bt:'
@@ -430,6 +434,8 @@ export interface AutopilotState {
   // G10c: 2 = the bot's lock, max loss and cap are judged on the whole account (its trades and
   // yours); 1 = a run from before that, which sees only its own book.
   coupling: number
+  // R1: 2 = judged at each bar's worst point; 1 = a run from before, rebuilt under the close-marked rule.
+  convention?: number
   // Contracts the run holds back from your orders (the largest size an enabled leg can place,
   // or the open bot position until it closes). Your cap is account.max_contracts minus this.
   reserved_contracts: number
@@ -589,6 +595,8 @@ export interface CompareResult {
   created_at: string
   window: CompareWindow
   runs: CompareRun[]
+  // R1: the engine convention the runs were made under (absent = 1, stored before R1).
+  engine_convention?: number
 }
 
 export interface BacktestSessionSummary {
@@ -621,6 +629,9 @@ export interface BacktestSessionSummary {
   // bars, whatever the chart timeframe or the step size).
   cursor_time: number
   status: 'active' | 'archived'
+  // R1: 2 = judged by the worst-point / 16:10 / daily-lock-flatten convention (a session created after R1).
+  // Absent = 1: a session from before, which keeps the rules it was played under.
+  engine_convention?: number
   account: SimAccount
   // G7: at most one open position per asset; they share the one cursor and account.
   positions: PersistedPosition[]

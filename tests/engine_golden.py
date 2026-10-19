@@ -41,7 +41,8 @@ from propbt.strategy.placeholder import RandomStrategy
 from propbt.strategy.session_open import SessionOpenRunConfig, load_session_open_config
 
 STRATEGY_YAML = PROJECT_ROOT / "propbt" / "config" / "strategy.yaml"
-FIXTURE_DIR = Path(__file__).parent / "fixtures" / "engine_golden_g10"
+FIXTURE_DIR = Path(__file__).parent / "fixtures" / "engine_golden_g10"          # R1: convention v2 + 16:10 holding
+FIXTURE_DIR_V1 = Path(__file__).parent / "fixtures" / "engine_golden_g10_v1"    # as recorded before R1 (v1, no holding)
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,20 @@ CASES: List[Case] = [
          combine_attempt_from="2023-03-07", max_calendar_days=10, bundle=False,
          note="sim.combine.run_combine_attempt: warm-up days + trading_start_ts"),
 ]
+# R1: cases the v1 recording did not have. Under v2 + holding the original consistency-held case
+# passes, and no recorded case had a forced flatten whose price differs from the bar close, so one
+# seed of each was found by a probe over seeds 1-59 of the same window (reports/R1).
+CASES += [
+    Case("mes_rnd_consistency_held_v2", "MES", "2024-02-05", "2024-02-23", "random",
+         random=dict(contracts=5, sl=8.0, tp=40.0, prob=0.03, seed=16),
+         note="R1: target hit but consistency not met, under v2 + 16:10 holding (the original seed now passes)"),
+    Case("mes_rnd_flatten_price", "MES", "2024-02-05", "2024-02-23", "random",
+         random=dict(contracts=5, sl=8.0, tp=40.0, prob=0.03, seed=2),
+         note="R1: a forced flatten that fills at the threshold-crossing price, not the bar close"),
+]
 CASES_BY_NAME = {c.name: c for c in CASES}
+V1_CASE_NAMES = [p.stem for p in sorted(FIXTURE_DIR_V1.glob("*.json"))]
+V1_CASES = [c for c in CASES if c.name in V1_CASE_NAMES]
 
 
 @functools.lru_cache(maxsize=None)
@@ -117,6 +131,7 @@ def _prop_config(case: Case) -> PropRulesConfig:
             mll_freeze_trigger_balance=None, mll_freeze_floor=None, daily_loss_limit=None,
             consistency_max_pct=None, max_open_contracts=4, commissions=dict(base.commissions),
             mll_type="intraday_trailing",
+            no_overnight=base.no_overnight, close_time=base.close_time,   # R1: the same holding rule as the preset
         )
     raise ValueError(case.prop)
 
@@ -206,13 +221,18 @@ def _strategy_factory(case: Case, run_cfg: SessionOpenRunConfig, news_cfg, sessi
     )
 
 
-def run_case(case: Case) -> Dict[str, Any]:
+def run_case(case: Case, convention=None, flat_by: Optional[str] = "config") -> Dict[str, Any]:
+    """`convention=None` / `flat_by="config"` = the engine as it now defaults (R1: v2 + the holding
+    rule `load_prop_rules()` carries). `legacy_case` pins the pre-R1 reference: V1, no holding."""
     """Run one case through the CURRENT engine. Returns
     {"summary": json-able dict, "trades": DataFrame|None, "equity": DataFrame, "stats": dict|None,
      "meta": dict|None}. Bundle cases go through the real `write_run_bundle` into a temp dir and
     are read back, so the comparison is on exactly the files the viz app reads."""
     contracts, sessions_cfg, exec_cfg = load_contracts(), load_sessions(), load_execution()
     prop_cfg = _prop_config(case)
+    if flat_by != "config":   # explicit holding: a time = on at that close, None = off (the pre-R1 rule set)
+        prop_cfg = dataclasses.replace(prop_cfg, no_overnight=flat_by is not None, close_time=flat_by)
+    conv_kw = {} if convention is None else {"convention": convention}
     yaml_cfg = load_session_open_config(str(STRATEGY_YAML))
     news_cfg = load_news_spike_config(str(STRATEGY_YAML))
     run_cfg = (
@@ -227,7 +247,7 @@ def run_case(case: Case) -> Dict[str, Any]:
         attempt = run_combine_attempt(
             full, case.symbol, factory, contracts, prop_cfg, sessions_cfg,
             start_date=dt.date.fromisoformat(case.combine_attempt_from),
-            slippage_ticks=exec_cfg.slippage_ticks, max_calendar_days=case.max_calendar_days,
+            slippage_ticks=exec_cfg.slippage_ticks, max_calendar_days=case.max_calendar_days, **conv_kw,
         )
         fills, rejections, combine, curve = attempt.fills, attempt.rejections, attempt.combine, attempt.equity_curve
         sliced, result = None, None
@@ -240,6 +260,7 @@ def run_case(case: Case) -> Dict[str, Any]:
         result = run_backtest(
             sliced, symbol=case.symbol, strategy=factory(), contracts=contracts,
             prop_rules_config=prop_cfg, sessions_config=sessions_cfg, slippage_ticks=exec_cfg.slippage_ticks,
+            **conv_kw,
         )
         fills, rejections, combine, curve = result.fills, result.rejections, result.combine, result.equity_curve
         extra = {}
@@ -276,7 +297,8 @@ def run_case(case: Case) -> Dict[str, Any]:
     if trades is not None:
         summary["trades"] = [_trade(t) for t in trades]
 
-    out: Dict[str, Any] = {"summary": summary, "trades": None, "equity": equity_frame, "stats": None, "meta": None}
+    out: Dict[str, Any] = {"summary": summary, "trades": None, "equity": equity_frame, "stats": None, "meta": None,
+                           "result": result}
     if case.bundle and result is not None:
         with tempfile.TemporaryDirectory(prefix="engine_golden_") as tmp:
             meta = write_run_bundle(

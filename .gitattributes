@@ -1,0 +1,5 @@
+# Golden reference fixtures are compared byte-for-byte / by parsed content; never let
+# core.autocrlf (or any text filter) rewrite their line endings.
+tests/fixtures/engine_golden_g10/** -text
+tests/fixtures/engine_golden_g10_v1/** -text
+reports/R1/golden_before/** -text

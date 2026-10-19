@@ -26,12 +26,15 @@
 //   F2's own already-shipped "no slippage modeling" simplification for
 //   consistency; revisit if a later phase needs higher fidelity.
 import type { Bar, PersistedPosition, PersistedWorkingOrder, TradeRecord } from '../api/types'
+import { DAILY_LOCK_BLOCK } from './dailyLock'
+import { crossingPrice, tradingDayKey, worseOfClose, type DailyLockRule } from './dailyLockRule'
 import { nextCloseAfter, type HoldingRule } from './holdingRestrictions'
 import { lastIndexAtOrBefore } from './replayBars'
 
 export type Side = 'long' | 'short'
 // 'session_close': flattened by the session's no-overnight / no-weekend rule (G6).
-export type ExitType = 'manual_close' | 'stop_loss' | 'take_profit' | 'session_close'
+// 'daily_lock': flattened because the account reached its daily loss limit (R1).
+export type ExitType = 'manual_close' | 'stop_loss' | 'take_profit' | 'session_close' | 'daily_lock'
 
 export interface ContractSpec {
   pointValue: number // $ per point
@@ -772,6 +775,8 @@ export interface AdvanceSessionArgs {
   newsRefusal?: (barTime: number) => string | null
   // The cap's message for a fill that would breach it.
   capMessage?: (contracts: number, openElsewhere: number) => string | null
+  // R1: the daily loss lock (see dailyLockRule.ts). null / undefined = nothing to enforce.
+  dailyLock?: DailyLockRule | null
 }
 
 export interface AdvanceSessionResult {
@@ -780,6 +785,8 @@ export interface AdvanceSessionResult {
   filledOrderIds: string[]
   rejectedOrders: { instrument: string; id: string; reason: string }[]
   flattenedAtClose: boolean
+  // R1: the account reached its daily loss limit inside this step (positions flattened, orders cancelled).
+  dailyLockFired: boolean
 }
 
 // Advances every instrument's book from `fromTime` (exclusive) to `toTime`
@@ -804,6 +811,7 @@ export function advanceSession(args: AdvanceSessionArgs): AdvanceSessionResult {
   const filledOrderIds: string[] = []
   const rejectedOrders: { instrument: string; id: string; reason: string }[] = []
   let flattenedAtClose = false
+  let dailyLockFired = false
 
   // The bars each feed passes over: (index of the last bar at or before fromTime, ... toTime].
   const visits: { time: number; order: number; symbol: string; index: number }[] = []
@@ -815,36 +823,167 @@ export function advanceSession(args: AdvanceSessionArgs): AdvanceSessionResult {
   })
   visits.sort((a, b) => a.time - b.time || a.order - b.order)
 
-  for (const v of visits) {
-    const book = books[v.symbol] ?? EMPTY_BOOK
-    if (!book.position && book.workingOrders.length === 0) continue
-    const feed = feeds[v.symbol]
-    const gate: EntryGate = (order, bar) => {
-      let elsewhere = 0
-      for (const sym of symbols) if (sym !== v.symbol) elsewhere += books[sym]?.position?.contracts ?? 0
-      if (cap !== null && order.contracts + elsewhere > cap) {
-        return args.capMessage?.(order.contracts, elsewhere) ?? `This fill would take the account over its ${cap}-contract limit.`
-      }
-      return args.newsRefusal ? args.newsRefusal(bar.time) : null
-    }
-    const result = advanceReplay(
-      feed,
-      v.index - 1,
-      v.index,
-      book.position,
-      book.workingOrders,
-      getContractSpec(v.symbol),
-      commissions[v.symbol] ?? 0,
-      holding,
-      gate,
-    )
-    books[v.symbol] = { position: result.position, workingOrders: result.workingOrders }
-    for (const t of result.closedTrades) closedTrades.push({ ...t, instrument: v.symbol })
-    filledOrderIds.push(...result.filledOrderIds)
-    for (const r of result.rejectedOrders) rejectedOrders.push({ instrument: v.symbol, ...r })
-    flattenedAtClose = flattenedAtClose || result.flattenedAtClose
+  // R1: the daily loss lock's running state. `balance` is the account's realized balance as trades
+  // close in this step; the trading day's start balance is the balance when its first bar arrived.
+  const lock = args.dailyLock ?? null
+  let balance = lock ? lock.balance : 0
+  let dayKey = lock ? lock.dayKey : ''
+  let dayStart = lock ? lock.dayStartBalance : 0
+  let locked = lock ? lock.locked : false
+  const external = lock ? lock.externalFloat : 0
+  // The last close seen per instrument (what a position with no bar this minute is marked at).
+  const lastClose: Record<string, number> = {}
+  for (const symbol of symbols) {
+    const feed = feeds[symbol]
+    const at = lastIndexAtOrBefore(feed, fromTime)
+    if (at >= 0) lastClose[symbol] = feed[at].close
   }
-  return { books, closedTrades, filledOrderIds, rejectedOrders, flattenedAtClose }
+
+  // The group of visits sharing one minute is processed, then the account is judged once on it.
+  let g = 0
+  while (g < visits.length) {
+    let h = g
+    while (h < visits.length && visits[h].time === visits[g].time) h++
+    const minute = visits[g].time
+    const group = visits.slice(g, h)
+    g = h
+
+    if (lock) {
+      const key = tradingDayKey(minute)
+      if (key !== dayKey) {
+        dayKey = key
+        dayStart = balance
+        locked = false
+      }
+    }
+    const startBooks: Record<string, InstrumentBook> = { ...books }
+    const balanceStart = balance
+    const tradesBefore = closedTrades.length
+
+    for (const v of group) {
+      const book = books[v.symbol] ?? EMPTY_BOOK
+      if (!book.position && book.workingOrders.length === 0) {
+        lastClose[v.symbol] = feeds[v.symbol][v.index].close
+        continue
+      }
+      const feed = feeds[v.symbol]
+      const gate: EntryGate = (order, bar) => {
+        if (lock && locked && tradingDayKey(bar.time) === dayKey) return DAILY_LOCK_BLOCK
+        let elsewhere = 0
+        for (const sym of symbols) if (sym !== v.symbol) elsewhere += books[sym]?.position?.contracts ?? 0
+        if (cap !== null && order.contracts + elsewhere > cap) {
+          return args.capMessage?.(order.contracts, elsewhere) ?? `This fill would take the account over its ${cap}-contract limit.`
+        }
+        return args.newsRefusal ? args.newsRefusal(bar.time) : null
+      }
+      const result = advanceReplay(
+        feed,
+        v.index - 1,
+        v.index,
+        book.position,
+        book.workingOrders,
+        getContractSpec(v.symbol),
+        commissions[v.symbol] ?? 0,
+        holding,
+        gate,
+      )
+      books[v.symbol] = { position: result.position, workingOrders: result.workingOrders }
+      for (const t of result.closedTrades) {
+        closedTrades.push({ ...t, instrument: v.symbol })
+        balance += t.pnlUsd
+      }
+      filledOrderIds.push(...result.filledOrderIds)
+      for (const r of result.rejectedOrders) rejectedOrders.push({ instrument: v.symbol, ...r })
+      flattenedAtClose = flattenedAtClose || result.flattenedAtClose
+      lastClose[v.symbol] = feed[v.index].close
+    }
+
+    if (!lock || locked) continue
+
+    // ---- judge the account at this minute's worst point (convention 2) ----
+    const visitIndex: Record<string, number> = {}
+    for (const v of group) visitIndex[v.symbol] = v.index
+    const groupTrades = closedTrades.slice(tradesBefore)
+    let atStart = 0       // positions alive when the minute began, at their adverse extreme (exits: see below)
+    let entered = 0       // positions entered in the minute, at their adverse extreme
+    let survivors = 0     // start positions still open, at their adverse extreme
+    let realizedFromStart = 0
+    let closeFloat = 0
+    for (const symbol of symbols) {
+      const idx = visitIndex[symbol]
+      const bar = idx === undefined ? null : feeds[symbol][idx]
+      const spec = getContractSpec(symbol)
+      const start = startBooks[symbol]?.position ?? null
+      const now = books[symbol]?.position ?? null
+      const trades = groupTrades.filter((t) => t.instrument === symbol)
+      const adverseFloat = (p: OpenPosition) =>
+        bar
+          ? unrealizedPnl(p.side, p.entryPrice, p.side === 'long' ? bar.low : bar.high, p.contracts, spec)
+          : unrealizedPnl(p.side, p.entryPrice, lastClose[symbol], p.contracts, spec)
+      const gross = (t: SessionTrade) => t.pnlUsd + t.commissionUsd
+      if (start) {
+        const exit = trades.find((t) => t.tradeKey === start.tradeKey)
+        if (exit) {
+          atStart += exit.exitType === 'stop_loss' ? gross(exit) : Math.min(adverseFloat(start), gross(exit))
+          realizedFromStart += exit.pnlUsd
+        } else {
+          const w = adverseFloat(start)
+          atStart += w
+          survivors += w
+        }
+      }
+      if (now && (!start || now.tradeKey !== start.tradeKey)) entered += adverseFloat(now)
+      else if (bar) {
+        // entered and left inside the minute (a same-bar SL/TP)
+        const quick = trades.find((t) => t.entryTime === bar.time && (!start || t.tradeKey !== start.tradeKey))
+        if (quick) {
+          const p: OpenPosition = {
+            side: quick.side, contracts: quick.contracts, entryPrice: quick.entryPrice, entryTime: quick.entryTime,
+          } as OpenPosition
+          entered += quick.exitType === 'stop_loss' ? gross(quick) : Math.min(adverseFloat(p), gross(quick))
+        }
+      }
+      if (now) {
+        closeFloat += unrealizedPnl(now.side, now.entryPrice, bar ? bar.close : lastClose[symbol], now.contracts, spec)
+      }
+    }
+    const worst = Math.min(
+      balance + external + closeFloat,                          // the close
+      balanceStart + external + atStart,                        // before the start positions' exits
+      balanceStart + realizedFromStart + external + survivors + entered, // after them, with the new entries
+    )
+    if (worst - dayStart > -lock.limit) continue
+
+    // ---- the lock: flatten everything, cancel every working order ----
+    locked = true
+    dailyLockFired = true
+    const open = symbols.filter((s) => books[s]?.position)
+    const single = open.length === 1 && external === 0
+    for (const symbol of symbols) {
+      const book = books[symbol]
+      if (!book) continue
+      const feed = feeds[symbol]
+      const pos = book.position
+      if (pos) {
+        const idx = Math.max(visitIndex[symbol] ?? lastIndexAtOrBefore(feed, minute), pos.entryIndex)
+        const bar = feed[idx]
+        const spec = getContractSpec(symbol)
+        let price = marketFillPrice(bar)
+        if (single) {
+          const crossing = crossingPrice({
+            sign: sideSign(pos.side), entryPrice: pos.entryPrice, contracts: pos.contracts, pointValue: spec.pointValue,
+            balance, thresholdEquity: dayStart - lock.limit, barOpen: bar.open, openedBeforeBar: pos.entryTime < bar.time,
+          })
+          price = worseOfClose(sideSign(pos.side), bar.close, crossing)
+        }
+        const trade = closePositionAt(feed, pos, idx, price, 'daily_lock', spec, commissions[symbol] ?? 0)
+        closedTrades.push({ ...trade, instrument: symbol })
+        balance += trade.pnlUsd
+      }
+      books[symbol] = EMPTY_BOOK
+    }
+  }
+  return { books, closedTrades, filledOrderIds, rejectedOrders, flattenedAtClose, dailyLockFired }
 }
 
 export interface OpenPositionView {

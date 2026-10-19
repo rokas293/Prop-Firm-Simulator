@@ -27,6 +27,10 @@ class RunSummary(BaseModel):
     is_oos_split_date: Optional[str] = None
     result: RunResultModel
     params_count: int
+    # R1: the account-judging convention the run followed (1 = close-marked, no 16:10 holding;
+    # 2 = worst-point marking + flat by 16:10). A bundle written before R1 has no key: 1.
+    # Numbers from different conventions are not comparable, so every side-by-side view warns.
+    engine_convention: int = 1
 
 
 class RunMetaResponse(RunSummary):
@@ -49,6 +53,15 @@ class RunMetaResponse(RunSummary):
     autopilot_sessions: int = 0
     autopilot_interrupted: bool = False
     autopilot_interruptions: int = 0
+    # R1: every convention present in the scope (a manual scope can span sessions of both).
+    # `engine_convention` above is the lowest. More than one entry = the scope mixes them.
+    engine_conventions: List[int] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _default_conventions(self) -> "RunMetaResponse":
+        if not self.engine_conventions:
+            self.engine_conventions = [self.engine_convention]
+        return self
 
 
 class TradeRecord(BaseModel):
@@ -518,6 +531,10 @@ class AutopilotState(BaseModel):
     # G10c: 2 = the bot's tracker and position cap judge the WHOLE account (its own book plus the
     # manual one); 1 = a run from before that, which keeps its own-book gating and its verdict walk.
     coupling: int = 1
+    # R1: 2 = the engine judges the account at each bar's worst point and fills a forced flatten at
+    # the worse of close and crossing price; 1 = a run from before, rebuilt under the close-marked
+    # convention it was journaled with (so its trades never change under it).
+    convention: int = 1
     # Contracts the run holds back from the manual book while it is on (or holds a position):
     # the largest size an enabled leg can place. The browser's cap for manual orders is
     # account.max_contracts minus this.
@@ -663,6 +680,9 @@ class CompareResult(BaseModel):
     created_at: str
     window: CompareWindow
     runs: List[CompareRun]
+    # R1: the engine convention every run in this result was made under (absent = 1: a result
+    # stored before R1). Results of different conventions are not comparable.
+    engine_convention: int = 1
 
 
 class SetAutopilotRequest(BaseModel):
@@ -732,6 +752,10 @@ class BacktestSessionSummary(BaseModel):
     # before it. Optional/defaulted so every earlier session.json validates.
     discipline_lock: bool = False
     lock_floor_time: Optional[int] = None
+    # R1: the convention this session's account was judged under when it was created (2 for a
+    # session created after R1: flat by 16:10 on the preset, daily lock flattens). An older
+    # session.json has no key: 1. An Autopilot run carries its own (`autopilot.convention`).
+    engine_convention: int = 1
     # Filled only by GET /bt-sessions (the list), for prop sessions.
     prop_status: Optional[PropStatus] = None
     # Filled only by GET /bt-sessions (the list): the home page's progress bar.

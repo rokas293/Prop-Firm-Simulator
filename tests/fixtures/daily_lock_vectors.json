@@ -1,0 +1,55 @@
+{
+  "_doc": "R1 shared vectors: the engine (convention 2, PropRulesTracker + EngineStepper) and the browser sim broker (simBroker.ts advanceSession with a DailyLockRule) must agree on WHEN a position is locked out and AT WHAT PRICE it is flattened. One MNQ position ($2/pt) is already open at bars[entry_index].open; bars are [open, high, low, close] one minute apart; slippage and commission are zero; the daily loss limit is `limit` from `day_start_balance` (= balance). expect.lock_index = the bar the account locks on (null = never), expect.exit_price / exit_type = how the position left.",
+  "start_ts": "2025-01-06T15:00:00Z",
+  "cases": [
+    {
+      "name": "long dips through the limit and closes back above it: flattened at the crossing price",
+      "side": "long", "contracts": 5, "entry_index": 1, "balance": 50000, "day_start_balance": 50000, "limit": 150,
+      "sl_points": null, "tp_points": null,
+      "bars": [[20000, 20001, 19999, 20000], [20000, 20001, 19999, 20000], [20000, 20000, 19980, 19995], [19995, 19996, 19994, 19995]],
+      "expect": {"lock_index": 2, "exit_price": 19985.0, "exit_type": "daily_lock"}
+    },
+    {
+      "name": "long closes below the crossing price: flattened at the close",
+      "side": "long", "contracts": 5, "entry_index": 1, "balance": 50000, "day_start_balance": 50000, "limit": 150,
+      "sl_points": null, "tp_points": null,
+      "bars": [[20000, 20001, 19999, 20000], [20000, 20001, 19999, 20000], [20000, 20000, 19960, 19965], [19965, 19966, 19964, 19965]],
+      "expect": {"lock_index": 2, "exit_price": 19965.0, "exit_type": "daily_lock"}
+    },
+    {
+      "name": "bar gaps open beyond the level: the open is the crossing",
+      "side": "long", "contracts": 5, "entry_index": 1, "balance": 50000, "day_start_balance": 50000, "limit": 150,
+      "sl_points": null, "tp_points": null,
+      "bars": [[20000, 20001, 19999, 20000], [20000, 20001, 19999, 20000], [19970, 19990, 19970, 19988], [19988, 19989, 19987, 19988]],
+      "expect": {"lock_index": 2, "exit_price": 19970.0, "exit_type": "daily_lock"}
+    },
+    {
+      "name": "short mirror: the higher price is the worse one",
+      "side": "short", "contracts": 5, "entry_index": 1, "balance": 50000, "day_start_balance": 50000, "limit": 150,
+      "sl_points": null, "tp_points": null,
+      "bars": [[20000, 20001, 19999, 20000], [20000, 20001, 19999, 20000], [20000, 20020, 20000, 20005], [20005, 20006, 20004, 20005]],
+      "expect": {"lock_index": 2, "exit_price": 20015.0, "exit_type": "daily_lock"}
+    },
+    {
+      "name": "a dip that stays inside the limit never locks",
+      "side": "long", "contracts": 5, "entry_index": 1, "balance": 50000, "day_start_balance": 50000, "limit": 150,
+      "sl_points": null, "tp_points": null,
+      "bars": [[20000, 20001, 19999, 20000], [20000, 20001, 19999, 20000], [20000, 20000, 19990, 19995], [19995, 20001, 19994, 20000]],
+      "expect": {"lock_index": null, "exit_price": null, "exit_type": null}
+    },
+    {
+      "name": "the stop is its own worst point: a gap through a tight stop fills at the stop and does not lock",
+      "side": "long", "contracts": 5, "entry_index": 1, "balance": 50000, "day_start_balance": 50000, "limit": 150,
+      "sl_points": 10, "tp_points": null,
+      "bars": [[20000, 20001, 19999, 20000], [20000, 20001, 19999, 20000], [20000, 20000, 19950, 19955], [19955, 19956, 19954, 19955]],
+      "expect": {"lock_index": null, "exit_price": 19990.0, "exit_type": "stop_loss"}
+    },
+    {
+      "name": "a take profit that came after a dip past the limit still locks the account (a bound, not a path)",
+      "side": "long", "contracts": 5, "entry_index": 1, "balance": 50000, "day_start_balance": 50000, "limit": 150,
+      "sl_points": 30, "tp_points": 10,
+      "bars": [[20000, 20001, 19999, 20000], [20000, 20001, 19999, 20000], [20000, 20012, 19980, 20011], [20011, 20012, 20010, 20011]],
+      "expect": {"lock_index": 2, "exit_price": 20010.0, "exit_type": "take_profit"}
+    }
+  ]
+}

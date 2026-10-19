@@ -165,6 +165,11 @@ def build_equity_frame(equity_log: List[EquityLogRow], prop_rules_config: PropRu
             "daily_locked": row.daily_locked,
         })
     df = pd.DataFrame(rows, columns=EQUITY_COLUMNS)
+    # R1 (convention 2): the worst equity the account touched in each bar, appended only when the engine
+    # recorded it (a v1 run has none, and the manual-session frames never do): the breach / lock verdict
+    # of a bar is explained by this number, not by `equity`, which stays the bar's close.
+    if any(r.equity_low is not None for r in equity_log):
+        df["equity_low"] = [float("nan") if r.equity_low is None else r.equity_low for r in equity_log]
     if len(df):
         df["time"] = pd.to_datetime(df["time"], utc=True)
     return df
@@ -233,6 +238,9 @@ class RunMeta:
     is_oos_split_date: Optional[str]
     result: RunResult
     params_count: int
+    # R1: which account-judging convention produced the run (1 close-marked, 2 worst-point +
+    # 16:10 holding). A bundle written before R1 has no key and reads as 1.
+    engine_convention: int = 2
 
     def to_dict(self) -> dict:
         return {
@@ -245,6 +253,7 @@ class RunMeta:
                 "days_to_fail": self.result.days_to_fail,
             },
             "params_count": self.params_count,
+            "engine_convention": self.engine_convention,
         }
 
 
@@ -296,6 +305,7 @@ def write_run_bundle(
             days_to_fail=days_to_fail,
         ),
         params_count=count_free_parameters(run_cfg, news_cfg),
+        engine_convention=int(getattr(result, "engine_convention", 2)),
     )
     (run_dir / "meta.json").write_text(json.dumps(meta.to_dict(), indent=2), encoding="utf-8")
     return meta

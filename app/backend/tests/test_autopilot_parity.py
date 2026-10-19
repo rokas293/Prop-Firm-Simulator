@@ -82,6 +82,7 @@ class Offline:
 def offline_run(
     frame: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, *, slippage_ticks: Optional[int] = None,
     prop_cfg=None, config_id: str = CONFIG_ID, config_path: Optional[str] = None, news_events=None,
+    convention=None,
 ) -> Offline:
     """What `run_backtest` says for the window: the same warm-up the service uses, trading
     from the activation bar, ending at the last bar the replay revealed."""
@@ -96,6 +97,7 @@ def offline_run(
         sessions_config=SESS,
         slippage_ticks=load_execution().slippage_ticks if slippage_ticks is None else slippage_ticks,
         trading_start_ts=start, news_events=news_events,
+        **({} if convention is None else {"convention": convention}),
     )
     spec = load_contracts()[SYMBOL]
     risk = {}
@@ -114,11 +116,11 @@ def offline_run(
 # ---- driving the session through the API ---------------------------------------------------
 
 def create_session(
-    api, start: pd.Timestamp, end: pd.Timestamp, *, commission: float = 1.3, prop: bool = True, faithful: bool = False,
+    api, start: pd.Timestamp, end: pd.Timestamp, *, commission: float = 1.3, prop: bool = True, faithful: bool = True,
 ) -> dict:
-    """`prop`: a Topstep 50k session. By default it carries the Topstep numbers WITHOUT the G10c
-    flat-by-16:10 holding rule (the rules these parity tests were written against, equal to
-    `load_prop_rules()`); `faithful=True` takes the preset as a new session gets it."""
+    """`prop`: a Topstep 50k session. By default (R1) it is the preset as a new session gets it: the
+    Topstep numbers plus the flat-by-16:10 holding rule, which is exactly `load_prop_rules()` now;
+    `faithful=False` carries the pre-G10c numbers WITHOUT the holding rule (a saved legacy session)."""
     body = {
         "instrument": SYMBOL, "base_timeframe": "1min", "start_time": _unix(start), "end_date": _unix(end),
         "starting_balance": 50000.0, "risk_per_trade_percent": 1.0, "quick_quantity": 1,
@@ -242,7 +244,9 @@ def compare_account(api, sid: str, ref: Offline) -> None:
 
 def compare_equity(sid: str, ref: Offline) -> None:
     got = manual_analytics.build_equity_frame(f"bt:{sid}")
-    want = ref.equity.drop_duplicates("time", keep="last").reset_index(drop=True)
+    # R1: the bundle frame also carries `equity_low` (the worst point the rules judged); the session's
+    # curve is the close-marked one, so compare the columns they share (the rows are the same bars).
+    want = ref.equity.drop_duplicates("time", keep="last").reset_index(drop=True).drop(columns=["equity_low"], errors="ignore")
     pd.testing.assert_frame_equal(got.reset_index(drop=True), want, check_exact=True)
 
 

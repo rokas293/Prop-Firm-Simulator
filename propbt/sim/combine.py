@@ -23,6 +23,7 @@ from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
 from propbt.data.sessions import session_anchor_utc
 from propbt.engine.backtester import run_backtest
 from propbt.engine.broker import Rejection
+from propbt.engine.convention import V2, EngineConvention
 from propbt.engine.events import Fill
 from propbt.engine.prop_rules import CombineResult
 from propbt.strategy.base import Strategy
@@ -51,6 +52,7 @@ def run_combine_attempt(
     slippage_ticks: int = 1,
     warmup_days: int = DEFAULT_WARMUP_DAYS,
     max_calendar_days: Optional[int] = None,
+    convention: EngineConvention = V2,
 ) -> CombineAttempt:
     """`strategy_factory` must return a FRESH strategy instance -- legs keep
     internal per-session/per-event state, and a previous attempt's leftover
@@ -77,6 +79,7 @@ def run_combine_attempt(
         window, symbol=symbol, strategy=strategy, contracts=contracts,
         prop_rules_config=prop_rules_config, sessions_config=sessions_config,
         slippage_ticks=slippage_ticks, trading_start_ts=trading_start_ts,
+        convention=convention,
     )
 
     return CombineAttempt(

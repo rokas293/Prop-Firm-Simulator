@@ -114,17 +114,22 @@ class Broker:
 
         return fills
 
-    def flatten(self, bar: Bar, fill_type: FillType) -> List[Fill]:
+    def flatten(self, bar: Bar, fill_type: FillType, price: Optional[float] = None) -> List[Fill]:
         """Force-close any open position in `bar.symbol` at this bar's close
         (plus adverse slippage), and cancel any pending orders for it. Used
         for a daily-loss-lock or an MLL breach -- both require flattening
         immediately, not waiting for the position's own SL/TP.
+
+        `price` (R1 convention v2) replaces the bar close as the base price the adverse
+        slippage is applied to; None = the close, as it always was.
         """
         fills: List[Fill] = []
         pos = self.open_positions.pop(bar.symbol, None)
         if pos is not None:
             spec = self.contracts[bar.symbol]
-            exit_price = self._apply_slippage(bar.symbol, -pos.side.sign, bar.close, adverse=True)
+            exit_price = self._apply_slippage(
+                bar.symbol, -pos.side.sign, bar.close if price is None else price, adverse=True,
+            )
             commission = self.commissions.get(bar.symbol, 0.0) * pos.contracts
             realized_pnl = pos.unrealized_pnl(exit_price, spec.point_value)
             fills.append(Fill(

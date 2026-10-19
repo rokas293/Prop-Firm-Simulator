@@ -59,3 +59,9 @@ deterministic and seedable.
   prop-rule tests are mandatory and must stay green (run via the
   `verifier` subagent — see `CLAUDE.md`).
 - Commit small, phase by phase (see `BUILD_PROMPTS.md`).
+- **Engine convention is explicit (R1).** How the account is judged lives in
+  `propbt/engine/convention.py` (`V1` frozen close-marked, `V2` worst-point +
+  worse-of flatten; default `V2`) and is stamped on everything an engine run
+  produces (`engine_convention`). Never compare numbers across versions without
+  saying so; `golden` fixtures exist for both (`engine_golden_g10`,
+  `engine_golden_g10_v1`) and are `-text` in `.gitattributes`.

@@ -479,6 +479,11 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
                       : ''
                   }.`}
             </p>
+            <p className="pt-1">
+              {st && (st.convention ?? 1) < 2
+                ? 'This run predates engine convention 2: the account is judged at each bar’s close, and a forced flatten fills at the close. Its numbers are not comparable with a newer run’s.'
+                : 'Engine convention 2: the account is judged at each bar’s worst point, and a forced flatten fills at the worse of the close and the price the limit was crossed at.'}
+            </p>
           </details>
         </div>
       )}

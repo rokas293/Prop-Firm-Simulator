@@ -118,8 +118,23 @@ class PropRulesConfig:
     close_time: Optional[str] = None
 
 
+BREACH_CHECK_VALUES = ("bar_adverse_extreme",)
+
+
 def load_prop_rules(path: str = "prop_rules.yaml") -> PropRulesConfig:
+    """The Topstep rule set the offline research, Autopilot and the manual preset share.
+
+    R1: `max_loss_limit.breach_check` must name the convention the engine implements (a bar's
+    adverse extreme), and `holding.flat_by_et` turns the engine's no-overnight rule on at that
+    time (flat by 16:10 ET). Both used to be comments the loader never read."""
     raw = _load_yaml(path)
+    breach = raw["max_loss_limit"].get("breach_check")
+    if breach not in BREACH_CHECK_VALUES:
+        raise ValueError(
+            f"{path}: max_loss_limit.breach_check is {breach!r}; the engine implements {BREACH_CHECK_VALUES}"
+        )
+    flat_by = (raw.get("holding") or {}).get("flat_by_et")
+    holding = {"no_overnight": True, "close_time": str(flat_by)} if flat_by is not None else {}
     return PropRulesConfig(
         start_balance=float(raw["account"]["start_balance"]),
         profit_target=float(raw["account"]["profit_target"]),
@@ -130,12 +145,13 @@ def load_prop_rules(path: str = "prop_rules.yaml") -> PropRulesConfig:
         consistency_max_pct=float(raw["consistency_rule"]["max_single_day_pct_of_profit"]),
         max_open_contracts=int(raw["position_limit"]["max_open_contracts"]),
         commissions={k: float(v) for k, v in raw["commissions"].items()},
+        **holding,
     )
 
 
 def load_flat_by_et(path: str = "prop_rules.yaml") -> Optional[str]:
     """The ET "HH:MM" every position must be flat by (prop_rules.yaml `holding.flat_by_et`),
-    or None when the file records none. Recorded, not enforced, by `load_prop_rules()`."""
+    or None when the file records none. `load_prop_rules()` enforces it (R1)."""
     raw = _load_yaml(path)
     value = (raw.get("holding") or {}).get("flat_by_et")
     return None if value is None else str(value)

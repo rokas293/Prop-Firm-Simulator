@@ -161,4 +161,4 @@ def test_an_exit_stamped_on_a_days_last_bar_is_credited_to_that_day():
     assert by_day[d1].daily_pnl == -300.0          # day 1 owns it
     assert by_day[d2].daily_pnl == 0.0
     # the catch-up observation is in the log, stamped with day 1 at day 2's first bar
-    assert any(ts == first and day == d1 and not bar_row for ts, day, _, _, bar_row in s.account_log)
+    assert any(ts == first and day == d1 and not bar_row for ts, day, _, _, bar_row, *_ in s.account_log)

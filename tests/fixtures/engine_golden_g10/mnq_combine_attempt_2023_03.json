@@ -1,9 +1,9 @@
 {
  "meta": null,
  "provenance": {
-  "git_dirty_engine_files": "",
-  "git_head": "9c1c9c93337d84cc583b97686ae2b647fd98bd4b",
-  "recorded_with": "monolithic run_backtest loop (pre-G10 stepper extraction)"
+  "git_dirty_engine_files": "M propbt/config/__init__.py\n M propbt/config/prop_rules.yaml\n M propbt/engine/backtester.py\n M propbt/engine/broker.py\n M propbt/engine/stepper.py\n M propbt/reporting/run_bundle.py\n M propbt/sim/combine.py\n?? propbt/engine/convention.py",
+  "git_head": "448fdc32726c9fc9ff2b3d5384b1c8c144fcaefe",
+  "recorded_with": "R1: EngineStepper, convention v2 (worst-point marking, worse-of forced flatten) + the 16:10 ET holding rule from prop_rules.yaml; reviewed against reports/R1/golden_diff.md. The pre-R1 reference is tests/fixtures/engine_golden_g10_v1/"
  },
  "stats": null,
  "summary": {
@@ -25,8 +25,8 @@
    "day_logs": [
     {
      "daily_loss_locked": false,
-     "daily_pnl": -3.3000000000029104,
-     "end_balance": 49996.7,
+     "daily_pnl": -18.0,
+     "end_balance": 49982.0,
      "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
      "start_balance": 50000.0,
@@ -35,86 +35,86 @@
     {
      "daily_loss_locked": false,
      "daily_pnl": -53.599999999998545,
-     "end_balance": 49943.1,
+     "end_balance": 49928.4,
      "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 49996.7,
+     "start_balance": 49982.0,
      "trading_day": "2023-03-08"
     },
     {
      "daily_loss_locked": false,
-     "daily_pnl": 76.59999999999854,
-     "end_balance": 50019.7,
-     "mll_floor_after": 48019.7,
+     "daily_pnl": 61.900000000001455,
+     "end_balance": 49990.3,
+     "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 49943.1,
+     "start_balance": 49928.4,
      "trading_day": "2023-03-09"
     },
     {
      "daily_loss_locked": false,
-     "daily_pnl": -83.19999999999709,
-     "end_balance": 49936.5,
-     "mll_floor_after": 48019.7,
+     "daily_pnl": -83.20000000000437,
+     "end_balance": 49907.1,
+     "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 50019.7,
+     "start_balance": 49990.3,
      "trading_day": "2023-03-10"
     },
     {
      "daily_loss_locked": false,
      "daily_pnl": 35.599999999998545,
-     "end_balance": 49972.1,
-     "mll_floor_after": 48019.7,
+     "end_balance": 49942.7,
+     "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 49936.5,
+     "start_balance": 49907.1,
      "trading_day": "2023-03-13"
     },
     {
      "daily_loss_locked": false,
      "daily_pnl": -50.69999999999709,
-     "end_balance": 49921.4,
-     "mll_floor_after": 48019.7,
+     "end_balance": 49892.0,
+     "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 49972.1,
+     "start_balance": 49942.7,
      "trading_day": "2023-03-14"
     },
     {
      "daily_loss_locked": false,
      "daily_pnl": -68.5,
-     "end_balance": 49852.9,
-     "mll_floor_after": 48019.7,
+     "end_balance": 49823.5,
+     "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 49921.4,
+     "start_balance": 49892.0,
      "trading_day": "2023-03-15"
     },
     {
      "daily_loss_locked": false,
-     "daily_pnl": -32.700000000004366,
-     "end_balance": 49820.2,
-     "mll_floor_after": 48019.7,
+     "daily_pnl": -32.69999999999709,
+     "end_balance": 49790.8,
+     "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 49852.9,
+     "start_balance": 49823.5,
      "trading_day": "2023-03-16"
     },
     {
      "daily_loss_locked": false,
      "daily_pnl": 0.0,
-     "end_balance": 49820.2,
-     "mll_floor_after": 48019.7,
+     "end_balance": 49790.8,
+     "mll_floor_after": 48000.0,
      "mll_frozen_after": false,
-     "start_balance": 49820.2,
+     "start_balance": 49790.8,
      "trading_day": "2023-03-17"
     }
    ],
    "fail_reason": null,
    "fail_ts": null,
-   "final_balance": 49820.2,
+   "final_balance": 49790.8,
    "pass_ts": null,
    "status": "incomplete",
    "target_hit": false,
    "target_hit_ts": null
   },
   "equity_curve_n": 11095,
-  "equity_curve_sha256": "b425f512b44c784726edee96f4ea57548dea9c83b2a161e2beadfa3aae2281f1",
+  "equity_curve_sha256": "4883051eb22b143d23e7aca63e9dc777959be848565818fac1de73ced1f700e4",
   "fills": [
    {
     "commission": 0.0,
@@ -255,34 +255,6 @@
     "symbol": "MNQ",
     "tp_price": null,
     "ts": "2023-03-07T14:35:00+00:00"
-   },
-   {
-    "commission": 0.0,
-    "contracts": 1,
-    "fill_type": "entry",
-    "order_ts": "2023-03-07T21:23:00+00:00",
-    "price": 12180.0,
-    "realized_pnl": null,
-    "reason": "mean_reversion:ny",
-    "side": "short",
-    "sl_price": 12188.0,
-    "symbol": "MNQ",
-    "tp_price": 12172.0,
-    "ts": "2023-03-07T21:24:00+00:00"
-   },
-   {
-    "commission": 1.3,
-    "contracts": 1,
-    "fill_type": "take_profit",
-    "order_ts": null,
-    "price": 12172.0,
-    "realized_pnl": 16.0,
-    "reason": "",
-    "side": "short",
-    "sl_price": null,
-    "symbol": "MNQ",
-    "tp_price": null,
-    "ts": "2023-03-07T21:53:00+00:00"
    },
    {
     "commission": 0.0,
@@ -479,34 +451,6 @@
     "symbol": "MNQ",
     "tp_price": null,
     "ts": "2023-03-08T14:33:00+00:00"
-   },
-   {
-    "commission": 0.0,
-    "contracts": 1,
-    "fill_type": "entry",
-    "order_ts": "2023-03-08T21:40:00+00:00",
-    "price": 12234.75,
-    "realized_pnl": null,
-    "reason": "mean_reversion:ny",
-    "side": "short",
-    "sl_price": 12242.75,
-    "symbol": "MNQ",
-    "tp_price": 12226.75,
-    "ts": "2023-03-08T21:41:00+00:00"
-   },
-   {
-    "commission": 1.3,
-    "contracts": 1,
-    "fill_type": "take_profit",
-    "order_ts": null,
-    "price": 12226.75,
-    "realized_pnl": 16.0,
-    "reason": "",
-    "side": "short",
-    "sl_price": null,
-    "symbol": "MNQ",
-    "tp_price": null,
-    "ts": "2023-03-08T23:00:00+00:00"
    },
    {
     "commission": 0.0,
@@ -1274,8 +1218,20 @@
     "ts": "2023-03-07T03:31:00+00:00"
    },
    {
+    "order_ts": "2023-03-07T21:23:00+00:00",
+    "reason": "after_close",
+    "symbol": "MNQ",
+    "ts": "2023-03-07T21:24:00+00:00"
+   },
+   {
+    "order_ts": "2023-03-08T21:40:00+00:00",
+    "reason": "after_close",
+    "symbol": "MNQ",
+    "ts": "2023-03-08T21:41:00+00:00"
+   },
+   {
     "order_ts": "2023-03-08T21:51:00+00:00",
-    "reason": "position_already_open",
+    "reason": "after_close",
     "symbol": "MNQ",
     "ts": "2023-03-08T21:52:00+00:00"
    },

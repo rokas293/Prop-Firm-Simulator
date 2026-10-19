@@ -1,4 +1,4 @@
-"""Records the G10 engine reference (tests/fixtures/engine_golden_g10/).
+"""Records the engine reference (tests/fixtures/engine_golden_g10/; the pre-R1 one is engine_golden_g10_v1/).
 
 Run ONCE, with the engine as it stood before `run_backtest`'s bar loop was
 extracted into a stepper (the recorded files carry the git HEAD they came
@@ -28,7 +28,7 @@ def main(names: list[str]) -> None:
     provenance = {
         "git_head": _git("rev-parse", "HEAD"),
         "git_dirty_engine_files": _git("status", "--porcelain", "--", "propbt"),
-        "recorded_with": "monolithic run_backtest loop (pre-G10 stepper extraction)",
+        "recorded_with": "R1: EngineStepper, convention v2 (worst-point marking, worse-of forced flatten) + the 16:10 ET holding rule from prop_rules.yaml; reviewed against reports/R1/golden_diff.md. The pre-R1 reference is tests/fixtures/engine_golden_g10_v1/",
     }
     cases = [CASES_BY_NAME[n] for n in names] if names else CASES
     for case in cases:

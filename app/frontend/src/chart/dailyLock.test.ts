@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DAILY_LOCK_BLOCK, dailyLockRefusal, manualEntriesLocked } from './dailyLock'
+import { DAILY_LOCK_BLOCK, buildDailyLockRule, dailyLockRefusal, manualEntriesLocked } from './dailyLock'
 
 describe('manualEntriesLocked (G10c)', () => {
   it('is locked while the Combine is open and the daily limit is reached', () => {
@@ -22,5 +22,28 @@ describe('manualEntriesLocked (G10c)', () => {
     expect(dailyLockRefusal(true)).toBe(DAILY_LOCK_BLOCK)
     expect(DAILY_LOCK_BLOCK).toContain('next trading day')
     expect(dailyLockRefusal(false)).toBeNull()
+  })
+})
+
+describe('buildDailyLockRule (R1)', () => {
+  const status = { status: 'incomplete', daily_locked: false, day_start_balance: 50120, daily_loss: { limit: 1000 } }
+
+  it('takes the server numbers and names the trading day of the step start', () => {
+    const rule = buildDailyLockRule(status, 50200, Date.parse('2025-01-06T15:00:00Z') / 1000, -35)
+    expect(rule).toEqual({
+      limit: 1000, balance: 50200, dayStartBalance: 50120, dayKey: '2025-01-06', locked: false, externalFloat: -35,
+    })
+  })
+
+  it('is null with nothing to enforce: no rules, no daily limit, a Combine that has ended', () => {
+    const t = Date.parse('2025-01-06T15:00:00Z') / 1000
+    expect(buildDailyLockRule(null, 50000, t, 0)).toBeNull()
+    expect(buildDailyLockRule({ ...status, daily_loss: { limit: null } }, 50000, t, 0)).toBeNull()
+    expect(buildDailyLockRule({ ...status, status: 'failed' }, 50000, t, 0)).toBeNull()
+  })
+
+  it('carries an already-locked day through', () => {
+    const t = Date.parse('2025-01-06T15:00:00Z') / 1000
+    expect(buildDailyLockRule({ ...status, daily_locked: true }, 49000, t, 0)?.locked).toBe(true)
   })
 })

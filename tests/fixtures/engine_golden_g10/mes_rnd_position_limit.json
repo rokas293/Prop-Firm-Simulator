@@ -5,6 +5,7 @@
   "config_name": "engine_golden",
   "date_from": "2024-02-05",
   "date_to": "2024-02-07",
+  "engine_convention": 2,
   "instrument": "MES",
   "is_oos_split_date": "2024-10-14",
   "params_count": 0,
@@ -15,9 +16,9 @@
   }
  },
  "provenance": {
-  "git_dirty_engine_files": "",
-  "git_head": "9c1c9c93337d84cc583b97686ae2b647fd98bd4b",
-  "recorded_with": "monolithic run_backtest loop (pre-G10 stepper extraction)"
+  "git_dirty_engine_files": "M propbt/config/__init__.py\n M propbt/config/prop_rules.yaml\n M propbt/engine/backtester.py\n M propbt/engine/broker.py\n M propbt/engine/stepper.py\n M propbt/reporting/run_bundle.py\n M propbt/sim/combine.py\n?? propbt/engine/convention.py",
+  "git_head": "448fdc32726c9fc9ff2b3d5384b1c8c144fcaefe",
+  "recorded_with": "R1: EngineStepper, convention v2 (worst-point marking, worse-of forced flatten) + the 16:10 ET holding rule from prop_rules.yaml; reviewed against reports/R1/golden_diff.md. The pre-R1 reference is tests/fixtures/engine_golden_g10_v1/"
  },
  "stats": {
   "by_leg": {},
@@ -487,7 +488,7 @@
    },
    {
     "order_ts": "2024-02-05T21:47:00+00:00",
-    "reason": "position_limit",
+    "reason": "after_close",
     "symbol": "MES",
     "ts": "2024-02-05T21:48:00+00:00"
    },
@@ -985,19 +986,19 @@
    },
    {
     "order_ts": "2024-02-06T21:12:00+00:00",
-    "reason": "position_limit",
+    "reason": "after_close",
     "symbol": "MES",
     "ts": "2024-02-06T21:13:00+00:00"
    },
    {
     "order_ts": "2024-02-06T21:29:00+00:00",
-    "reason": "position_limit",
+    "reason": "after_close",
     "symbol": "MES",
     "ts": "2024-02-06T21:30:00+00:00"
    },
    {
     "order_ts": "2024-02-06T21:45:00+00:00",
-    "reason": "position_limit",
+    "reason": "after_close",
     "symbol": "MES",
     "ts": "2024-02-06T21:46:00+00:00"
    },
@@ -1387,19 +1388,19 @@
    },
    {
     "order_ts": "2024-02-07T21:09:00+00:00",
-    "reason": "position_limit",
+    "reason": "after_close",
     "symbol": "MES",
     "ts": "2024-02-07T21:10:00+00:00"
    },
    {
     "order_ts": "2024-02-07T21:10:00+00:00",
-    "reason": "position_limit",
+    "reason": "after_close",
     "symbol": "MES",
     "ts": "2024-02-07T21:11:00+00:00"
    },
    {
     "order_ts": "2024-02-07T21:38:00+00:00",
-    "reason": "position_limit",
+    "reason": "after_close",
     "symbol": "MES",
     "ts": "2024-02-07T21:39:00+00:00"
    },

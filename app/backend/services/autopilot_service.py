@@ -54,6 +54,7 @@ from propbt.config import CONFIG_DIR, PropRulesConfig, load_contracts, load_exec
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill, FillType
 from propbt.engine.prop_rules import PropRulesTracker
+from propbt.engine.convention import V1, V2, EngineConvention
 from propbt.engine.stepper import EngineStepper
 from propbt.reporting import run_bundle as rb
 from propbt.reporting.metrics import Trade, pair_trades
@@ -66,6 +67,9 @@ TERMINAL = ("failed", "passed", "error")
 EQUITY_FILE = "autopilot_equity.jsonl"
 ACCOUNT_FILE = "autopilot_account.jsonl"
 COUPLING_VERSION = 2
+# R1: 2 = worst-point marking + worse-of forced flatten (propbt/engine/convention.py). A run that has
+# no `convention` key was journaled under 1 and is rebuilt under 1, so its trades never move.
+CONVENTION_VERSION = 2
 DECISIONS_FILE = "decisions.jsonl"
 
 # A practice account has no rules to be judged by; the engine still needs a tracker,
@@ -261,6 +265,11 @@ def news_events_for(data: dict) -> Optional[List[pd.Timestamp]]:
     return [_ts(e.time) for e in news_service.all_events()]
 
 
+def convention_for(ap: Optional[dict]) -> EngineConvention:
+    """The engine convention a run was started under (absent = 1, the legacy close-marked one)."""
+    return V2 if ap and int(ap.get("convention", 1)) >= 2 else V1
+
+
 def is_coupled(ap: Optional[dict]) -> bool:
     return bool(ap) and int(ap.get("coupling", 1)) >= COUPLING_VERSION
 
@@ -292,6 +301,7 @@ def _new_stepper(
         sessions_config=_sessions_cfg(), slippage_ticks=int(ap["slippage_ticks"]),
         strategy=None, trading_start_ts=trading_start, decisions=decisions,
         news_events=news_events_for(data), overlay=book, prop_rules=tracker,
+        convention=convention_for(ap),
     )
 
 
@@ -317,13 +327,16 @@ def read_equity_rows(session_id: str) -> List[Tuple[int, float, float, str]]:
     out = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line:
-            t, b, e, d = json.loads(line)
+            t, b, e, d, *_low = json.loads(line)    # R1 rows carry the bar's worst equity as a 5th element
             out.append((int(t), float(b), float(e), d))
     return out
 
 
 def _row_json(r) -> str:
-    return json.dumps([_unix(r.ts), float(r.balance), float(r.equity), r.trading_day.isoformat()])
+    row = [_unix(r.ts), float(r.balance), float(r.equity), r.trading_day.isoformat()]
+    if r.equity_low is not None:
+        row.append(float(r.equity_low))
+    return json.dumps(row)
 
 
 def _flush_equity(session_id: str, live: _Live) -> None:
@@ -352,19 +365,25 @@ def _account_path(session_id: str) -> Path:
 
 
 def _account_row(r) -> str:
-    ts, day, bal, eq, bar_row = r
-    return json.dumps([_unix(ts), day.isoformat(), float(bal), float(eq), 1 if bar_row else 0])
+    ts, day, bal, eq, bar_row, *curve = r        # convention 2 adds the curve's equity as a 6th element
+    row = [_unix(ts), day.isoformat(), float(bal), float(eq), 1 if bar_row else 0]
+    if curve and curve[0] is not None:
+        row.append(float(curve[0]))
+    return json.dumps(row)
 
 
-def read_account_rows(session_id: str) -> List[Tuple[int, str, float, float, bool]]:
+def read_account_rows(session_id: str) -> List[tuple]:
+    """(unix, trading_day, balance, equity, is_bar_row[, curve_equity]); the last is only on a
+    convention-2 bar row, where `equity` is the worst point the rules saw and `curve_equity` the
+    one the equity curve draws."""
     path = _account_path(session_id)
     if not path.exists():
         return []
     out = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line:
-            t, d, b, e, k = json.loads(line)
-            out.append((int(t), d, float(b), float(e), bool(k)))
+            t, d, b, e, k, *curve = json.loads(line)
+            out.append((int(t), d, float(b), float(e), bool(k), *(float(c) for c in curve[:1])))
     return out
 
 
@@ -574,6 +593,7 @@ def _refresh_block(data: dict, live: _Live, cursor_ts: Optional[pd.Timestamp] = 
     ap["bot_balance"] = float(stepper.portfolio.balance)
     ap["slippage_ticks"] = int(ap["slippage_ticks"])
     ap["coupling"] = int(ap.get("coupling", 1))
+    ap["convention"] = int(ap.get("convention", 1))
     ap["rejections"] = len(stepper.rejections)
     ap["decisions"] = live.decisions.counts()
     last = stepper.equity_log[-1] if stepper.equity_log else None
@@ -833,7 +853,7 @@ def _enable(
             "position": None, "pending": [], "trades": 0, "rejections": 0,
             "slippage_ticks": int(load_execution().slippage_ticks),
             "commission_per_contract": float((data["account"].get("commissions") or {}).get(snap["symbol"], 0.0)),
-            "coupling": COUPLING_VERSION, "reserved_contracts": 0,
+            "coupling": COUPLING_VERSION, "convention": CONVENTION_VERSION, "reserved_contracts": 0,
         }
         data["autopilot"] = ap
         try:

@@ -29,6 +29,8 @@ from functools import wraps
 from pathlib import Path
 from typing import List, Optional
 
+import pandas as pd
+
 from app.backend import models
 from app.backend.config import get_bt_sessions_dir
 from app.backend.services import bar_service, news_service, prop_presets
@@ -430,6 +432,48 @@ def _check_daily_lock(data: dict, req: models.UpdateCursorRequest) -> None:
         raise InvalidSessionRequest(DAILY_LOCK_MESSAGE)
 
 
+LOCK_NOT_FLAT_MESSAGE = (
+    "daily loss limit reached: the account is locked until the next trading day, so every position must be "
+    "closed and no order left working. Close the position(s) (exits are always allowed)"
+)
+
+
+def _check_lock_flat(data: dict, req: models.UpdateCursorRequest) -> None:
+    """R1 (convention 2): once the account is daily-locked the book is flat. The browser's sim broker
+    flattens and cancels at the bar the limit was reached (chart/dailyLockRule.ts, the twin of the
+    engine's rule); this is the server's cross-check, against the same tracker verdict the Prop Rules
+    modal shows. A save that still carries a position or a working order while the Combine is open and
+    the account is locked means the two disagree: refuse it instead of journaling a held-through-lock
+    book. A session from before R1 keeps the rules it was played under."""
+    if int(data.get("engine_convention", 1)) < 2 or not data["account"].get("prop_rules"):
+        return
+    if not req.positions and not req.working_orders:
+        return
+    from app.backend.services import bar_service, manual_analytics  # lazy: they import this module
+
+    primary = data["instrument"]
+    pnl = 0.0
+    specs = None
+    for p in req.positions:
+        sym = p.instrument or primary
+        t = bar_service.last_bar_time_at_or_before(sym, req.cursor_time)
+        if t is None:
+            continue
+        frame = bar_service.raw_bars(sym)
+        close = float(frame.loc[pd.Timestamp(t, unit="s", tz="UTC"), "close"])
+        if specs is None:
+            from propbt.config import load_contracts
+
+            specs = load_contracts()
+        sign = 1 if p.side == "long" else -1
+        pnl += sign * (close - float(p.entry_price)) * specs[sym].point_value * int(p.contracts)
+    if pnl >= 0 and not req.working_orders:
+        return                  # no floating loss: a lock cannot be reached by the open book at this cursor
+    status = manual_analytics.prop_rules_status(data["id"], pnl, req.cursor_time)
+    if status.daily_locked and status.status == "incomplete":
+        raise InvalidSessionRequest(LOCK_NOT_FLAT_MESSAGE)
+
+
 def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
     """The broker state a client wants saved, against the account's rules (G7).
 
@@ -455,6 +499,7 @@ def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
         _check_cap(data, o.contracts, "working order")
 
     _check_daily_lock(data, req)
+    _check_lock_flat(data, req)
     total = sum(p.contracts for p in req.positions)
     # A position the book already holds (open before Autopilot reserved room) is grandfathered:
     # the save may keep it, never grow past what the manual book may hold.
@@ -629,6 +674,7 @@ def create_session(req: models.CreateSessionRequest) -> models.BacktestSessionDe
         "settings": {"random_start": req.random_start},
         "discipline_lock": req.discipline_lock,
         "lock_floor_time": None,
+        "engine_convention": 2,     # R1: judged by the worst-point / 16:10 convention
         "positions": [],
         "working_orders": [],
         "notes": None,

@@ -5,6 +5,7 @@ the offline backtest lives in test_autopilot_parity.py; these reuse its helpers.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import shutil
 from pathlib import Path
@@ -281,7 +282,9 @@ def test_a_halt_only_step_does_not_break_the_next_one(api, mnq):
     for t in plan:
         r = move_cursor(api, sid, t)
         assert r["autopilot"]["status"] == "running"
-    ref = offline_run(mnq, window[0], window[-1])
+    # a practice account has no rules: the reference is the Topstep numbers without the 16:10 holding rule
+    ref = offline_run(mnq, window[0], window[-1],
+                      prop_cfg=dataclasses.replace(load_prop_rules(), no_overnight=False, close_time=None))
     compare_trades(api, sid, ref)
 
 
@@ -464,3 +467,49 @@ def test_the_per_bar_verdict_is_cached_until_something_it_depends_on_changes(api
     later = manual_analytics._session_replay(f"bt:{sid}")[2]
     assert later is not first
     assert later.samples[-1]["time"] > first.samples[-1]["time"]
+
+
+# ---------------------------------------------------------------------------
+# R1: the engine convention is recorded on every run, and a legacy run keeps its own
+# ---------------------------------------------------------------------------
+
+def test_a_new_run_is_stamped_convention_2_and_is_the_v2_engine(api, mnq):
+    from propbt.engine.convention import V2
+
+    start = reopen("2023-03-07")
+    window = mnq.loc[start:start + 4 * H].index
+    sid = create_session(api, start, window[-1])["id"]
+    detail = api.get(f"/api/bt-sessions/{sid}").json()
+    assert detail["engine_convention"] == 2
+    ap = switch_on(api, sid)["autopilot"]
+    assert ap["convention"] == 2
+    drive(api, sid, window, "hour")
+    ref = offline_run(mnq, window[0], window[-1], convention=V2)
+    compare_trades(api, sid, ref)
+    meta = api.get(f"/api/runs/bt:{sid}").json()
+    assert meta["engine_convention"] == 2 and meta["engine_conventions"] == [2]
+
+
+def test_a_legacy_run_keeps_the_close_marked_convention_across_a_rebuild(api, mnq, monkeypatch):
+    """A run recorded before R1 has no `convention` key. It must be rebuilt (after a restart) under the
+    convention its trades were journaled with, or the rebuild would not equal the journal and the run
+    would stop with status `error`."""
+    from propbt.engine.convention import V1
+
+    monkeypatch.setattr(autopilot_service, "CONVENTION_VERSION", 1)     # a run started "before R1"
+    start = reopen("2023-03-07")
+    window = mnq.loc[start:start + 6 * H].index
+    sid = create_session(api, start, window[-1])["id"]
+    assert switch_on(api, sid)["autopilot"]["convention"] == 1
+    half = len(window) // 2
+    for t in cursor_plan(window[:half], "hour"):
+        move_cursor(api, sid, t)
+    autopilot_service.forget(sid)                                        # a server restart
+    for t in cursor_plan(window, "hour"):
+        if t > _unix(window[half - 1]):
+            r = move_cursor(api, sid, t)
+            assert r["autopilot"]["status"] != "error"
+    ref = offline_run(mnq, window[0], window[-1], convention=V1)
+    compare_trades(api, sid, ref)
+    meta = api.get(f"/api/runs/bt:{sid}").json()
+    assert meta["engine_conventions"] == [1]

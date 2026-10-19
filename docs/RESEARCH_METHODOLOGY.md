@@ -54,3 +54,14 @@ backtest and fails live. Build the framework so honesty is the default:
 
 When a result looks good, the first question in any summary must be:
 "Is this in-sample or out-of-sample, and how many parameters bought it?"
+
+## Engine convention changed in R1 (read before comparing numbers)
+
+Every offline metric recorded before R1 was produced under convention v1: the account marked at each bar's
+close, no flat-by-16:10 holding rule, forced flattens at the close. From R1 the default is v2 (worst-point
+marking, flat by 16:10 ET, flatten at the worse of the close and the crossing price). The two are **not
+comparable**: a pass rate, a fail reason or a trade count before and after R1 differ for engine reasons,
+not because the strategy changed. A before/after re-run (`reports/R1/research_report.md`) is the only
+honest bridge, and an old number should be quoted with its convention. Walk-forward and Monte Carlo
+settings in `evaluate.yaml` are demonstration-scale; their pass rates over a handful of attempts are not
+estimates.

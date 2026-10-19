@@ -5,6 +5,8 @@ same rules: trades, rejections, balance, the per-bar equity timeline and the ver
 """
 from __future__ import annotations
 
+import dataclasses
+
 import pandas as pd
 import pytest
 
@@ -14,11 +16,12 @@ from app.backend.tests.test_autopilot_parity import (  # noqa: F401 -- fixtures 
     SYMBOL, _unix, api, compare_account, compare_equity, compare_trades, cursor_plan, drive, mnq, move_cursor,
     offline_run, reopen, switch_on,
 )
+from propbt.config import load_prop_rules
 from propbt.engine.events import FillType
 
 
 def rules_dict(**over) -> dict:
-    return {**prop_presets.legacy_topstep_rules().model_dump(), **over}
+    return {**prop_presets.topstep_50k().rules.model_dump(), **over}    # R1: the preset (flat by 16:10) = load_prop_rules()
 
 
 def make_session(api, start, end, rules: dict) -> str:
@@ -29,6 +32,13 @@ def make_session(api, start, end, rules: dict) -> str:
     })
     assert r.status_code == 200, r.text
     return r.json()["id"]
+
+
+def unrestricted_cfg():
+    """The engine rules with the holding rule off. `load_prop_rules()` flattens at 16:10 since R1, so a
+    bare `offline_run` is no longer unrestricted: the trades at 16:24 / 16:41 ET these tests build
+    their close time from would be refused and every test here would skip, proving nothing."""
+    return dataclasses.replace(load_prop_rules(), no_overnight=False, close_time=None)
 
 
 def engine_cfg(rules: dict):
@@ -54,7 +64,7 @@ def run_session(api, mnq, start, end, rules: dict, pattern: str, news_events=Non
 def a_close_inside_a_trade(mnq, start, end) -> str:
     """An ET HH:MM that lands two minutes into the first trade the unrestricted run takes
     between 09:35 and 16:50 ET, so a flatten at that close is certain to happen."""
-    base = offline_run(mnq, mnq.loc[start:end].index[0], mnq.loc[start:end].index[-1])
+    base = offline_run(mnq, mnq.loc[start:end].index[0], mnq.loc[start:end].index[-1], prop_cfg=unrestricted_cfg())
     for t, _ in base.trades:
         hh = t.entry_ts.tz_convert("America/New_York")
         if (9, 35) <= (hh.hour, hh.minute) < (16, 50) and (t.exit_ts - t.entry_ts) >= pd.Timedelta(minutes=5):
@@ -85,7 +95,7 @@ def test_the_rules_actually_change_what_the_bot_does(api, mnq):
     start, end = reopen("2023-03-07"), reopen("2023-03-10")
     close = a_close_inside_a_trade(mnq, start, end)
     window = mnq.loc[start:end].index
-    plain = offline_run(mnq, window[0], window[-1])
+    plain = offline_run(mnq, window[0], window[-1], prop_cfg=unrestricted_cfg())
     held = offline_run(mnq, window[0], window[-1], prop_cfg=engine_cfg(rules_dict(no_overnight=True, close_time=close)))
     assert [(_unix(t.entry_ts), _unix(t.exit_ts)) for t, _ in plain.trades] != \
            [(_unix(t.entry_ts), _unix(t.exit_ts)) for t, _ in held.trades]

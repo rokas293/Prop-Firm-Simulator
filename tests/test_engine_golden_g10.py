@@ -18,7 +18,8 @@ import pandas as pd
 import pytest
 
 from propbt.config import PROJECT_ROOT
-from tests.engine_golden import CASES, FIXTURE_DIR, data_available, dumps, run_case
+from propbt.engine.convention import V1
+from tests.engine_golden import CASES, FIXTURE_DIR, FIXTURE_DIR_V1, V1_CASES, data_available, dumps, run_case
 
 HISTORICAL_BUNDLE = PROJECT_ROOT / "runs" / "20260802T180304Z_6b373299"
 
@@ -54,6 +55,31 @@ def test_engine_reproduces_recorded_reference(case):
     assert out["meta"] == golden["meta"], f"{case.name}: meta.json differs from reference"
 
 
+@pytest.mark.parametrize("case", V1_CASES, ids=[c.name for c in V1_CASES])
+def test_v1_convention_still_reproduces_the_pre_r1_reference(case):
+    """R1: the legacy convention (close-marked, no holding rule) is frozen. A persisted Autopilot run
+    recorded before R1 is rebuilt under it, so it must keep reproducing the reference recorded before
+    R1 existed. The only differences allowed are the two additive R1 fields (the bundle's
+    `equity_low` column and meta's `engine_convention`)."""
+    if not data_available(case.symbol):
+        pytest.skip(f"no {case.symbol} data file")
+    golden = json.loads((FIXTURE_DIR_V1 / f"{case.name}.json").read_text(encoding="utf-8"))
+    out = run_case(case, convention=V1, flat_by=None)
+    assert json.loads(dumps(out["summary"])) == golden["summary"]
+    expected_eq = pd.read_parquet(FIXTURE_DIR_V1 / f"{case.name}.equity.parquet")
+    actual_eq = out["equity"]
+    if "equity_low" in actual_eq.columns:
+        assert actual_eq["equity_low"].isna().all()
+        actual_eq = actual_eq.drop(columns=["equity_low"])
+    _assert_frames_identical(expected_eq, actual_eq, "equity (v1)")
+    if out["trades"] is not None:
+        _assert_frames_identical(pd.read_parquet(FIXTURE_DIR_V1 / f"{case.name}.trades.parquet"), out["trades"], "trades (v1)")
+    assert out["stats"] == golden["stats"]
+    if out["meta"] is not None:
+        assert out["meta"].pop("engine_convention") == 1
+    assert out["meta"] == golden["meta"]
+
+
 def test_reference_covers_the_engine_paths_the_refactor_could_break():
     """The cases are only a gate if, together, they hit every branch of the bar loop."""
     fills, rejections, statuses = [], [], set()
@@ -68,7 +94,7 @@ def test_reference_covers_the_engine_paths_the_refactor_could_break():
             if a["fill_type"] == "entry" and b["ts"] == a["ts"] and b["fill_type"] != "entry":
                 n_same_bar += 1
     kinds = {f["fill_type"] for f in fills}
-    assert {"entry", "stop_loss", "take_profit", "daily_lock_flatten", "mll_breach_flatten"} <= kinds
+    assert {"entry", "stop_loss", "take_profit", "daily_lock_flatten", "mll_breach_flatten", "session_close_flatten"} <= kinds
     assert {"position_already_open", "position_limit"} <= set(rejections)
     assert n_same_bar > 0
     assert ("passed", None, True, True) in statuses
@@ -77,8 +103,8 @@ def test_reference_covers_the_engine_paths_the_refactor_could_break():
     assert any(sym.startswith("news") for sym in {f["reason"].split(":")[0] for f in fills if f["reason"]})
 
 
-@pytest.mark.skipif(os.environ.get("PROPBT_SLOW") != "1", reason="slow: set PROPBT_SLOW=1")
-@pytest.mark.skipif(not HISTORICAL_BUNDLE.exists(), reason="historical run bundle not present (runs/ is git-ignored)")
+@pytest.mark.skipif(os.environ.get("PROPBT_SLOW") != "1", reason="opt-in: slow, set PROPBT_SLOW=1")
+@pytest.mark.skipif(not HISTORICAL_BUNDLE.exists(), reason="opt-in: needs the historical run bundle (runs/ is git-ignored); only checked with PROPBT_SLOW=1")
 def test_historical_run_bundle_reproduces(tmp_path):
     import run as run_cli  # the same code path as `python run.py review`
     from propbt.reporting.run_bundle import write_run_bundle

@@ -177,10 +177,10 @@ def test_a_pending_order_is_cancelled_at_the_close():
 
 def test_no_weekend_leaves_a_thursday_position_alone_and_flattens_on_friday():
     thu = bars("2025-01-09 15:50", 40)
-    r = run(thu, Once(et("2025-01-09 15:52")), cfg(no_weekend=True, close_time="16:10"))
+    r = run(thu, Once(et("2025-01-09 15:52")), cfg(no_overnight=False, no_weekend=True, close_time="16:10"))
     assert [f.fill_type for f in r.fills] == [FillType.ENTRY]
     fri = bars("2025-01-10 15:50", 40)
-    r = run(fri, Once(et("2025-01-10 15:52")), cfg(no_weekend=True, close_time="16:10"))
+    r = run(fri, Once(et("2025-01-10 15:52")), cfg(no_overnight=False, no_weekend=True, close_time="16:10"))
     assert [f.fill_type for f in r.fills][-1] is FillType.SESSION_CLOSE_FLATTEN
 
 

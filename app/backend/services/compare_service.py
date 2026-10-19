@@ -253,6 +253,7 @@ def run_compare(session_id: str, req: models.CompareRequest) -> models.CompareRe
             bars=int(len(frame.loc[start:end])), start_balance=float(data["account"]["starting_balance"]),
         ),
         runs=runs,
+        engine_convention=2,    # R1: run_backtest's default convention (v2); older stored results read as 1
     )
     payload = result.model_dump()
     # the exact config text each run used, kept so "open as replay" starts that config

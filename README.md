@@ -97,6 +97,9 @@ date (see caveat below).
 pytest
 ```
 
+Skipped tests fail the gate (see `conftest.py`). If you don't have the Databento
+data files, set `PROPBT_ALLOW_SKIPS=1` to run the tests; skips then stay skips.
+
 ## Viz app
 
 `python run.py review --config propbt/config/strategy.yaml` writes a run

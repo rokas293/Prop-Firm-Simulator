@@ -17,6 +17,7 @@ import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
 from propbt.engine.broker import Rejection
+from propbt.engine.convention import V2, EngineConvention
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill
 from propbt.engine.prop_rules import CombineResult
@@ -31,6 +32,8 @@ class BacktestResult:
     equity_curve: List[Tuple[pd.Timestamp, float]]
     rejections: List[Rejection]
     equity_log: List[EquityLogRow]
+    # The account-judging convention the run followed (propbt/engine/convention.py): 1 close-marked, 2 R1.
+    engine_convention: int = 2
 
 
 def run_backtest(
@@ -44,6 +47,7 @@ def run_backtest(
     trading_start_ts: Optional[pd.Timestamp] = None,
     decisions: Optional[DecisionLog] = None,
     news_events: Optional[Sequence[pd.Timestamp]] = None,
+    convention: EngineConvention = V2,
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading
     actually starts (e.g. a Combine attempt wants swing/consolidation/fair-
@@ -64,7 +68,7 @@ def run_backtest(
         symbol=symbol, contracts=contracts, prop_rules_config=prop_rules_config,
         sessions_config=sessions_config, slippage_ticks=slippage_ticks,
         strategy=strategy, trading_start_ts=trading_start_ts, decisions=decisions,
-        news_events=news_events,
+        news_events=news_events, convention=convention,
     )
     stepper.append(df)
     stepper.run()
@@ -76,4 +80,5 @@ def run_backtest(
         equity_curve=stepper.portfolio.equity_curve,
         rejections=stepper.rejections,
         equity_log=stepper.equity_log,
+        engine_convention=convention.version,
     )
