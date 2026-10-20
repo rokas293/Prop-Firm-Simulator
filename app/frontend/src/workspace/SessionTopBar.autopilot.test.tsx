@@ -29,7 +29,7 @@ const CONFIGS: AutopilotConfigInfo[] = [
     legs: ['continuation', 'mean_reversion', 'news_continuation'],
     summary: [],
     supported: false,
-    reason: 'strategy.yaml enables news_continuation, which Autopilot cannot run yet, and it will not run a subset.',
+    reason: 'It also trades news_continuation, which Autopilot cannot run yet, and Autopilot will not run only part of a strategy.',
   },
   {
     id: 'strategy_session_open',
@@ -178,7 +178,7 @@ describe('Autopilot control', () => {
     const options = [...dialog.querySelectorAll('select option')].map((o) => o.textContent)
     expect(options).toEqual(['Strategy session open · MNQ'])
     expect(dialog.textContent).toContain('cannot run')
-    expect(dialog.textContent).toContain('will not run a subset')
+    expect(dialog.textContent).toContain('will not run only part of a strategy')
   })
 
   it("switching on sends the chosen config; the server confirms it", () => {

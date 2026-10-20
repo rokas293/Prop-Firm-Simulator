@@ -21,9 +21,10 @@ export const POPOVER_SHELL = 'propbt-fade-in rounded border border-border bg-sur
 
 // A list of full-width clickable rows (ContextMenu, the drawing toolbar's
 // group/favorites/manage flyouts) -- the shell above still needs its own
-// `py-1` (this is per-ROW padding, not the list's own top/bottom inset).
+// `py-1` (this is per-ROW padding, not the list's own top/bottom inset). A row is h-7 (28 px, on
+// the 4 px grid) rather than text height plus a 6 px pad.
 export const POPOVER_MENU_ROW =
-  'flex w-full items-center px-3 py-1.5 text-left text-text hover:bg-surface-2-hover disabled:cursor-not-allowed disabled:text-text-muted disabled:opacity-50'
+  'flex h-7 w-full items-center px-3 text-left text-text hover:bg-surface-2-hover disabled:cursor-not-allowed disabled:text-text-muted disabled:opacity-50'
 
 // A small form of labeled fields (DrawingStylePopover, IndicatorSettingsPopover,
 // ChartLayoutMenu) -- one flat padding on the shell itself, no per-row rhythm.

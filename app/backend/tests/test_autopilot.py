@@ -44,7 +44,7 @@ def window_of(mnq, start, hours):
 def test_the_default_strategy_config_is_refused_because_it_enables_the_news_legs(api):
     infos = {c["id"]: c for c in api.get("/api/autopilot/configs").json()}
     assert infos["strategy"]["supported"] is False
-    assert "news_continuation" in infos["strategy"]["reason"] and "will not run a subset" in infos["strategy"]["reason"]
+    assert "news continuation" in infos["strategy"]["reason"] and "will not run only part of a strategy" in infos["strategy"]["reason"]
     assert infos["strategy_session_open"]["supported"] is True
     assert infos["strategy_session_open"]["legs"] == ["continuation", "mean_reversion"]
     assert len(infos["strategy_session_open"]["summary"]) == 2
@@ -55,7 +55,7 @@ def test_starting_with_an_unsupported_config_is_a_400_and_changes_nothing(api, m
     sid = create_session(api, start, start + H)["id"]
     r = api.post(f"/api/bt-sessions/{sid}/autopilot", json={"enabled": True, "config_id": "strategy"})
     assert r.status_code == 400
-    assert "news_continuation" in r.json()["detail"] and "subset" in r.json()["detail"]
+    assert "news continuation" in r.json()["detail"] and "only part of a strategy" in r.json()["detail"]
     assert get(api, sid)["autopilot"] is None
     assert not (bts._session_dir(sid) / autopilot_service.EQUITY_FILE).exists()
 

@@ -10,6 +10,7 @@ import {
   mergeLevelsByPrice,
   newestOfKind,
   pausedBy,
+  pauseToast,
   planLabels,
   visibleDecisions,
   type LabelCandidate,
@@ -187,18 +188,18 @@ describe('planLabels', () => {
     ...over,
   })
 
-  it('gives every uncontested marker its full label', () => {
-    const { labels } = planLabels([cand({ id: 'a' })], 800)
-    expect(labels.get('a')).toEqual({ text: 'a long reason label', side: 'right' })
+  it('labels every marker with its short text, the selected one too (the panel has the full text)', () => {
+    expect(planLabels([cand({ id: 'a' })], 800).labels.get('a')).toEqual({ text: 'short', side: 'right' })
+    expect(planLabels([cand({ id: 'a', selected: true })], 800).labels.get('a')).toEqual({ text: 'short', side: 'right' })
   })
 
-  it('falls back to the short form, then to nothing, when labels would collide', () => {
+  it('puts a colliding label on the other side of its marker, and drops it when neither side is free', () => {
     const { labels } = planLabels(
-      [cand({ id: 'a', x: 100 }), cand({ id: 'b', x: 140, time: 0 }), cand({ id: 'c', x: 142, time: -1, short: 'xx' })],
+      [cand({ id: 'a', x: 100, selected: true }), cand({ id: 'b', x: 100, time: 0 }), cand({ id: 'c', x: 100, time: -1 })],
       800,
     )
-    expect(labels.get('a')?.text).toBe('a long reason label')
-    expect(labels.get('b')?.text).toBe('')
+    expect(labels.get('a')).toEqual({ text: 'short', side: 'right' })
+    expect(labels.get('b')).toEqual({ text: 'short', side: 'left' })
     expect(labels.get('c')?.text).toBe('')
   })
 
@@ -211,7 +212,7 @@ describe('planLabels', () => {
       ],
       800,
     )
-    expect(labels.get('sel')?.text).toBe('selected label')
+    expect(labels.get('sel')?.text).toBe('sel')
     expect(labels.get('entry')?.text).toBe('')
     expect(labels.get('skip')?.text).toBe('')
   })
@@ -219,12 +220,20 @@ describe('planLabels', () => {
   it('flips to the left of a marker near the right edge, and drops a label with no room anywhere', () => {
     const near = planLabels([cand({ id: 'a', x: 780 })], 800).labels.get('a')
     expect(near?.side).toBe('left')
-    expect(near?.text).toBe('a long reason label')
+    expect(near?.text).toBe('short')
     expect(planLabels([cand({ id: 'a', x: 20, full: 'x'.repeat(200), short: 'y'.repeat(200) })], 100).labels.get('a')?.text).toBe('')
   })
 
   it('leaves an off-screen marker without a label', () => {
     expect(planLabels([cand({ id: 'a', x: null })], 800).labels.get('a')?.text).toBe('')
+  })
+})
+
+describe('pauseToast', () => {
+  it('names what stopped the replay, not the whole label', () => {
+    expect(pauseToast({ kind: 'entry', short: 'long · continuation' })).toBe('Paused at entry · long')
+    expect(pauseToast({ kind: 'exit', short: 'stop loss' })).toBe('Paused at exit')
+    expect(pauseToast({ kind: 'skip', short: 'skip · no consolidation' })).toBe('Paused at skip')
   })
 })
 

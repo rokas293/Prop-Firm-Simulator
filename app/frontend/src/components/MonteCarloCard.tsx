@@ -22,7 +22,7 @@ const METHODS: { key: Method; label: string; hint: string }[] = [
 // propbt.sim.monte_carlo.run_trade_sequence_monte_carlo; this only draws it.
 // (The engine's other Monte Carlo -- Combine attempts from many start dates --
 // needs a strategy to re-run, which a fixed trade list does not have.)
-export default function MonteCarloCard({ runId, filters }: { runId: string; filters?: TradeQueryParams }) {
+export default function MonteCarloCard({ runId, filters, flat = false }: { runId: string; filters?: TradeQueryParams; flat?: boolean }) {
   const [method, setMethod] = useState<Method>('bootstrap')
   const [seed, setSeed] = useState(0)
   const colors = useThemeStore((s) => s.colors)
@@ -31,7 +31,7 @@ export default function MonteCarloCard({ runId, filters }: { runId: string; filt
   const rows = useMemo(() => (mc ? fanRows(mc) : []), [mc])
 
   return (
-    <Card title="Monte Carlo – resampled trade sequence">
+    <Card title="Monte Carlo – resampled trade sequence" flat={flat}>
       <div className="mb-3 flex flex-wrap items-center gap-1">
         {METHODS.map((m) => (
           <button

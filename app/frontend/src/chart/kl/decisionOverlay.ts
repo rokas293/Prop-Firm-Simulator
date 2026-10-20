@@ -26,7 +26,10 @@ const STACK = 12
 const HIT_RADIUS = 8
 const RADIUS: Record<DecisionKind, number> = { entry: 4, exit: 4, skip: 2 }
 const LABEL_GAP = 8
-const LEVEL_LABEL_X = 344
+// Where a level's label starts: just right of the decision panel when it sits on the left, else
+// at the pane's left edge (the panel is on the right).
+const LEVEL_LABEL_X_PANEL_LEFT = 344
+const LEVEL_LABEL_X_PANEL_RIGHT = 12
 
 // How far above its candle's high the marker at stack position `stack` sits, in pixels.
 export function decisionMarkerLift(stack: number): number {
@@ -62,6 +65,7 @@ interface DecisionLevelData {
   text: string
   role: string
   palette: DecisionLevelPalette
+  labelX: number
 }
 
 let registered = false
@@ -173,7 +177,7 @@ export function ensureDecisionOverlaysRegistered(): void {
           ignoreEvent: true,
           // Just right of the decision panel (320px wide at 12px in): the right edge belongs to
           // the order labels, and under the panel nothing could be read.
-          attrs: { x: LEVEL_LABEL_X, y: p.y - 8, text: data.text, align: 'left', baseline: 'middle' },
+          attrs: { x: data.labelX, y: p.y - 8, text: data.text, align: 'left', baseline: 'middle' },
           styles: {
             ...TEXT_RESET,
             backgroundColor: hexToRgba(pal.bg, 0.8),
@@ -181,7 +185,8 @@ export function ensureDecisionOverlaysRegistered(): void {
             paddingRight: 3,
             paddingTop: 1,
             paddingBottom: 1,
-            color,
+            // The line carries the role colour; the words are neutral (a price is not signed).
+            color: pal.text,
             size: FONT_SIZE,
             family: FONT_FAMILY,
           },
@@ -236,6 +241,7 @@ export function buildDecisionLevelOverlays(
   levels: readonly DecisionLevelSpec[],
   timestamp: number,
   palette: DecisionLevelPalette,
+  panelSide: 'left' | 'right' = 'left',
 ): OverlayCreate[] {
   return levels.map((l) => ({
     id: `kl-decision-level-${l.key}`,
@@ -243,6 +249,6 @@ export function buildDecisionLevelOverlays(
     groupId: DECISION_LEVEL_GROUP,
     lock: true,
     points: [{ timestamp, value: l.price }],
-    extendData: { text: l.text, role: l.role, palette } satisfies DecisionLevelData,
+    extendData: { text: l.text, role: l.role, palette, labelX: panelSide === 'left' ? LEVEL_LABEL_X_PANEL_LEFT : LEVEL_LABEL_X_PANEL_RIGHT } satisfies DecisionLevelData,
   }))
 }

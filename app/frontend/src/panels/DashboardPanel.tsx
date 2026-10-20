@@ -671,7 +671,7 @@ export default function DashboardPanel({ containerApi }: IDockviewPanelProps) {
               <button
                 onClick={() => runId && summarizeMutation.mutate({ runId, scope })}
                 disabled={!aiStatusQuery.data?.available || summarizeMutation.isPending}
-                className="rounded bg-accent px-3 py-1 text-xs text-on-accent disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-text-muted"
+                className="h-7 rounded px-3 text-xs propbt-btn-primary"
               >
                 {summarizeMutation.isPending ? 'Summarizing…' : 'Summarize this run'}
               </button>

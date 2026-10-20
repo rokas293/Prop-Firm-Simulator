@@ -2,6 +2,8 @@
 // Phase B2 hero row: Net P&L in $ with its R figure as a subunit, Max
 // Drawdown in $ with its share of the MLL budget as a subunit) -- kept on
 // this one component rather than a second tile variant.
+import type { ReactNode } from 'react'
+
 export default function KpiTile({
   label,
   value,
@@ -9,7 +11,8 @@ export default function KpiTile({
   accent,
 }: {
   label: string
-  value: string
+  // A string, or nodes when parts of the value carry their own colour (avg win / avg loss).
+  value: ReactNode
   sub?: string
   accent?: boolean
 }) {

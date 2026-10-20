@@ -145,7 +145,7 @@ export default function AnalyticsTradesTable({
                   title="Open in the journal"
                   className="h-7 cursor-pointer text-right text-text transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                 >
-                  <td className="pr-3 text-left">{fmtEtLongDate(t.entry_time)} {fmtEtTime(t.entry_time)} ET</td>
+                  <td className="pr-3 text-left">{fmtEtLongDate(t.entry_time)} {fmtEtTime(t.entry_time)}</td>
                   <td className="px-3 text-left">
                     {t.instrument}
                     {t.source === 'bot' && <BotChip interrupted={(t.bot_segment ?? 0) > 0} />}

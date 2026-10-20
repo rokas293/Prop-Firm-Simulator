@@ -12,6 +12,24 @@ const apiPort = process.env.PROPBT_API_PORT ?? '8000'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Vendor libraries in their own long-cacheable chunks, so the entry stays small and the
+        // heavy ones (the chart engines) load with the screens that use them.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('klinecharts')) return 'vendor-klinecharts'
+          if (id.includes('lightweight-charts') || id.includes('fancy-canvas')) return 'vendor-lightweight-charts'
+          if (id.includes('recharts') || id.includes('/d3-') || id.includes('victory-vendor')) return 'vendor-recharts'
+          if (id.includes('dockview')) return 'vendor-dockview'
+          if (id.includes('@tanstack')) return 'vendor-tanstack'
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) return 'vendor-react'
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {

@@ -1,28 +1,15 @@
 // FXR_V2_SPEC.md section 7 (G9): "Export CSV" -- the trades with their journal fields, for
 // the session in view or for every session. Used by the Analytics page and the journal.
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { tradesCsvUrl } from '../analytics/tradesCsv'
+import { useMenuKeys } from './menuKeys'
 import { POPOVER_MENU_ROW, POPOVER_SHELL } from './popoverStyles'
 
 export default function CsvExportMenu({ sessionId, align = 'right' }: { sessionId: string | null; align?: 'left' | 'right' }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { onKeyDown } = useMenuKeys(open, setOpen, ref)
 
   const items = [
     ...(sessionId ? [{ key: 'one', label: 'This session', href: tradesCsvUrl(sessionId) }] : []),
@@ -44,7 +31,7 @@ export default function CsvExportMenu({ sessionId, align = 'right' }: { sessionI
         Export CSV
       </button>
       {open && (
-        <div role="menu" aria-label="Export CSV" className={`${POPOVER_SHELL} absolute top-9 z-30 w-40 py-1 ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div role="menu" aria-label="Export CSV" onKeyDown={onKeyDown} className={`${POPOVER_SHELL} absolute top-9 z-30 w-40 py-1 ${align === 'right' ? 'right-0' : 'left-0'}`}>
           {items.map((it) => (
             <a key={it.key} role="menuitem" href={it.href} download onClick={() => setOpen(false)} className={POPOVER_MENU_ROW}>
               {it.label}

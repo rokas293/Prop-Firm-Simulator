@@ -50,7 +50,7 @@ const HELP = 'text-xs text-text-muted'
 const ERROR = 'text-xs text-negative-fg'
 const SECTION = 'rounded bg-surface-2 px-3 py-2'
 const GHOST_BUTTON =
-  'h-8 rounded px-3 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40'
+  'h-7 rounded px-3 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40'
 
 const SHORT_REASON: Record<IssueField, string> = {
   entry: 'Enter an entry price',
@@ -484,7 +484,7 @@ export default function PlaceOrderDialog({
                     onChange={(e) =>
                       edit((f) => ({ ...f, checklist: e.target.checked ? [...f.checklist, rule] : f.checklist.filter((r) => r !== rule) }))
                     }
-                    className="mt-0.5 accent-accent"
+                    className="mt-1 accent-accent"
                   />
                   <span>{rule}</span>
                 </label>
@@ -514,7 +514,7 @@ export default function PlaceOrderDialog({
             onClick={() => save(false)}
             disabled={!canSave}
             title={canSave ? undefined : issues[0].message}
-            className="h-8 rounded bg-surface-2 px-3 text-xs text-text transition-colors hover:bg-surface-2-hover active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-2"
+            className="h-7 rounded bg-surface-2 px-3 text-xs text-text transition-colors hover:bg-surface-2-hover active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-2"
           >
             Save
           </button>
@@ -523,7 +523,7 @@ export default function PlaceOrderDialog({
             onClick={() => save(true)}
             disabled={!canSave}
             title={canSave ? undefined : issues[0].message}
-            className="h-8 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-7 rounded px-3 text-xs propbt-btn-primary"
           >
             Save &amp; Journal
           </button>

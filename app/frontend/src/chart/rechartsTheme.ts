@@ -18,4 +18,6 @@ export const TOOLTIP_CONTENT_STYLE = {
   background: 'var(--color-surface)',
   border: '1px solid var(--color-border)',
   fontVariantNumeric: 'tabular-nums' as const,
+  fontSize: 12,
+  color: 'var(--color-text)',
 }

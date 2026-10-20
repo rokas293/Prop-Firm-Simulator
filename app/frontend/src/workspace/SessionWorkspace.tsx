@@ -103,11 +103,13 @@ import {
   mergeLevelsByPrice,
   newestOfKind,
   pausedBy,
+  pauseToast,
   previousDecision,
   visibleDecisions,
   type DecisionFilters,
   type PauseMode,
 } from '../chart/decisions'
+import { X } from 'lucide-react'
 import TryAgainDialog from './TryAgainDialog'
 import SessionCompleteCard from './SessionCompleteCard'
 import { isSessionEnded, lastAllowedIndex, sessionDisplayName } from '../chart/sessionEnd'
@@ -1285,6 +1287,15 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [openDecision?.id, openDecision?.execution?.status, openDecision?.levels, activeInstrument],
   )
+  // The panel opens on the side away from its marker: a marker in the left half puts it right.
+  const [decisionPanelSide, setDecisionPanelSide] = useState<'left' | 'right'>('left')
+  useEffect(() => {
+    if (!openDecision) return
+    const fraction = klChartRef.current?.timeFractionX(openDecision.time) ?? null
+    setDecisionPanelSide(fraction !== null && fraction < 0.5 ? 'right' : 'left')
+    // Chosen once per opened decision, not as the chart pans under it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDecision?.id])
   // A marker that is no longer shown (its kind switched off, another session) closes its panel.
   useEffect(() => {
     if (selectedDecisionId && !briefDecision) setSelectedDecisionId(null)
@@ -1300,7 +1311,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     if (!rec) return
     pendingPauseRef.current = null
     setSelectedDecisionId(rec.id)
-    setToast(`Paused: ${rec.label}`)
+    setToast(pauseToast(rec))
   }, [pauseNonce, decisionDoc, cursorTime])
 
   // What the chart is built from (null until the feed has loaded: it draws nothing).
@@ -2382,7 +2393,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     sessionPlayPause: () => setIsPlaying((v) => !v),
     sessionSpeedUp: () => setSpeed((s) => stepSpeed(s, 1)),
     sessionSpeedDown: () => setSpeed((s) => stepSpeed(s, -1)),
-    // G8: Tab opens the prop-rules modal (a prop session only).
+    // G11c: Shift+R opens the prop-rules modal (a prop session only).
     sessionPropRules: session?.account.prop_ruleset ? () => setPropRulesOpen(true) : undefined,
   })
 
@@ -2609,6 +2620,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
             decisions={visibleMarkers}
             selectedDecisionId={selectedDecisionId}
             decisionLevels={decisionLevelLines}
+            decisionPanelSide={decisionPanelSide}
             onDecisionClick={(id) => {
               setIsPlaying(false)
               setSelectedDecisionId(id)
@@ -2654,6 +2666,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
               loading={decisionFetching && openDecision.inputs.length === 0}
               onClose={() => setSelectedDecisionId(null)}
               onOpenTrade={openTradeInJournal}
+              side={decisionPanelSide}
             />
           )}
           {/* Transient messages float over the chart's upper edge (clear of the
@@ -2687,9 +2700,9 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
                   <button
                     onClick={() => setOrderNotice(null)}
                     aria-label="Dismiss"
-                    className="h-7 w-7 shrink-0 rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                   >
-                    &times;
+                    <X size={14} aria-hidden />
                   </button>
                 </p>
               )}

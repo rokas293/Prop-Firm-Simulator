@@ -72,6 +72,10 @@ interface TradeMarkerData {
   direction: 'up' | 'down'
   color: string
   label?: string
+  // The chart's surface colour: the label sits on a pill of it (so the position line's dashes
+  // do not strike through the price) and the triangle gets a 1 px ring of it (so it reads over
+  // a candle body).
+  backdrop?: string
 }
 
 // Half-width/height of the triangle, in px -- deliberately small (a
@@ -80,6 +84,7 @@ interface TradeMarkerData {
 const MARKER_HALF_WIDTH = 4
 const MARKER_HEIGHT = 7
 const MARKER_LABEL_GAP = 5
+const LABEL_LIFT = 9
 
 let markerOverlayRegistered = false
 
@@ -107,7 +112,9 @@ export function ensureTradeMarkerOverlayRegistered(): void {
               { x: p.x + MARKER_HALF_WIDTH, y: baseY },
             ],
           },
-          styles: { style: 'fill', color: data.color },
+          styles: data.backdrop
+            ? { style: 'stroke_fill', color: data.color, borderColor: data.backdrop, borderSize: 1 }
+            : { style: 'fill', color: data.color },
           ignoreEvent: true,
         },
       ]
@@ -116,12 +123,16 @@ export function ensureTradeMarkerOverlayRegistered(): void {
           type: 'text',
           attrs: {
             x: p.x + MARKER_HALF_WIDTH + MARKER_LABEL_GAP,
-            y: p.y,
+            // Just above the price line, not on it: the position's own dashed line is drawn over
+            // every marker, so a label centred on the price would be struck through by it.
+            y: p.y - LABEL_LIFT,
             text: data.label,
             align: 'left',
             baseline: 'middle',
           },
-          styles: { color: data.color, size: 11 },
+          styles: data.backdrop
+            ? { color: data.color, size: 11, backgroundColor: data.backdrop, borderColor: 'transparent', borderSize: 0, borderRadius: 2, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 }
+            : { color: data.color, size: 11 },
           ignoreEvent: true,
         })
       }
@@ -137,6 +148,7 @@ function tradeMarker(
   direction: 'up' | 'down',
   color: string,
   label?: string,
+  backdrop?: string,
 ): OverlayCreate {
   return {
     id,
@@ -144,7 +156,7 @@ function tradeMarker(
     groupId: ENTRY_EXIT_GROUP,
     lock: true,
     points: [{ timestamp: toMs(timestamp), value: price }],
-    extendData: { direction, color, label } satisfies TradeMarkerData,
+    extendData: { direction, color, label, backdrop } satisfies TradeMarkerData,
   }
 }
 
@@ -169,6 +181,7 @@ export function buildEntryExitOverlays(
   // G11b (D8): an ENTRY is not a result, so its marker is neutral (the chart's text colour);
   // the up/down triangle says which way the order went. Exits still take win/loss colour.
   entryColor: string,
+  backdrop?: string,
 ): OverlayCreate[] {
   const overlays: OverlayCreate[] = []
   for (const { trade: t, showExit } of views) {
@@ -182,6 +195,7 @@ export function buildEntryExitOverlays(
         entryDirection,
         entryColor,
         emphasize ? t.entry_price.toFixed(2) : undefined,
+        backdrop,
       ),
     )
     if (showExit && t.exit_time > t.entry_time) {
@@ -195,7 +209,7 @@ export function buildEntryExitOverlays(
           ? `${t.r_multiple >= 0 ? '+' : ''}${t.r_multiple.toFixed(2)}R`
           : `${t.pnl_usd >= 0 ? '+' : '-'}$${Math.abs(t.pnl_usd).toFixed(0)}`
         : undefined
-      overlays.push(tradeMarker(`kl-exit-${t.trade_id}`, t.exit_time, t.exit_price, exitDirection, exitColor, exitLabel))
+      overlays.push(tradeMarker(`kl-exit-${t.trade_id}`, t.exit_time, t.exit_price, exitDirection, exitColor, exitLabel, backdrop))
     }
   }
   return overlays

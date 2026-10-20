@@ -51,7 +51,7 @@ const GHOST_BUTTON =
   'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
 // The small filled chips (+1D / +1W / +1M, Random start): pressed = one step brighter.
 const CHIP = 'h-7 rounded bg-surface-2 px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-2 disabled:hover:text-text-muted'
-const CHIP_ON = 'bg-surface-2-hover text-text'
+const CHIP_ON = 'bg-selection text-accent-fg ring-1 ring-accent/40'
 
 function Field({
   label,
@@ -701,7 +701,7 @@ export default function NewSessionDialog({ open, onClose }: { open: boolean; onC
             type="button"
             onClick={handleCreate}
             disabled={!canSubmit}
-            className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-7 rounded px-3 text-xs propbt-btn-primary"
           >
             {createSession.isPending ? 'Creating…' : 'Create session'}
           </button>

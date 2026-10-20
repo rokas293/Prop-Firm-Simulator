@@ -145,7 +145,7 @@ The **Analytics page** is a full page opened from the bottom bar, scoped to one 
 - **Monte Carlo** (existing).
 - **Trades table:** paginated, with a rows-per-page setting, and filters by tag, setup, grade, side and time.
 
-**Prop Rules modal** (from the bottom bar, or Tab):
+**Prop Rules modal** (from the bottom bar, or Shift+R):
 - Three progress cards: profit target, max loss used / left, daily loss used / left, each with a bar.
 - A rules table and a restrictions checklist.
 

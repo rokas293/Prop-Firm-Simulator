@@ -63,11 +63,17 @@ const SESSION_COLORS: Record<string, string> = {
   ny: hexToRgba(SESSION_HEX.ny, SESSION_ALPHA.ny),
   news: hexToRgba(SESSION_HEX.news, SESSION_ALPHA.news),
 }
+// On the light theme the same alpha reads far heavier (a tint over white, not over near-black), so
+// the wash is two thirds as strong there.
+const LIGHT_WASH_SCALE = 0.65
+const LIGHT_SESSION_COLORS: Record<string, string> = Object.fromEntries(
+  Object.keys(SESSION_ALPHA).map((k) => [k, hexToRgba(SESSION_HEX[k as keyof typeof SESSION_HEX], SESSION_ALPHA[k] * LIGHT_WASH_SCALE)]),
+)
 const DEFAULT_SESSION_COLOR = 'rgba(139, 148, 158, 0.06)'
 export const FAIR_VALUE_COLOR = 'rgba(201, 209, 217, 0.6)'
 
-export function sessionColor(session: string): string {
-  return SESSION_COLORS[session] ?? DEFAULT_SESSION_COLOR
+export function sessionColor(session: string, light = false): string {
+  return (light ? LIGHT_SESSION_COLORS : SESSION_COLORS)[session] ?? DEFAULT_SESSION_COLOR
 }
 
 let registered = false
@@ -96,7 +102,7 @@ export function ensureSessionBandOverlayRegistered(): void {
   })
 }
 
-export function buildSessionBandOverlay(band: SessionBand): OverlayCreate {
+export function buildSessionBandOverlay(band: SessionBand, light = false): OverlayCreate {
   return {
     id: `kl-session-${band.session}-${band.start}`,
     name: KL_SESSION_BAND,
@@ -109,7 +115,7 @@ export function buildSessionBandOverlay(band: SessionBand): OverlayCreate {
       { timestamp: band.start * 1000, value: 0 },
       { timestamp: band.end * 1000, value: 0 },
     ],
-    extendData: sessionColor(band.session),
+    extendData: sessionColor(band.session, light),
   }
 }
 

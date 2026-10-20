@@ -23,7 +23,7 @@ import Skeleton, { KpiRowSkeleton } from '../components/Skeleton'
 import { fmtPct, fmtR, fmtUsd, fmtUsdWhole } from '../format'
 import { useThemeStore } from '../state/themeStore'
 import { useUiStore } from '../state/uiStore'
-import { fmtEtDate, fmtEtLongDate } from '../timeFormat'
+import { etAxisFormats, fmtEtLongDate } from '../timeFormat'
 
 const SECTIONS = [
   { id: 'stats', label: 'Session stats' },
@@ -180,6 +180,11 @@ export default function AnalyticsPage() {
     return [{ time: steps[0].time - 1, pnl_usd: 0 }, ...steps]
   }, [summary])
 
+  const equityAxis = useMemo(
+    () => (equity.length > 0 ? etAxisFormats(equity[0].time, equity[equity.length - 1].time) : etAxisFormats(0, 1e12)),
+    [equity],
+  )
+
   const stats = summary?.stats
   const instruments = summary?.instruments ?? run?.instruments ?? []
   const empty = !!stats && stats.trades === 0
@@ -257,17 +262,24 @@ export default function AnalyticsPage() {
           ) : (
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
-                <KpiTile label="Total P&L" value={fmtUsd(stats.net_pnl_usd)} accent={sign(stats.net_pnl_usd)} sub={`${stats.trades} trades`} />
+                <KpiTile label="Total P&L" value={fmtUsd(stats.net_pnl_usd)} accent={sign(stats.net_pnl_usd)} sub={`${stats.trades} ${stats.trades === 1 ? 'trade' : 'trades'}`} />
                 <KpiTile label="Win rate" value={fmtPct(stats.win_rate)} sub={`${stats.wins} won · ${stats.losses} lost`} />
-                <KpiTile label="Avg R per trade" value={fmtR(stats.avg_r)} accent={sign(stats.avg_r)} sub={`mean realized R · ${stats.r_trades} trades with a stop`} />
+                <KpiTile label="Avg R per trade" value={fmtR(stats.avg_r)} accent={sign(stats.avg_r)} sub={`mean realized R · ${stats.r_trades} ${stats.r_trades === 1 ? 'trade' : 'trades'} with a stop`} />
                 <KpiTile label="Profit factor" value={stats.profit_factor === null ? (stats.gross_profit_usd > 0 ? '∞' : '-') : stats.profit_factor.toFixed(2)} />
-                <KpiTile label="Avg win / loss" value={`${money(stats.avg_win_usd)} / ${money(stats.avg_loss_usd)}`} />
+                <KpiTile
+                  label="Avg win / loss"
+                  value={
+                    <>
+                      <span className="text-positive-fg">{money(stats.avg_win_usd)}</span> / <span className="text-negative-fg">{money(stats.avg_loss_usd)}</span>
+                    </>
+                  }
+                />
               </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
                 <KpiTile
                   label="Avg planned R:R"
                   value={stats.avg_planned_rr === null ? '-' : `${stats.avg_planned_rr.toFixed(2)}R`}
-                  sub={`${stats.planned_rr_trades} trades with a stop and target`}
+                  sub={`${stats.planned_rr_trades} ${stats.planned_rr_trades === 1 ? 'trade' : 'trades'} with a stop and target`}
                 />
                 <KpiTile
                   label="Avg gain / active month"
@@ -317,13 +329,13 @@ export default function AnalyticsPage() {
                         tick={AXIS_TICK_STYLE}
                         axisLine={AXIS_LINE_STYLE}
                         tickLine={AXIS_LINE_STYLE}
-                        tickFormatter={(t) => fmtEtDate(Number(t))}
+                        tickFormatter={(t) => equityAxis.tick(Number(t))}
                         minTickGap={48}
                       />
                       <YAxis tick={AXIS_TICK_STYLE} axisLine={AXIS_LINE_STYLE} tickLine={AXIS_LINE_STYLE} tickFormatter={(v) => fmtUsdWhole(Number(v))} />
                       <Tooltip
                         contentStyle={TOOLTIP_CONTENT_STYLE}
-                        labelFormatter={(t) => fmtEtDate(Number(t))}
+                        labelFormatter={(t) => equityAxis.label(Number(t))}
                         formatter={(v) => [fmtUsd(Number(v)), 'Net P&L']}
                       />
                       <ReferenceLine y={0} stroke="var(--color-border)" />
@@ -386,7 +398,7 @@ export default function AnalyticsPage() {
 
         {!empty && (
           <Section id="monte-carlo" title="Monte Carlo">
-            <MonteCarloCard runId={runId} filters={tradeParams} />
+            <MonteCarloCard runId={runId} filters={tradeParams} flat />
           </Section>
         )}
 

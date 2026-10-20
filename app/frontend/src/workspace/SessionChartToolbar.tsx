@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CalendarSearch, Camera, ChevronDown, Redo2, Undo2 } from 'lucide-react'
 import type { KLCandleType } from '../chart/kl/ChartKL'
 import { SESSION_TIMEFRAMES } from '../chart/replayBars'
+import { useMenuKeys } from '../components/menuKeys'
 import { POPOVER_FORM_PADDING, POPOVER_MENU_ROW, POPOVER_SHELL } from '../components/popoverStyles'
 import { etWallTimeToUnix, fmtEtInput } from '../timeFormat'
 import NewsCalendarMenu, { type NewsCalendarProps } from './NewsCalendarMenu'
@@ -26,21 +27,7 @@ const GHOST =
 function ChartTypeMenu({ value, onChange }: { value: KLCandleType; onChange: (t: KLCandleType) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { onKeyDown } = useMenuKeys(open, setOpen, ref)
   const current = CHART_TYPES.find((t) => t.id === value) ?? CHART_TYPES[0]
   return (
     <div ref={ref} className="relative">
@@ -57,7 +44,7 @@ function ChartTypeMenu({ value, onChange }: { value: KLCandleType; onChange: (t:
         <ChevronDown size={14} aria-hidden />
       </button>
       {open && (
-        <div role="menu" className={`${POPOVER_SHELL} absolute left-0 top-9 z-30 w-44 py-1`}>
+        <div role="menu" aria-label="Chart type" onKeyDown={onKeyDown} className={`${POPOVER_SHELL} absolute left-0 top-9 z-30 w-44 py-1`}>
           {CHART_TYPES.map((t) => (
             <button
               key={t.id}
@@ -166,7 +153,7 @@ function GoToMenu({ goTo }: { goTo: GoToProps }) {
               type="button"
               onClick={submit}
               disabled={unix === null}
-              className="h-7 rounded bg-accent px-3 text-on-accent transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100"
+              className="h-7 rounded px-3 text-xs propbt-btn-primary"
             >
               Go
             </button>

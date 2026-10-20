@@ -93,6 +93,13 @@ const KIND_NAMES: Record<DecisionKind, string> = { entry: 'Entry', exit: 'Exit',
 
 export const sessionName = (s: string | null): string => (s ? (SESSION_NAMES[s] ?? s) : 'Off-session')
 export const legName = (l: string | null): string => (l ? (LEG_NAMES[l] ?? l) : 'Account')
+// The toast when a pause fires: what stopped the replay, not the whole decision label (that is in
+// the panel). "Paused at entry · long", "Paused at exit", "Paused at skip".
+export function pauseToast(rec: { kind: DecisionKind; short: string }): string {
+  const side = rec.kind === 'entry' ? rec.short.split(' · ')[0].trim() : ''
+  return `Paused at ${rec.kind}${side ? ` · ${side}` : ''}`
+}
+
 export const kindName = (k: DecisionKind): string => KIND_NAMES[k]
 
 const EXIT_NAMES: Record<string, string> = {
@@ -212,9 +219,10 @@ const LABEL_GAP = 10
 const REPEAT_SKIP_PX = 320
 
 // Chooses which markers get a label, so a crowded chart stays readable: the selected decision
-// first, then entries, exits, skips (newest first within a kind). Each label is tried in full,
-// then in its short form, to the marker's right then to its left, and is dropped when it would
-// run into one already placed or leave the pane.
+// first, then entries, exits, skips (newest first within a kind). A marker carries its SHORT label
+// ("long · continuation"), the selected one too: the full text is in the panel, and drawn on the
+// chart it ran across the candles. Each is tried to the marker's right then to its left, and is
+// dropped when it would run into one already placed or leave the pane.
 export function planLabels(candidates: readonly LabelCandidate[], paneWidth: number): LabelPlan {
   const rank: Record<DecisionKind, number> = { entry: 0, exit: 1, skip: 2 }
   const order = [...candidates].sort((a, b) => {
@@ -232,7 +240,7 @@ export function planLabels(candidates: readonly LabelCandidate[], paneWidth: num
     let done = false
     // The same skip reason again within reach adds nothing but clutter: the disc alone says it.
     if (c.kind === 'skip' && !c.selected && skipTexts.some(([t, x]) => t === c.full && Math.abs(x - c.x!) < REPEAT_SKIP_PX)) continue
-    for (const option of c.full === c.short ? [c.full] : [c.full, c.short]) {
+    for (const option of [c.short]) {
       const width = option.length * CHAR_PX
       const spans: Array<['right' | 'left', number, number]> = [
         ['right', c.x + LABEL_OFFSET, c.x + LABEL_OFFSET + width],

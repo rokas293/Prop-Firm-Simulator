@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from '../../state/contrast'
 import { THEME_PRESETS, resolveBase } from '../../state/themeStore'
-import { AXIS_TAG_SPACING, GHOST_MIN_CONTRAST, LABEL_HEIGHT, axisTagLayout, crosshairHits, forgetLabelBoxes, ghostStroke, layoutLabel, recordLabelBox, stackOffsets } from './orderLabelOverlay'
+import { AXIS_TAG_SPACING, GHOST_MIN_CONTRAST, LABEL_HEIGHT, axisTagLayout, crosshairHits, dropTicksUnderTags, forgetLabelBoxes, ghostStroke, layoutLabel, recordLabelBox, stackOffsets, verticalSegments } from './orderLabelOverlay'
 
 describe('stackOffsets (labels that would cover each other sit side by side)', () => {
   const e = (id: string, role: string, y: number, width = 100) => ({ id, role, y, width })
@@ -42,9 +42,9 @@ describe('layoutLabel', () => {
       500,
       () => 10,
     )
-    expect(widths).toEqual([26, 20])
-    expect(total).toBe(46)
-    expect(left).toBe(500 - 8 - 46)
+    expect(widths).toEqual([26, 24])
+    expect(total).toBe(50)
+    expect(left).toBe(500 - 8 - 50)
     expect(xs).toEqual([left, left + 26])
   })
 })
@@ -185,5 +185,46 @@ describe('the crosshair never crosses a label', () => {
     expect(crosshairHits(900, 400).vertical).toBe(true)
     forgetLabelBoxes((id) => id !== 'gone')
     expect(crosshairHits(900, 400).vertical).toBe(false)
+  })
+})
+
+describe('verticalSegments (the crosshair line with a gap only at a label)', () => {
+  const box = { x: 800, y: 100, w: 90, h: 20 }
+  it('is one piece where no label is under the pointer', () => {
+    expect(verticalSegments(300, 0, 500, [box])).toEqual([[0, 500]])
+  })
+  it('leaves the rest of the line and cuts only the label rows (plus a hairline of air)', () => {
+    expect(verticalSegments(850, 0, 500, [box])).toEqual([
+      [0, 98],
+      [122, 500],
+    ])
+  })
+  it('merges overlapping labels into one gap and does not leave empty pieces at an edge', () => {
+    const b2 = { x: 820, y: 110, w: 90, h: 20 }
+    expect(verticalSegments(850, 0, 500, [box, b2])).toEqual([
+      [0, 98],
+      [132, 500],
+    ])
+    expect(verticalSegments(850, 0, 500, [{ x: 800, y: -10, w: 90, h: 20 }])).toEqual([[12, 500]])
+  })
+})
+
+describe('dropTicksUnderTags (the grid labels give way to a tag)', () => {
+  // A linear axis: price 100 at y=400, price 110 at y=0 (40 px per point).
+  const ticks = [100, 102, 104, 106, 108, 110].map((v) => ({ coord: 400 - (v - 100) * 40, value: v, text: String(v) }))
+  it('keeps every tick when there are no tags', () => {
+    expect(dropTicksUnderTags(ticks, { placed: [], fixed: [], last: null }, 400)).toHaveLength(6)
+  })
+  it('drops the tick a tag sits on and keeps the rest', () => {
+    const kept = dropTicksUnderTags(ticks, { placed: [], fixed: [104], last: null }, 400)
+    expect(kept.map((t) => t.value)).toEqual([100, 102, 106, 108, 110])
+  })
+  it('drops a tick a tag only half covers', () => {
+    const half = dropTicksUnderTags(ticks, { placed: [], fixed: [104.3], last: null }, 400)
+    expect(half.map((t) => t.value)).not.toContain(104)
+  })
+  it('also clears for the market last-price tag and for placed tags', () => {
+    const kept = dropTicksUnderTags(ticks, { placed: [{ id: 'sl', role: 'sl', price: 108 }], fixed: [], last: 100 }, 400)
+    expect(kept.map((t) => t.value)).toEqual([102, 104, 106, 110])
   })
 })

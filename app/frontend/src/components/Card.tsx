@@ -8,9 +8,10 @@ import type { ReactNode } from 'react'
 // "chart or table in a labeled box" case; for a compound header (title +
 // an action button, e.g. the AI insight card) render your own header row
 // as the first child instead of passing `title`.
-export default function Card({ title, children }: { title?: string; children: ReactNode }) {
+export default function Card({ title, children, flat = false }: { title?: string; children: ReactNode; flat?: boolean }) {
   return (
-    <div className="rounded border border-border bg-surface p-4">
+    // flat: no frame, for a card that sits inside a page section that is otherwise open space.
+    <div className={flat ? '' : 'rounded border border-border bg-surface p-4'}>
       {/* 16px = DESIGN_LANGUAGE.md section 3's own scale mapping ("16 =
           panel titles") -- was 14px (DESIGN_AUDIT.md S3). Only consumers
           are BreakdownTable and DashboardPanel (both the Dashboard

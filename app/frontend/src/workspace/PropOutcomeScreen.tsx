@@ -21,7 +21,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 const GHOST =
   'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
 const PRIMARY =
-  'h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg'
+  'h-7 rounded px-3 text-xs propbt-btn-primary'
 
 export default function PropOutcomeScreen({
   name,

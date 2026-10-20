@@ -26,6 +26,7 @@ import { POSITION_TOOL_LONG, POSITION_TOOL_SHORT } from '../chart/kl/positionToo
 import type { Side } from '../chart/simBroker'
 import { DRAWING_SHORTCUTS } from '../keyboard/shortcuts'
 import { useKLDrawingStore } from '../state/klDrawingStore'
+import { focusFirstItem, menuKeyDown } from '../components/menuKeys'
 import { POPOVER_MENU_ROW, POPOVER_SHELL } from '../components/popoverStyles'
 import Switch from '../components/Switch'
 
@@ -339,6 +340,18 @@ export default function KLDrawingToolbar({
     setOpenGroup(null)
   }
 
+  // A flyout closing (Escape, a picked row) must not strand keyboard focus on the page: it goes
+  // back to the button that opened it.
+  const lastFlyout = useRef<string | null>(null)
+  useEffect(() => {
+    const now = openGroup ?? (recentOpen ? 'recent' : null)
+    const prev = lastFlyout.current
+    lastFlyout.current = now
+    if (prev && !now && (document.activeElement === document.body || document.activeElement === null)) {
+      containerRef.current?.querySelector<HTMLElement>(`[data-flyout-trigger="${prev}"]`)?.focus()
+    }
+  }, [openGroup, recentOpen])
+
   function handleGroupClick(group: DrawingGroup) {
     if (openGroup === group) {
       setOpenGroup(null)
@@ -400,6 +413,7 @@ export default function KLDrawingToolbar({
             <div key={group} className="group relative">
               <button
                 onClick={() => handleGroupClick(group)}
+                data-flyout-trigger={group}
                 aria-pressed={groupIsArmed}
                 aria-expanded={flyoutOpen}
                 aria-haspopup="menu"
@@ -419,7 +433,7 @@ export default function KLDrawingToolbar({
                   setOpenGroup((g) => (g === group ? null : group))
                 }}
                 aria-label={`More ${GROUP_LABELS[group]} tools`}
-                className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3 items-center justify-center rounded-sm bg-bg text-text-muted hover:text-text"
+                className="absolute -bottom-1 -right-1 flex h-3 w-3 items-center justify-center rounded-sm bg-bg text-text-muted before:absolute before:-bottom-1 before:-right-1 before:-left-3 before:-top-3 before:content-[''] hover:text-text"
               >
                 <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
                   <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
@@ -432,6 +446,8 @@ export default function KLDrawingToolbar({
                 <div
                   role="menu"
                   aria-label={`${GROUP_LABELS[group]} tools`}
+                  ref={focusFirstItem}
+                  onKeyDown={(e) => menuKeyDown(e, () => setOpenGroup(null))}
                   className={`${POPOVER_SHELL} absolute left-full top-0 z-30 ml-1 w-48 py-1`}
                 >
                   {groupTools.map((tool) => {
@@ -468,6 +484,7 @@ export default function KLDrawingToolbar({
         <div className="group relative">
           <button
             onClick={() => setRecentOpen((o) => !o)}
+            data-flyout-trigger="recent"
             aria-expanded={recentOpen}
             aria-haspopup="menu"
             aria-label="Recently used tools"
@@ -484,6 +501,8 @@ export default function KLDrawingToolbar({
             <div
               role="menu"
               aria-label="Recently used tools"
+              ref={focusFirstItem}
+              onKeyDown={(e) => menuKeyDown(e, () => setRecentOpen(false))}
               className={`${POPOVER_SHELL} absolute bottom-0 left-full z-30 ml-1 w-48 py-1`}
             >
               {recentTools.map((name) => {
@@ -630,7 +649,7 @@ export default function KLDrawingToolbar({
                             </span>
                             <span className="truncate">{DRAWING_TOOLS.find((t) => t.name === d.name)?.label ?? d.name}</span>
                           </span>
-                          <span className="ml-2 flex flex-none items-center gap-0.5">
+                          <span className="ml-2 flex flex-none items-center gap-1">
                             <button
                               onClick={(e) => {
                                 e.stopPropagation()

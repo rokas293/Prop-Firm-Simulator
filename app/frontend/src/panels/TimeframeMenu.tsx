@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { useMenuKeys } from '../components/menuKeys'
 import { POPOVER_MENU_ROW, POPOVER_SHELL } from '../components/popoverStyles'
 
 // REPLICA_ROADMAP.md Batch 4: "timeframe as both quick buttons and a
@@ -30,21 +31,7 @@ export default function TimeframeMenu({
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const handlePointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [open])
+  const { onKeyDown } = useMenuKeys(open, setOpen, containerRef)
 
   return (
     <div className="flex items-center gap-1">
@@ -76,6 +63,7 @@ export default function TimeframeMenu({
           <div
             role="listbox"
             aria-label="Timeframe"
+            onKeyDown={onKeyDown}
             className={`${POPOVER_SHELL} absolute right-0 top-full z-30 mt-1 w-40 py-1`}
           >
             {timeframes.map((tf) => (

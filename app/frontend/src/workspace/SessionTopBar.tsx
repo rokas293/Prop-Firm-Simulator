@@ -26,6 +26,7 @@ import {
 import { SPEEDS } from '../panels/ReplayControls'
 import { SESSION_TIMEFRAMES } from '../chart/replayBars'
 import { POPOVER_FORM_PADDING, POPOVER_MENU_ROW, POPOVER_SHELL } from '../components/popoverStyles'
+import { useMenuKeys } from '../components/menuKeys'
 import Switch from '../components/Switch'
 import { fmtSignedUsd } from '../chart/orderEntry'
 import { fmtPrice } from '../format'
@@ -144,27 +145,15 @@ export interface TopBarActionsProps {
 function SessionMenu({ menu }: { menu: SessionMenuProps }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { onKeyDown } = useMenuKeys(open, setOpen, ref)
 
+  // A row with an On/Off state is a menuitemcheckbox (aria-checked); the rest are plain items.
   const row = (label: string, onSelect: () => void, opts?: { pressed?: boolean; hint?: string; disabledReason?: string }) => (
     <button
       key={label}
       type="button"
-      role="menuitem"
+      role={opts?.pressed !== undefined ? 'menuitemcheckbox' : 'menuitem'}
+      aria-checked={opts?.pressed}
       disabled={opts?.disabledReason !== undefined}
       title={opts?.disabledReason}
       onClick={() => {
@@ -185,7 +174,7 @@ function SessionMenu({ menu }: { menu: SessionMenuProps }) {
         <Settings size={16} aria-hidden />
       </IconButton>
       {open && (
-        <div role="menu" className={`${POPOVER_SHELL} absolute left-0 top-9 z-30 w-56 py-1`}>
+        <div role="menu" aria-label="Session settings" onKeyDown={onKeyDown} className={`${POPOVER_SHELL} absolute left-0 top-9 z-30 w-56 py-1`}>
           {row('Follow latest bar', menu.onToggleFollowLatestBar, { pressed: menu.followLatestBar })}
           {row(menu.pickingReplayStart ? 'Click a bar to start…' : 'Set replay start', menu.onTogglePickingReplayStart, {
             pressed: menu.pickingReplayStart,
@@ -314,7 +303,7 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
         onClick={() => {
           if (!ap.outcomeShown) setOpen((v) => !v)
         }}
-        className={`${ICON_LAYOUT} gap-1 px-1.5 ${enabled || open ? ICON_PRESSED : ICON_REST} aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
+        className={`${ICON_LAYOUT} gap-1 px-2 ${enabled || open ? ICON_PRESSED : ICON_REST} aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
       >
         <Bot size={16} aria-hidden />
         {enabled && (
@@ -370,9 +359,9 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
               ))}
             </ul>
           )}
-          {refused.map((c) => (
+          {!ended && refused.map((c) => (
             <details key={c.id} className="text-xs text-text-muted">
-              <summary className="cursor-pointer text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg">
+              <summary title={`Config file: ${c.id}.yaml`} className="cursor-pointer text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg">
                 {sentenceCase(c.label)} cannot run
               </summary>
               <p className="pt-1">{c.reason}</p>
@@ -595,8 +584,10 @@ function PlaybackPill({ pb }: { pb: PlaybackProps }) {
           pb.autoPlay ? 'bg-accent text-on-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text'
         }`}
       >
-        Auto
+        Auto-play
       </button>
+      {/* Auto-play (run continuously) and Autopilot (the strategy trades) are unrelated: a divider keeps them apart. */}
+      {pb.autopilot && <span className="mx-1 h-4 w-px flex-none bg-border" aria-hidden />}
       {pb.autopilot && <AutopilotControl ap={pb.autopilot} />}
     </div>
   )

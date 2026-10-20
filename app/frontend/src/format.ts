@@ -32,7 +32,8 @@ export function fmtPct(v: number | null | undefined): string {
 
 export function fmtR(v: number | null | undefined): string {
   if (v === null || v === undefined) return '-'
-  return `${v.toFixed(2)}R`
+  const t = v.toFixed(2)
+  return `${t === '-0.00' ? '0.00' : t}R`
 }
 
 // Price levels need per-instrument decimal precision (CLAUDE.md section 2's

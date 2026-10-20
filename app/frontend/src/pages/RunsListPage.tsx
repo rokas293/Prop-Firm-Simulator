@@ -79,7 +79,7 @@ export default function RunsListPage() {
             <button
               onClick={() => setCompareRunIds([compareSelection[0], compareSelection[1]])}
               disabled={compareSelection.length !== 2}
-              className="rounded bg-accent px-3 py-1 text-on-accent disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-text-muted"
+              className="h-7 rounded px-3 text-xs propbt-btn-primary"
             >
               Compare
             </button>

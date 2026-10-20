@@ -39,6 +39,14 @@ export function fmtEtDate(unixSeconds: number): string {
   return `${p.year}-${p.month}-${p.day}`
 }
 
+// Tick and tooltip formatters for a time axis over [from, to]: dates normally, but time of day when
+// the span sits inside one ET day (a one-day session would otherwise repeat the same date on
+// every tick).
+export function etAxisFormats(from: number, to: number): { tick: (t: number) => string; label: (t: number) => string } {
+  if (fmtEtDate(from) === fmtEtDate(to)) return { tick: fmtEtTime, label: (t) => `${fmtEtDate(t)} ${fmtEtTime(t)}` }
+  return { tick: fmtEtDate, label: fmtEtDate }
+}
+
 // "2024-03-10 09:30 ET"
 export function fmtEtDateTime(unixSeconds: number): string {
   const p = etParts(unixSeconds)

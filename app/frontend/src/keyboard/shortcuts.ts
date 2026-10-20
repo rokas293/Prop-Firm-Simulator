@@ -8,7 +8,6 @@
 // easing math: the logic is here, tested here, and every call site just
 // asks "does this event match shortcut X."
 import { PANEL_DEFS } from '../workspace/panelIds'
-import { DRAWING_TOOLS } from '../chart/kl/drawingOverlays'
 
 export interface Combo {
   key?: string // matched case-insensitively against KeyboardEvent.key
@@ -76,11 +75,21 @@ export const DRAWING_SHORTCUTS: Record<string, string> = {
   b: 'brush',
 }
 
+// The tools' names for the "?" overlay. Kept here, not read from DRAWING_TOOLS, so the registry
+// does not pull the chart engine into the app's entry chunk; shortcuts.test.ts pins them equal.
+export const DRAWING_SHORTCUT_LABELS: Record<string, string> = {
+  horizontalStraightLine: 'Horizontal',
+  segment: 'Trend',
+  klZone: 'Zone',
+  klMeasure: 'Measure',
+  brush: 'Brush',
+}
+
 const DRAWING_TOOL_SHORTCUTS: ShortcutDef[] = Object.entries(DRAWING_SHORTCUTS).map(([key, toolName]) => ({
   id: `draw-${toolName}`,
   combos: [{ key, shift: false }],
   label: key.toUpperCase(),
-  description: `Draw: ${DRAWING_TOOLS.find((t) => t.name === toolName)?.label ?? toolName}`,
+  description: `Draw: ${DRAWING_SHORTCUT_LABELS[toolName] ?? toolName}`,
   category: 'Drawing' as const,
 }))
 
@@ -183,8 +192,9 @@ const SESSION_SHORTCUTS: ShortcutDef[] = [
   { id: 'sessionNewMarket', combos: [{ key: 'm', ...TRADE_MODS }], label: 'Shift+M', description: 'New market order: open the order dialog on Market', category: 'Session' },
   { id: 'sessionNewLimit', combos: [{ key: 'l', ...TRADE_MODS }], label: 'Shift+L', description: 'New limit order: open the order dialog on Limit', category: 'Session' },
   { id: 'sessionNewStop', combos: [{ key: 't', ...TRADE_MODS }], label: 'Shift+T', description: 'New stop order: open the order dialog on Stop', category: 'Session' },
-  // Tab only acts off a control (useSessionHotkeys), so keyboard navigation keeps working.
-  { id: 'sessionPropRules', combos: [{ key: 'Tab', ...PLAIN_MODS }], label: 'Tab', description: 'Open the prop rules (prop sessions)', category: 'Session' },
+  // G11c: Shift+R ("Rules"). It was Tab, which must always move focus. Shift+R is free in this
+  // registry (plain R is the replay toggle) and in Chrome/Windows (only Ctrl+Shift+R binds it).
+  { id: 'sessionPropRules', combos: [{ key: 'r', ...TRADE_MODS }], label: 'Shift+R', description: 'Open the prop rules (prop sessions)', category: 'Session' },
 ]
 
 export function sessionHotkeyAction(e: KeyboardEvent): SessionHotkeyAction | null {

@@ -139,36 +139,36 @@ describe('useSessionHotkeys: when a hotkey may act', () => {
   })
 })
 
-describe('useSessionHotkeys: Tab opens the prop rules (G8)', () => {
-  it('acts when nothing is focused, and cancels the browser default', () => {
+describe('useSessionHotkeys: Shift+R opens the prop rules (G11c)', () => {
+  it('acts and cancels the browser default', () => {
     const open = vi.fn()
     mount({ sessionPropRules: open })
-    const e = press({ key: 'Tab' })
+    const e = press({ key: 'R', shiftKey: true })
     expect(open).toHaveBeenCalledTimes(1)
     expect(e.defaultPrevented).toBe(true)
   })
 
-  it('acts from the chart (a focusable div, not a control)', () => {
+  it('Tab is never taken: it moves focus from the page, the chart and every control', () => {
     const open = vi.fn()
     mount({ sessionPropRules: open })
     const chart = document.body.appendChild(document.createElement('div'))
     chart.tabIndex = 1
-    press({ key: 'Tab' }, chart)
-    expect(open).toHaveBeenCalledTimes(1)
+    for (const target of [document.body, chart, document.body.appendChild(document.createElement('button'))]) {
+      expect(press({ key: 'Tab' }, target).defaultPrevented).toBe(false)
+    }
+    expect(open).not.toHaveBeenCalled()
   })
 
-  it('leaves Tab alone on a focused control, so keyboard navigation still works', () => {
+  it('plain R (replay toggle) and Ctrl+Shift+R (hard reload) do not open it', () => {
     const open = vi.fn()
     mount({ sessionPropRules: open })
-    const button = document.body.appendChild(document.createElement('button'))
-    const e = press({ key: 'Tab' }, button)
+    press({ key: 'r' })
+    press({ key: 'R', shiftKey: true, ctrlKey: true })
     expect(open).not.toHaveBeenCalled()
-    expect(e.defaultPrevented).toBe(false)
   })
 
   it('does nothing without a handler (a practice session)', () => {
     mount({})
-    const e = press({ key: 'Tab' })
-    expect(e.defaultPrevented).toBe(false)
+    expect(press({ key: 'R', shiftKey: true }).defaultPrevented).toBe(false)
   })
 })

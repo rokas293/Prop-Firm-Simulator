@@ -1,5 +1,5 @@
 // FXR_V2_SPEC.md section 6 (G8), after reference R7: the Prop Rules modal, opened
-// from the bottom bar or Tab. Three progress cards (profit target, max loss, daily
+// from the bottom bar or Shift+R. Three progress cards (profit target, max loss, daily
 // loss), the rules table and the restrictions checklist.
 //
 // Engine-truth: every figure is what `GET .../prop-rules` returned -- read from

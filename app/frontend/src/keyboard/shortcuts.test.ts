@@ -287,3 +287,15 @@ describe('G4 hotkeys: the whole registry', () => {
     expect(isShortcut(keyEvent({ key: 'T', shiftKey: true }), 'draw-segment')).toBe(false)
   })
 })
+
+// The registry keeps its own copy of the drawing tools' names (so it does not import the chart
+// engine into the entry chunk); this pins the copy to the toolbar's.
+import { DRAWING_TOOLS } from '../chart/kl/drawingOverlays'
+import { DRAWING_SHORTCUT_LABELS } from './shortcuts'
+describe('drawing shortcut labels', () => {
+  it('match the drawing toolbar labels', () => {
+    for (const [name, label] of Object.entries(DRAWING_SHORTCUT_LABELS)) {
+      expect(DRAWING_TOOLS.find((t) => t.name === name)?.label, name).toBe(label)
+    }
+  })
+})

@@ -37,6 +37,8 @@ export interface OrderLabelData {
   formatPrice: (price: number) => string
   // The pointer is over this line: it brightens (a ghost is otherwise faint).
   hover?: boolean
+  // The pointer is over the x: its block takes a step toward the text colour.
+  hoverClose?: boolean
 }
 
 // ---- label footprints -------------------------------------------------------
@@ -58,6 +60,9 @@ export function recordLabelBox(id: string, box: LabelBox): void {
 export function forgetLabelBoxes(keep: (id: string) => boolean): void {
   for (const id of [...labelBoxes.keys()]) if (!keep(id)) labelBoxes.delete(id)
 }
+export function allLabelBoxes(): LabelBox[] {
+  return [...labelBoxes.values()]
+}
 export function clearLabelBoxes(): void {
   labelBoxes.clear()
 }
@@ -73,6 +78,27 @@ export function crosshairHits(x: number, y: number, boxes: Iterable<LabelBox> = 
     if (y >= b.y - BOX_MARGIN && y <= b.y + b.h + BOX_MARGIN) horizontal = true
   }
   return { vertical, horizontal }
+}
+
+// The vertical crosshair line is drawn with a gap only where it would cross a label: the
+// pieces of [top, bottom] left once every label box the line's x falls in (plus a hairline of
+// air) is cut out. Replaces hiding the whole line (G11c).
+const GAP_AIR = 2
+export function verticalSegments(x: number, top: number, bottom: number, boxes: Iterable<LabelBox> = labelBoxes.values()): Array<[number, number]> {
+  const cuts: Array<[number, number]> = []
+  for (const b of boxes) {
+    if (x >= b.x - BOX_MARGIN && x <= b.x + b.w + BOX_MARGIN) cuts.push([b.y - GAP_AIR, b.y + b.h + GAP_AIR])
+  }
+  cuts.sort((a, b) => a[0] - b[0])
+  const out: Array<[number, number]> = []
+  let from = top
+  for (const [c0, c1] of cuts) {
+    if (c0 > from) out.push([from, Math.min(c0, bottom)])
+    from = Math.max(from, c1)
+    if (from >= bottom) break
+  }
+  if (from < bottom) out.push([from, bottom])
+  return out.filter(([a, b]) => b > a)
 }
 
 export function isGhostRole(role: string): boolean {
@@ -105,7 +131,9 @@ export const FONT_SIZE = 12
 export const LABEL_HEIGHT = 20 // 4px grid
 const PAD_X = 8
 const RIGHT_MARGIN = 8
-const CLOSE_WIDTH = 20
+// 24 px: the minimum comfortable target (DL section 6); the hit area also reaches 2 px past the frame.
+export const CLOSE_SIZE = 24
+const CLOSE_WIDTH = CLOSE_SIZE
 const GRIP_WIDTH = 16
 
 // The chart theme styles overlay text with a backdrop and padding; these labels
@@ -257,6 +285,49 @@ export function axisTagLayout(entries: AxisTagEntry[], obstacles: number[], axis
   return out
 }
 
+// ---- grid labels under the tags ------------------------------------------------
+// A tag sits on the price axis over the grid's own labels; where it covers one only
+// partly, half a number shows beside it. So the axis drops every tick label a tag would
+// touch (G11c, R10/R11: the tag replaces the number). The tags are the same ones the
+// overlays lay out; their prices are pushed here by the chart.
+export interface AxisTagPrices {
+  placed: Array<{ id: string; role: string; price: number }> // laid out by axisTagLayout
+  fixed: number[] // drawn at their own price (the position tool's tags)
+  last: number | null // the market's own last-price tag (klinecharts', cannot move)
+}
+let axisTagPrices: AxisTagPrices = { placed: [], fixed: [], last: null }
+export function setAxisTagPrices(next: AxisTagPrices): void {
+  axisTagPrices = next
+}
+const TICK_HALF = 6 // half a 12px grid label
+
+export function dropTicksUnderTags<T extends { coord: number; value: number | string }>(ticks: T[], tags: AxisTagPrices, axisHeight: number): T[] {
+  if (tags.placed.length + tags.fixed.length === 0 && tags.last === null) return ticks
+  const numeric = ticks.filter((t) => typeof t.value === 'number' || !Number.isNaN(Number(t.value)))
+  if (numeric.length < 2) return ticks
+  // The axis is linear: two ticks give price -> pixel.
+  const a = numeric[0]
+  const b = numeric[numeric.length - 1]
+  const va = Number(a.value)
+  const vb = Number(b.value)
+  if (va === vb) return ticks
+  const toY = (price: number) => a.coord + ((price - va) * (b.coord - a.coord)) / (vb - va)
+  const fixedYs = tags.fixed.map(toY)
+  const lastYs = tags.last === null ? [] : [toY(tags.last)]
+  const placedYs = axisTagLayout(
+    tags.placed.map((t) => ({ id: t.id, role: t.role, y: toY(t.price) })),
+    lastYs,
+    axisHeight,
+  )
+  const ys = [...fixedYs, ...lastYs, ...placedYs.values()]
+  const reach = LABEL_HEIGHT / 2 + TICK_HALF
+  return ticks.filter((t) => !ys.some((y) => Math.abs(t.coord - y) < reach))
+}
+
+export function tickFilter(): (params: { defaultTicks: Array<{ coord: number; value: number | string; text: string }>; bounding: { height: number } }) => Array<{ coord: number; value: number | string; text: string }> {
+  return ({ defaultTicks, bounding }) => dropTicksUnderTags(defaultTicks, axisTagPrices, bounding.height)
+}
+
 let registered = false
 
 export function ensureOrderLabelOverlayRegistered(): void {
@@ -322,15 +393,27 @@ export function ensureOrderLabelOverlayRegistered(): void {
       })
       segments.forEach((seg, i) => {
         const tagBlock = seg.key === 'tag'
-        const blockFill = seg.key === 'qty' || seg.key === 'close'
-        const fill = tagBlock && !ghost ? palette.line : blockFill ? palette.block : null
+        const isClose = seg.key === 'close'
+        const blockFill = seg.key === 'qty' || isClose
+        const closeHover = isClose && data.hoverClose === true
+        const fill = tagBlock && !ghost ? palette.line : closeHover ? mixHex(palette.block, palette.text, 0.22) : blockFill ? palette.block : null
         // Inset by the frame's own 1px so the frame's border stays visible all round.
         figures.push({
           type: 'rect',
-          key: seg.key,
+          key: isClose ? 'close-block' : seg.key,
+          ignoreEvent: isClose,
           attrs: { x: xs[i] + 1, y: top + 1, width: widths[i] - 2, height: LABEL_HEIGHT - 2 },
           styles: { style: 'fill', color: fill ?? palette.surface },
         })
+        if (isClose) {
+          // The click target: CLOSE_SIZE square, centred on the x, invisible.
+          figures.push({
+            type: 'rect',
+            key: 'close',
+            attrs: { x: xs[i], y: p.y - CLOSE_SIZE / 2, width: widths[i], height: CLOSE_SIZE },
+            styles: { style: 'fill', color: 'transparent' },
+          })
+        }
         if (i > 0 && !(tagBlock && !ghost)) {
           figures.push({
             type: 'line',
@@ -360,7 +443,7 @@ export function ensureOrderLabelOverlayRegistered(): void {
         // faint until hovered or dragged, so the P&L it quotes never reads like a
         // live stop's.
         const filledTag = tagBlock && !ghost
-        const base = tagBlock && ghost ? palette.line : filledTag ? palette.onRole : toneColor(seg, palette)
+        const base = tagBlock && ghost ? palette.line : filledTag ? palette.onRole : closeHover ? palette.text : toneColor(seg, palette)
         const color = ghost && !data.hover && seg.key !== 'hint' ? hexToRgba(base, GHOST_TEXT_ALPHA) : base
         figures.push({
           type: 'text',

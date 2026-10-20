@@ -77,7 +77,7 @@ import {
 } from './positionToolOverlay'
 import { moveToolLevel, type PositionToolLevels, type ToolHandle, type ToolSizing } from '../positionTool'
 import type { ContractSpec } from '../simBroker'
-import { KL_ORDER_LABEL, crosshairHits, ensureOrderLabelOverlayRegistered, forgetLabelBoxes, ghostStroke, isGhostRole, type OrderLabelData, type OrderLabelPalette } from './orderLabelOverlay'
+import { KL_ORDER_LABEL, allLabelBoxes, crosshairHits, ensureOrderLabelOverlayRegistered, forgetLabelBoxes, ghostStroke, isGhostRole, setAxisTagPrices, tickFilter, verticalSegments, type OrderLabelData, type OrderLabelPalette } from './orderLabelOverlay'
 import { roundToTick, type OrderLineInfo, type OrderLineRole } from '../orderEntry'
 import { fmtPrice } from '../../format'
 import { useKLDrawingStore, overlaysForInstrument, drawingLayers } from '../../state/klDrawingStore'
@@ -120,6 +120,8 @@ export interface ChartKLHandle {
   // G5: park the newest (cursor) bar at the right edge again, margin applied --
   // the way back from a Go To / a scrolled-back view. Camera only.
   scrollToLatest: () => void
+  // Where a time sits across the pane (0 = left edge, 1 = right), or null off-chart.
+  timeFractionX: (time: number) => number | null
   // Phase A2's drawing toolbar levers.
   startDrawing: (toolName: string) => void
   cancelActiveDrawing: () => void
@@ -184,6 +186,8 @@ interface ChartKLProps {
   decisions?: DecisionRecord[]
   selectedDecisionId?: string | null
   decisionLevels?: DecisionLevelLine[]
+  // Which side the open decision panel is on; the level labels sit clear of it.
+  decisionPanelSide?: 'left' | 'right'
   onDecisionClick?: (id: string) => void
   prefs: IndicatorPrefs
   // All-trades bracket density (PART_A_REVISED_klinecharts.md parity audit
@@ -598,6 +602,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     decisions = NO_DECISIONS,
     selectedDecisionId = null,
     decisionLevels = NO_DECISION_LEVELS,
+    decisionPanelSide = 'left',
     onDecisionClick,
     prefs,
     bracketDensity = 'auto',
@@ -833,6 +838,8 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   selectedDecisionIdRef.current = selectedDecisionId
   const decisionLevelsRef = useRef(decisionLevels)
   decisionLevelsRef.current = decisionLevels
+  const decisionPanelSideRef = useRef(decisionPanelSide)
+  decisionPanelSideRef.current = decisionPanelSide
   const onDecisionClickRef = useRef(onDecisionClick)
   onDecisionClickRef.current = onDecisionClick
   const prefsRef = useRef(prefs)
@@ -949,7 +956,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
         overlays.push(
           ...buildDecisionLevelOverlays(lines, anchorSec() * 1000, {
             bg: base.bg, text: base.text, textMuted: base.textMuted, warning: base.warning, positive: colors.positive,
-          }),
+          }, decisionPanelSideRef.current),
         )
       }
       if (overlays.length > 0) chart.createOverlay(overlays)
@@ -970,7 +977,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
       // showExit:true, so this is the same code path either way.
       const views = viewsForChart(tradesRef.current)
       const selectedView = selectedTradeRef.current ? (viewsForChart([selectedTradeRef.current])[0] ?? null) : null
-      const entryExit = buildEntryExitOverlays(views, selectedTradeRef.current?.trade_id ?? null, colorsRef.current, baseRef.current.text)
+      const entryExit = buildEntryExitOverlays(views, selectedTradeRef.current?.trade_id ?? null, colorsRef.current, baseRef.current.text, baseRef.current.surface)
       // trade_id 0 is the open-position sentinel (openPositionAsTradeRecord's
       // own comment) -- while the F4 draggable editor below is active for it,
       // its SL/TP come from THAT overlay group instead, so the locked lines
@@ -1153,7 +1160,10 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
       const p = prefsRef.current
       const bands = sessionBandsRef.current
       const overlays: OverlayCreate[] = []
-      if (p.sessionShading) overlays.push(...bands.map(buildSessionBandOverlay))
+      if (p.sessionShading) {
+        const light = useThemeStore.getState().mode === 'light'
+        overlays.push(...bands.map((b) => buildSessionBandOverlay(b, light)))
+      }
       if (p.fairValue) {
         for (const band of bands) {
           const fv = buildFairValueOverlay(band)
@@ -1702,9 +1712,15 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
           labelHitRef.current = hit
           syncCrosshairForOrderLines()
         }
+        // Where the vertical line would cross a label, klinecharts' own line is off and this
+        // one is drawn instead, with a gap only at the label.
+        drawGappedCrosshair(chart, hit.vertical ? crosshair.x : null)
       } else if (labelHitRef.current.vertical || labelHitRef.current.horizontal) {
         labelHitRef.current = { vertical: false, horizontal: false }
         syncCrosshairForOrderLines()
+        drawGappedCrosshair(chart, null)
+      } else {
+        drawGappedCrosshair(chart, null)
       }
       if (!crosshair || crosshair.x === undefined || crosshair.y === undefined) {
         setTooltip(null)
@@ -2066,12 +2082,12 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
 
   useEffect(() => {
     rebuildSessionOverlaysRef.current()
-  }, [sessionBands, newsEvents, prefs])
+  }, [sessionBands, newsEvents, prefs, base])
 
   // The strategy's decisions (G10b): a different set, a different selection or its levels.
   useEffect(() => {
     rebuildDecisionOverlaysRef.current()
-  }, [decisions, selectedDecisionId, decisionLevels, colors, base])
+  }, [decisions, selectedDecisionId, decisionLevels, decisionPanelSide, colors, base])
 
   // Replay cursor moved (Phase A4): reslice the already-fetched bars
   // rather than treating it as a fresh window -- resetData() is v10's only
@@ -2263,6 +2279,8 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   // the cursor says it can be dragged.
   const [hoveredOrderLine, setHoveredOrderLine] = useState<string | null>(null)
   const hoveredOrderLineRef = useRef<string | null>(null)
+  const closeHoverRef = useRef<string | null>(null)
+  const toolCloseHoverRef = useRef(false)
   hoveredOrderLineRef.current = hoveredOrderLine
   // Over an order line the crosshair's horizontal line and price tag are
   // hidden: they run through the label and their tag (the raw pointer price)
@@ -2271,7 +2289,37 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   const labelHitRef = useRef({ vertical: false, horizontal: false })
   const syncCrosshairForOrderLines = () => {
     const over = hoveredOrderLineRef.current !== null || draggingOrderLineRef.current !== null || positionToolHoverRef.current
-    chartRef.current?.setStyles({ crosshair: { horizontal: { show: !over && !labelHitRef.current.horizontal }, vertical: { show: !labelHitRef.current.vertical } } })
+    chartRef.current?.setStyles({
+      crosshair: { horizontal: { show: !over && !labelHitRef.current.horizontal }, vertical: { show: true, line: { show: !labelHitRef.current.vertical } } },
+    })
+  }
+  // The vertical crosshair, redrawn as DOM segments while it would cross a label (the time tag
+  // on the x axis stays klinecharts'). Imperative: it follows the pointer every move.
+  const gapLineRef = useRef<HTMLDivElement>(null)
+  const drawGappedCrosshair = (chart: Chart, x: number | null) => {
+    const host = gapLineRef.current
+    if (!host) return
+    if (x === null) {
+      if (host.firstChild) host.replaceChildren()
+      return
+    }
+    const main = chart.getSize('candle_pane', 'main')
+    if (!main) return
+    // To the bottom of the lowest pane (VOL / ATR), like klinecharts' own line.
+    let bottom = main.top + main.height
+    for (const ind of chart.getIndicators()) {
+      const b = chart.getSize(ind.paneId, 'main')
+      if (b) bottom = Math.max(bottom, b.top + b.height)
+    }
+    const color = baseRef.current.textMuted
+    const segs = verticalSegments(x, 0, bottom - main.top)
+    host.replaceChildren(
+      ...segs.map(([y0, y1]) => {
+        const seg = document.createElement('div')
+        seg.style.cssText = `position:absolute;left:${Math.round(main.left + x)}px;top:${main.top + y0}px;width:1px;height:${y1 - y0}px;background:repeating-linear-gradient(to bottom,${color} 0 4px,transparent 4px 6px)`
+        return seg
+      }),
+    )
   }
   const setOrderLineCursor = (kind: 'ns-resize' | 'pointer' | null) => {
     const el = containerRef.current
@@ -2325,7 +2373,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
       orderLinePricesRef.current.set(spec.id, spec.price)
       const palette = orderLinePalette(spec.info.role)
       const hover = hoveredOrderLine === spec.id
-      const extendData: OrderLabelData = { info: spec.info, palette, formatPrice: (v) => fmtPrice(v, instrument ?? ''), hover }
+      const extendData: OrderLabelData = { info: spec.info, palette, formatPrice: (v) => fmtPrice(v, instrument ?? ''), hover, hoverClose: closeHoverRef.current === spec.id }
       // Placed SL/TP are SOLID; a ghost is faint and dashed until hovered or
       // dragged; the position and working orders keep the reference's dashes.
       const role = spec.info.role
@@ -2375,10 +2423,22 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
         },
         // A draggable level shows a resize cursor (the x keeps the pointer).
         onMouseMove: (event) => {
-          if (!orderLinesRef.current.find((l) => l.id === id)?.draggable) return
-          setOrderLineCursor(event.figure?.key === 'close' ? 'pointer' : 'ns-resize')
+          const overClose = event.figure?.key === 'close'
+          // The x takes a hover tint (a figure inside a canvas overlay has no :hover of its own).
+          if (overClose !== (closeHoverRef.current === id)) {
+            closeHoverRef.current = overClose ? id : null
+            const cur = chart.getOverlays({ id })[0]?.extendData as OrderLabelData | undefined
+            if (cur) chart.overrideOverlay({ id, extendData: { ...cur, hoverClose: overClose } })
+          }
+          if (overClose) setOrderLineCursor('pointer')
+          else if (orderLinesRef.current.find((l) => l.id === id)?.draggable) setOrderLineCursor('ns-resize')
         },
         onMouseLeave: () => {
+          if (closeHoverRef.current === id) {
+            closeHoverRef.current = null
+            const cur = chart.getOverlays({ id })[0]?.extendData as OrderLabelData | undefined
+            if (cur) chart.overrideOverlay({ id, extendData: { ...cur, hoverClose: false } })
+          }
           setHoveredOrderLine((h) => (h === id ? null : h))
           if (hoveredOrderLineRef.current === id) hoveredOrderLineRef.current = null
           setOrderLineCursor(null)
@@ -2490,6 +2550,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     instrument: instrument ?? '',
     palette: positionToolPalette(),
     hover,
+    hoverClose: toolCloseHoverRef.current,
     anchorMs: toolAnchorRef.current ?? anchorSec() * 1000,
   })
   const setPositionToolHover = (hover: boolean) => {
@@ -2502,16 +2563,40 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     syncCrosshairForOrderLines()
   }
 
+  // Every order label's footprint in client coordinates: the right-click menu opens clear of them.
+  const labelRectsOnScreen = () => {
+    const host = containerRef.current?.getBoundingClientRect()
+    const main = chartRef.current?.getSize('candle_pane', 'main')
+    if (!host || !main) return []
+    return allLabelBoxes().map((b) => ({
+      left: host.left + main.left + b.x,
+      top: host.top + main.top + b.y,
+      right: host.left + main.left + b.x + b.w,
+      bottom: host.top + main.top + b.y + b.h,
+    }))
+  }
+
+  const setToolCloseHover = (over: boolean) => {
+    if (toolCloseHoverRef.current === over) return
+    toolCloseHoverRef.current = over
+    const cur = chartRef.current?.getOverlays({ id: POSITION_TOOL_ID })[0]?.extendData as PositionToolData | undefined
+    if (cur) chartRef.current?.overrideOverlay({ id: POSITION_TOOL_ID, extendData: { ...cur, hoverClose: over } })
+  }
+
   const positionToolCallbacks = (): Partial<OverlayCreate> => ({
     onPressedMoveStart: () => {
       toolDraggingRef.current = true
       toolMovedRef.current = false
     },
     onMouseEnter: () => setPositionToolHover(true),
-    onMouseLeave: () => setPositionToolHover(false),
+    onMouseLeave: () => {
+      setToolCloseHover(false)
+      setPositionToolHover(false)
+    },
     // A handle or level shows a resize cursor; the x keeps the pointer.
     onMouseMove: (event) => {
       const key = event.figure?.key
+      setToolCloseHover(key === 'close')
       setOrderLineCursor(key === 'close' ? 'pointer' : key && key in HANDLE_INDEX ? 'ns-resize' : null)
     },
     onPressedMoving: (event) => {
@@ -2625,6 +2710,21 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     chart.overrideOverlay({ id: POSITION_TOOL_ID, extendData, points: toolPoints(positionTool.levels, anchor) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positionTool, colors, base, instrument, cursorTime])
+
+  // The grid's own price labels give way to the axis tags: every tag's price is handed to the
+  // axis, which drops the tick labels a tag would half-cover (orderLabelOverlay.ts).
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart) return
+    const bars = loadedBarsRef.current
+    setAxisTagPrices({
+      placed: (orderLines ?? []).map((l) => ({ id: l.id, role: l.info.role, price: l.price })),
+      fixed: positionTool ? [positionTool.levels.tp, positionTool.levels.sl, positionTool.levels.entry] : [],
+      last: bars.length > 0 ? bars[bars.length - 1].close : null,
+    })
+    chart.overrideYAxis({ paneId: 'candle_pane', createTicks: tickFilter() })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderLines, positionTool, cursorTime])
 
   // Shared by the imperative fitRange handle AND the empty-area menu's
   // "Reset chart view" (which calls it with the full loaded window).
@@ -2843,6 +2943,13 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
           chart.scrollToDataIndex(plan.scrollIndex, 0)
         })
       },
+      timeFractionX: (time) => {
+        const chart = chartRef.current
+        const main = chart?.getSize('candle_pane', 'main')
+        if (!chart || !main || main.width <= 0) return null
+        const pt = chart.convertToPixel({ timestamp: time * 1000 }, { paneId: 'candle_pane' }) as { x?: number }
+        return typeof pt.x === 'number' ? pt.x / main.width : null
+      },
       scrollToLatest: () => {
         setDetached(false)
         withReadyChart(chartRef.current, loadedBarsRef.current.length > 0, (chart) => {
@@ -2952,6 +3059,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     <div className="relative h-full w-full bg-bg">
       <LoadingBar active={loading} />
       <div ref={containerRef} className={`h-full w-full ${pickMode ? 'cursor-crosshair' : ''}`} />
+      <div ref={gapLineRef} className="pointer-events-none absolute inset-0 z-[5]" aria-hidden />
       {/* First-paint skeleton (DESIGN_AUDIT.md C2): klinecharts needs
           containerRef mounted from the start to call init() against, so
           this overlays the (still-blank) canvas rather than replacing it
@@ -3054,7 +3162,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
         />
       )}
       {contextMenu?.kind === 'orderLine' && (
-        <ContextMenu x={contextMenu.x} y={contextMenu.y} label="Order line" onClose={() => setContextMenu(null)} items={contextMenu.items} />
+        <ContextMenu x={contextMenu.x} y={contextMenu.y} label="Order line" onClose={() => setContextMenu(null)} items={contextMenu.items} avoid={labelRectsOnScreen()} />
       )}
       {contextMenu?.kind === 'drawing' && (
         <ContextMenu

@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react'
 import { useModalFocus } from './useModalFocus'
 import { useOnboardingStore } from '../state/onboardingStore'
+import Skeleton from './Skeleton'
 
 const STEPS: { title: string; body: string }[] = [
   {
@@ -39,6 +40,13 @@ function Steps({ wide = true }: { wide?: boolean }) {
       ))}
     </ol>
   )
+}
+
+// The guide's place while the Sessions list loads, at the height it will take (the collapsed
+// line is h-7; the open card is about 223 px), so the page does not jump when the data lands.
+export function FirstRunGuideSkeleton() {
+  const dismissed = useOnboardingStore((s) => s.dismissed)
+  return dismissed ? <div className="h-7" aria-hidden /> : <Skeleton className="h-[223px]" />
 }
 
 // Inline, once, on the Sessions list.

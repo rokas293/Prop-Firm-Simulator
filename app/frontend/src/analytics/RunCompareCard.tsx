@@ -5,6 +5,7 @@
 // cursor: a compare never shows bars the replay has not); this card edits the configs, lays the
 // engine's per-run equity and stats side by side, and opens any run as a replay session. It
 // computes nothing itself.
+import { X } from 'lucide-react'
 import ConventionNotice from '../components/ConventionNotice'
 import { CURRENT_ENGINE_CONVENTION, conventionOf, staleConventionNotice } from './engineConvention'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -177,7 +178,7 @@ export default function RunCompareCard({ sessionId }: { sessionId: string }) {
             type="button"
             disabled={!canRun}
             onClick={onRun}
-            className={`${BTN} bg-accent text-on-accent hover:opacity-90 active:opacity-80`}
+            className={`${BTN} propbt-btn-primary`}
           >
             {running ? 'Running…' : 'Run compare'}
           </button>
@@ -383,9 +384,9 @@ function VariantEditorRow({
           type="button"
           aria-label={`Remove ${n}`}
           onClick={onRemove}
-          className="h-7 w-7 rounded text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
+          className="flex h-7 w-7 items-center justify-center rounded text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
         >
-          &times;
+          <X size={14} aria-hidden />
         </button>
       ) : (
         <span />

@@ -25,11 +25,14 @@ export interface DecisionPanelProps {
   // False until the full record (with its inputs) has arrived.
   loading?: boolean
   onClose: () => void
+  // The panel sits on the side away from the marker (the marker is never under it); the right
+  // side stays clear of the price axis.
+  side?: 'left' | 'right'
   // The journaled trade this decision became (an entry once it has closed, or its exit).
   onOpenTrade: (tradeId: number) => void
 }
 
-export default function DecisionPanel({ record, instrument, loading = false, onClose, onOpenTrade }: DecisionPanelProps) {
+export default function DecisionPanel({ record, instrument, loading = false, onClose, onOpenTrade, side = 'left' }: DecisionPanelProps) {
   const ref = useRef<HTMLDivElement>(null)
   const price = (p: number) => fmtPrice(p, instrument)
 
@@ -61,7 +64,7 @@ export default function DecisionPanel({ record, instrument, loading = false, onC
       onKeyDown={(e) => {
         if (e.key !== 'Tab' && e.key !== 'Escape') e.stopPropagation()
       }}
-      className={`${POPOVER_SHELL} absolute left-3 top-12 z-20 flex max-h-[calc(100%-60px)] w-80 flex-col`}
+      className={`${POPOVER_SHELL} absolute ${side === 'left' ? 'left-3' : 'right-20'} top-12 z-20 flex max-h-[calc(100%-60px)] w-80 flex-col`}
     >
       <div className="flex items-start justify-between gap-2 px-3 pt-3">
         <span className="micro-label">

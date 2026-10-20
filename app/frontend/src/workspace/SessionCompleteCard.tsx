@@ -111,7 +111,7 @@ export default function SessionCompleteCard({
           <button
             type="button"
             onClick={onAnalytics}
-            className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg"
+            className="h-7 rounded px-3 text-xs propbt-btn-primary"
           >
             View analytics
           </button>

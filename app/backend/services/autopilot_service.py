@@ -120,19 +120,19 @@ def _summary_lines(run_cfg: SessionOpenRunConfig) -> List[str]:
 def _check_config(raw: dict, config_id: str) -> Tuple[Optional[SessionOpenRunConfig], List[str], Optional[str]]:
     """(parsed config, enabled supported legs, reason it cannot run or None)."""
     if not isinstance(raw, dict) or not isinstance(raw.get("legs"), dict) or "symbol" not in raw:
-        return None, [], f"{config_id}.yaml is not a strategy config (no `symbol` / `legs`)"
+        return None, [], "This file is not a strategy: it has no symbol or trading legs."
     supported, unsupported = _enabled_legs(raw)
     if unsupported:
         return None, supported, (
-            f"{config_id}.yaml enables {', '.join(unsupported)}, which Autopilot cannot run yet, and it will not "
-            f"run a subset. Turn those legs off in the config (strategy_session_open.yaml is strategy.yaml with the news legs off)."
+            f"It also trades {', '.join(u.replace('_', ' ') for u in unsupported)}, which Autopilot cannot run yet, and Autopilot will not run only "
+            f"part of a strategy. Use a version of this strategy with those legs turned off."
         )
     if not supported:
-        return None, supported, f"{config_id}.yaml enables no leg Autopilot can run (continuation, mean_reversion)"
+        return None, supported, "None of its legs are ones Autopilot can run (it runs continuation and mean reversion)."
     try:
         return parse_session_open_config(raw), supported, None
     except (KeyError, ValueError, TypeError) as e:
-        return None, supported, f"{config_id}.yaml could not be read: {e}"
+        return None, supported, f"This strategy could not be read: {e}"
 
 
 def list_configs() -> List[models.AutopilotConfigInfo]:
@@ -836,7 +836,7 @@ def _enable(
             snap["config_label"] = config_label
         if snap["symbol"] not in data["assets"]:
             raise bts.InvalidSessionRequest(
-                f"Autopilot cannot start: {config_id}.yaml trades {snap['symbol']}, "
+                f"Autopilot cannot start: this strategy trades {snap['symbol']}, "
                 f"which is not one of this session's assets {data['assets']}"
             )
         frame = bar_service.raw_bars(snap["symbol"])

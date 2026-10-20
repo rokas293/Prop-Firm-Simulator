@@ -18,10 +18,11 @@
 import { registerOverlay, type OverlayCreate } from 'klinecharts'
 import { hexToRgba } from '../color'
 import { fmtPrice } from '../../format'
+import { mixHex } from '../../state/contrast'
 import { roundToTick } from '../orderEntry'
 import { toolLabels, type PositionToolLevels, type ToolHandle, type ToolLabel, type ToolSizing } from '../positionTool'
 import type { ContractSpec } from '../simBroker'
-import { FONT_FAMILY, FONT_SIZE, LABEL_HEIGHT, TEXT_RESET, recordLabelBox, textWidth, type LabelBox } from './orderLabelOverlay'
+import { CLOSE_SIZE, FONT_FAMILY, FONT_SIZE, LABEL_HEIGHT, TEXT_RESET, recordLabelBox, textWidth, type LabelBox } from './orderLabelOverlay'
 
 export const KL_POSITION_TOOL = 'klPositionTool'
 export const POSITION_TOOL_ID = 'kl-position-tool'
@@ -34,7 +35,7 @@ export const TOOL_BOX_WIDTH = 280
 const HANDLE = 8
 const PAD_X = 8
 const PILL_GAP = 4
-const CLOSE_WIDTH = 20
+const CLOSE_WIDTH = CLOSE_SIZE // 24 px target (DL section 6)
 const ZONE_ALPHA = 0.16
 // The box keeps this far from the pane's right edge when it has to shift left.
 const EDGE = 8
@@ -61,6 +62,8 @@ export interface PositionToolData {
   instrument: string
   palette: PositionToolPalette
   hover: boolean
+  // The pointer is over a pill's x.
+  hoverClose?: boolean
   // The anchor bar (ms) while the first click is pending; once placed, the
   // overlay's own points carry it.
   anchorMs: number
@@ -96,7 +99,7 @@ interface Pill {
 
 // One label: a surface-filled pill with a role-coloured border, the descriptive
 // text in the primary colour and the $ amount (the number only) in its tone.
-function pill(label: ToolLabel, cx: number, wantedY: number, paneWidth: number, paneHeight: number, border: string, p: PositionToolPalette, closable: boolean): Pill {
+function pill(label: ToolLabel, cx: number, wantedY: number, paneWidth: number, paneHeight: number, border: string, p: PositionToolPalette, closable: boolean, closeHover = false): Pill {
   const textW = Math.ceil(textWidth(label.text))
   const amountW = label.amount ? Math.ceil(textWidth(label.amount)) : 0
   const body = PAD_X + textW + (label.amount ? PILL_GAP + amountW : 0) + PAD_X
@@ -133,15 +136,15 @@ function pill(label: ToolLabel, cx: number, wantedY: number, paneWidth: number, 
       {
         type: 'rect',
         key: 'close',
-        attrs: { x: x + body, y, width: CLOSE_WIDTH, height: LABEL_HEIGHT },
-        styles: { style: 'fill', color: 'transparent' },
+        attrs: { x: x + body, y: cy - CLOSE_SIZE / 2, width: CLOSE_WIDTH, height: CLOSE_SIZE },
+        styles: { style: 'fill', color: closeHover ? mixHex(p.surface, p.text, 0.16) : 'transparent' },
       },
       {
         type: 'text',
         key: 'close-text',
         ignoreEvent: true,
         attrs: { x: x + body + CLOSE_WIDTH / 2, y: cy, text: '×', align: 'center', baseline: 'middle' },
-        styles: { ...textStyle, size: FONT_SIZE + 3, color: p.textMuted },
+        styles: { ...textStyle, size: FONT_SIZE + 3, color: closeHover ? p.text : p.textMuted },
       },
     )
   }
@@ -204,7 +207,7 @@ export function ensurePositionToolOverlayRegistered(): void {
       const slAbove = ySl < yEntry
       const tpPill = pill(labels.target, midX, tpAbove ? yTp - LABEL_HEIGHT / 2 - 4 : yTp + LABEL_HEIGHT / 2 + 4, bounding.width, bounding.height, p.tp, p, false)
       const slPill = pill(labels.stop, midX, slAbove ? ySl - LABEL_HEIGHT / 2 - 4 : ySl + LABEL_HEIGHT / 2 + 4, bounding.width, bounding.height, p.sl, p, false)
-      const centerPill = pill(labels.center, midX, yEntry, bounding.width, bounding.height, p.entry, p, placed)
+      const centerPill = pill(labels.center, midX, yEntry, bounding.width, bounding.height, p.entry, p, placed, data.hoverClose === true)
       recordLabelBox(`${overlay.id}:tp`, tpPill.box)
       recordLabelBox(`${overlay.id}:sl`, slPill.box)
       recordLabelBox(`${overlay.id}:center`, centerPill.box)

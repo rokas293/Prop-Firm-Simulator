@@ -664,3 +664,27 @@ input[type='datetime-local'].propbt-input::-webkit-datetime-edit-fields-wrapper 
 [data-order-cursor='pointer'] * {
   cursor: pointer !important;
 }
+
+/* The one primary-button recipe (G11c): accent fill, hover a step brighter, pressed a clear step
+   darker (so pressed never reads as hover), disabled a dimmed fill with no hover or press. The
+   focus ring is the global :focus-visible rule. Size and padding stay with the caller. */
+.propbt-btn-primary {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  transition: filter 120ms ease-out, opacity 120ms ease-out;
+}
+.propbt-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.propbt-btn-primary:active:not(:disabled) {
+  filter: brightness(0.82);
+}
+.propbt-btn-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* Recharts paints tooltip items in the series colour, or black when a series has none: unreadable on the dark surface. */
+.recharts-tooltip-item {
+  color: var(--color-text) !important;
+}

@@ -1,11 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react'
 import { useRun } from './api/hooks'
-import ComparePage from './pages/ComparePage'
-import RunsListPage from './pages/RunsListPage'
 import HomePage from './pages/HomePage'
-import Workspace from './workspace/Workspace'
 import Skeleton from './components/Skeleton'
-import SessionWorkspace from './workspace/SessionWorkspace'
 import CommandPalette from './workspace/CommandPalette'
 import KeyboardShortcuts from './workspace/KeyboardShortcuts'
 import PerfHud from './components/PerfHud'
@@ -22,6 +18,16 @@ import { isShortcut, isTypingTarget } from './keyboard/shortcuts'
 // A manual session's analytics is a page of its own (FXR_V2_SPEC.md section 6); the
 // dock workspace is for automated propbt runs. Loaded on first use with its charts.
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
+// Loaded on demand (G11c), so the landing page does not ship the replay workspace's chart engine,
+// the dock workspace, the run list or the compare page up front.
+const ComparePage = lazy(() => import('./pages/ComparePage'))
+const RunsListPage = lazy(() => import('./pages/RunsListPage'))
+const Workspace = lazy(() => import('./workspace/Workspace'))
+const SessionWorkspace = lazy(() => import('./workspace/SessionWorkspace'))
+
+function PageFallback({ full = false }: { full?: boolean }) {
+  return <Skeleton className={full ? 'm-6 h-[calc(100vh-48px)]' : 'm-6 h-24'} />
+}
 
 export default function App() {
   const selectedRunId = useUiStore((s) => s.selectedRunId)
@@ -146,7 +152,9 @@ export default function App() {
       )}
       {compareRunIds && (
         <div key="compare" className="propbt-fade-in">
-          <ComparePage />
+          <Suspense fallback={<PageFallback />}>
+            <ComparePage />
+          </Suspense>
         </div>
       )}
       {!compareRunIds && !selectedRunId && !selectedSessionId && (
@@ -173,7 +181,13 @@ export default function App() {
               Runs
             </button>
           </div>
-          {landingTab === 'runs' ? <RunsListPage /> : <HomePage />}
+          {landingTab === 'runs' ? (
+            <Suspense fallback={<PageFallback />}>
+              <RunsListPage />
+            </Suspense>
+          ) : (
+            <HomePage />
+          )}
         </div>
       )}
       {!compareRunIds && selectedRunId && (
@@ -187,13 +201,17 @@ export default function App() {
               <AnalyticsPage />
             </Suspense>
           ) : (
-            <Workspace />
+            <Suspense fallback={<PageFallback full />}>
+              <Workspace />
+            </Suspense>
           )}
         </div>
       )}
       {!compareRunIds && selectedSessionId && (
         <div key={selectedSessionId} className="propbt-fade-in h-screen">
-          <SessionWorkspace sessionId={selectedSessionId} />
+          <Suspense fallback={<PageFallback full />}>
+            <SessionWorkspace sessionId={selectedSessionId} />
+          </Suspense>
         </div>
       )}
       <CommandPalette />

@@ -12,7 +12,7 @@ import { useBtSessions, useHomeOverview, useSessionSetupOptions } from '../api/h
 import { useUiStore } from '../state/uiStore'
 import Skeleton from '../components/Skeleton'
 import NewSessionDialog from '../components/NewSessionDialog'
-import { FirstRunGuide } from '../components/OnboardingGuide'
+import { FirstRunGuide, FirstRunGuideSkeleton } from '../components/OnboardingGuide'
 import { fmtDuration, fmtPct, fmtUsd } from '../format'
 import { fmtEtLongDate } from '../timeFormat'
 import { sessionDisplayName } from '../chart/sessionEnd'
@@ -81,7 +81,7 @@ const GRID_LINES = [0, 0.5, 1]
 export function WeekdayChart({ days }: { days: WeekdayWinRate[] }) {
   const any = days.some((d) => d.trades > 0)
   return (
-    <div className="rounded bg-surface p-4">
+    <div className="min-h-[289px] rounded bg-surface p-4">
       <h2 className="mb-8 text-base font-medium text-text">Win rate by weekday</h2>
       {!any ? (
         <p className="text-xs text-text-muted">Trades you take will show their win rate by the weekday they were entered.</p>
@@ -256,12 +256,13 @@ export function SessionCard({ session }: { session: BacktestSessionSummary }) {
 function HomeSkeleton() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-6" aria-label="Loading home">
+      <FirstRunGuideSkeleton />
       <div className="grid grid-cols-3 gap-4">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-28" />
+          <Skeleton key={i} className="h-[115px]" />
         ))}
       </div>
-      <Skeleton className="h-72" />
+      <Skeleton className="h-[289px]" />
       <div className="flex flex-col gap-2">
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-[68px]" />
@@ -310,10 +311,10 @@ export default function HomePage() {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Loading totals">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-28" />
+              <Skeleton key={i} className="h-[115px]" />
             ))}
           </div>
-          <Skeleton className="h-72" />
+          <Skeleton className="h-[289px]" />
         </>
       )}
 
@@ -330,7 +331,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => selectRun(manualAllRunId(sym))}
                   title={`Analytics across all ${sym} sessions combined`}
-                  className="h-8 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
+                  className="h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                 >
                   All {sym} analytics
                 </button>
@@ -338,7 +339,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setNewOpen(true)}
-              className="h-8 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg"
+              className="h-7 rounded px-3 text-xs propbt-btn-primary"
             >
               + New session
             </button>

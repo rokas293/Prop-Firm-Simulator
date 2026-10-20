@@ -24,6 +24,51 @@ function isSeparator(entry: ContextMenuEntry): entry is { separator: true } {
 }
 
 const VIEWPORT_MARGIN = 8
+const AVOID_GAP = 8
+
+export interface Rect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+function overlaps(a: Rect, b: Rect): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+// Where a menu of `size` opens for a click at (x, y): the click point (clamped into the
+// viewport) unless that would cover one of `avoid` -- the chart's order labels, including the
+// one the menu belongs to -- in which case the nearest spot beside or above/below the
+// offending rect that is clear of all of them. Falls back to the clamped click point.
+export function menuPosition(
+  size: { width: number; height: number },
+  click: { x: number; y: number },
+  avoid: Rect[],
+  viewport: { width: number; height: number },
+  margin = VIEWPORT_MARGIN,
+): { x: number; y: number } {
+  const clamp = (x: number, y: number) => ({
+    x: Math.max(margin, Math.min(x, viewport.width - size.width - margin)),
+    y: Math.max(margin, Math.min(y, viewport.height - size.height - margin)),
+  })
+  const box = (pt: { x: number; y: number }): Rect => ({ left: pt.x, top: pt.y, right: pt.x + size.width, bottom: pt.y + size.height })
+  const clear = (pt: { x: number; y: number }) => !avoid.some((r) => overlaps(box(pt), r))
+  const first = clamp(click.x, click.y)
+  if (clear(first)) return first
+  const candidates: Array<{ x: number; y: number }> = []
+  for (const r of avoid) {
+    if (!overlaps(box(first), r)) continue
+    candidates.push(
+      clamp(r.left - size.width - AVOID_GAP, click.y),
+      clamp(r.right + AVOID_GAP, click.y),
+      clamp(click.x, r.top - size.height - AVOID_GAP),
+      clamp(click.x, r.bottom + AVOID_GAP),
+    )
+  }
+  const dist = (pt: { x: number; y: number }) => Math.hypot(pt.x - click.x, pt.y - click.y)
+  return candidates.filter(clear).sort((a, b) => dist(a) - dist(b))[0] ?? first
+}
 
 export default function ContextMenu({
   x,
@@ -31,6 +76,7 @@ export default function ContextMenu({
   items,
   onClose,
   label,
+  avoid,
 }: {
   // Page/viewport coordinates of the triggering right-click (clientX/clientY
   // or klinecharts' own pageX/pageY -- both are viewport-relative here since
@@ -41,6 +87,8 @@ export default function ContextMenu({
   onClose: () => void
   // Accessible name (role="menu" has no visible title of its own).
   label: string
+  // Client-coordinate rects the menu should not cover (the chart's order labels).
+  avoid?: Rect[]
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
   // Clamped position, computed after mount once the menu's real size is
@@ -56,9 +104,7 @@ export default function ContextMenu({
     const el = menuRef.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    const clampedX = Math.min(x, window.innerWidth - rect.width - VIEWPORT_MARGIN)
-    const clampedY = Math.min(y, window.innerHeight - rect.height - VIEWPORT_MARGIN)
-    setPos({ x: Math.max(VIEWPORT_MARGIN, clampedX), y: Math.max(VIEWPORT_MARGIN, clampedY) })
+    setPos(menuPosition(rect, { x, y }, avoid ?? [], { width: window.innerWidth, height: window.innerHeight }))
     setMeasured(true)
     // Immediate keyboard access, same as a native context menu -- no extra
     // Tab needed to reach the first item.

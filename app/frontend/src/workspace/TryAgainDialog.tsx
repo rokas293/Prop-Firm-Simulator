@@ -194,7 +194,7 @@ export default function TryAgainDialog({
               type="button"
               onClick={submit}
               disabled={blocker !== null || create.isPending}
-              className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-7 rounded px-3 text-xs propbt-btn-primary"
             >
               {create.isPending ? 'Creating…' : 'Start new session'}
             </button>
