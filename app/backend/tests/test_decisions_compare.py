@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 from typing import List
 
 import pandas as pd
@@ -204,7 +205,20 @@ def compare_session(api, mnq):
 
 
 def post_compare(api, sid: str, variants=VARIANTS, **extra):
-    return api.post(f"/api/bt-sessions/{sid}/compare", json={"variants": variants, **extra})
+    """Starts a compare (a background job since G11b), waits for it and returns the stored result's
+    response; a refusal comes back as the 400 it is."""
+    r = api.post(f"/api/bt-sessions/{sid}/compare", json={"variants": variants, **extra})
+    if r.status_code != 200:
+        return r
+    job = r.json()
+    for _ in range(1200):
+        job = api.get(f"/api/bt-sessions/{sid}/compare/jobs/{job['id']}").json()
+        if job["status"] != "running":
+            break
+        time.sleep(0.05)
+    assert job["status"] == "done", job
+    assert job["fraction"] == 1.0 and job["compare_id"]
+    return api.get(f"/api/bt-sessions/{sid}/compare/{job['compare_id']}")
 
 
 def test_each_compared_run_equals_an_independent_offline_run(api, mnq, compare_session):
@@ -381,3 +395,92 @@ def test_a_run_from_before_decision_records_gets_them_when_first_read(api, mnq, 
     assert [g["id"] for g in got] == [w["id"] for w in want]
     for g, w in zip(got, want):
         assert g == w
+
+
+# ---- G11b: compare as a background job -------------------------------------------------------------
+
+def test_a_compare_reports_its_cost_before_it_starts(api, mnq, compare_session):
+    sid, window = compare_session
+    r = api.post(f"/api/bt-sessions/{sid}/compare/estimate", json={"variants": VARIANTS})
+    assert r.status_code == 200, r.text
+    est = r.json()
+    assert est["variants"] == 3 and est["window_bars"] > 0
+    assert est["total_bars"] == est["window_bars"] * 3
+    assert est["est_seconds"] > 0 and est["basis"] in ("measured", "default")
+    assert est["max_days"] == compare_service.MAX_WINDOW_DAYS == 730
+    # asking changes nothing: no job, no stored result
+    assert api.get(f"/api/bt-sessions/{sid}/compare/jobs").json() == []
+    assert api.get(f"/api/bt-sessions/{sid}/compare").json() == []
+    # the same refusals as a start
+    assert api.post(f"/api/bt-sessions/{sid}/compare/estimate", json={"variants": VARIANTS[:1]}).status_code == 400
+
+
+def test_a_compare_job_reports_progress_and_ends_with_its_result(api, mnq, compare_session):
+    sid, _ = compare_session
+    r = api.post(f"/api/bt-sessions/{sid}/compare", json={"variants": VARIANTS})
+    assert r.status_code == 200
+    job = r.json()
+    assert job["status"] == "running" and job["variants"] == 3 and job["bars_total"] > 0
+    seen = []
+    for _ in range(1200):
+        job = api.get(f"/api/bt-sessions/{sid}/compare/jobs/{job['id']}").json()
+        seen.append(job["bars_done"])
+        if job["status"] != "running":
+            break
+        time.sleep(0.02)
+    assert job["status"] == "done" and job["fraction"] == 1.0 and job["run_index"] == 3
+    assert seen == sorted(seen), "progress only moves forward"
+    assert api.get(f"/api/bt-sessions/{sid}/compare/{job['compare_id']}").status_code == 200
+    assert [j["id"] for j in api.get(f"/api/bt-sessions/{sid}/compare/jobs").json()] == [job["id"]]
+    assert api.get(f"/api/bt-sessions/other/compare/jobs/{job['id']}").status_code == 404
+
+
+def test_a_compare_can_be_cancelled_and_leaves_nothing_behind(api, mnq, compare_session, monkeypatch):
+    sid, _ = compare_session
+    real = compare_service._run_one
+
+    def slow(*args, on_bars=None, **kw):
+        # hold the first run open until the test has cancelled, then let the engine's own hook see it
+        for _ in range(400):
+            if on_bars is not None:
+                on_bars(1)      # raises once the job was cancelled
+            time.sleep(0.01)
+        return real(*args, on_bars=on_bars, **kw)
+
+    monkeypatch.setattr(compare_service, "_run_one", slow)
+    job = api.post(f"/api/bt-sessions/{sid}/compare", json={"variants": VARIANTS}).json()
+    # a second compare for the same session is refused while one runs
+    again = api.post(f"/api/bt-sessions/{sid}/compare", json={"variants": VARIANTS})
+    assert again.status_code == 400 and "already running" in again.json()["detail"]
+    done = api.post(f"/api/bt-sessions/{sid}/compare/jobs/{job['id']}/cancel").json()
+    assert done["status"] == "cancelled"
+    assert api.get(f"/api/bt-sessions/{sid}/compare").json() == []
+    # and a new one can start now
+    monkeypatch.setattr(compare_service, "_run_one", real)
+    assert post_compare(api, sid).status_code == 200
+
+
+def test_the_progress_hook_changes_no_result(api, mnq, compare_session):
+    """`on_bars` only observes: a run with the hook equals the same run without it, number for number."""
+    sid, window = compare_session
+    data = compare_service.bts._read(sid)
+    plan = compare_service._plan(sid, compare_service.models.CompareRequest.model_validate({"variants": VARIANTS[:2]}))
+    v, text = plan.texts[0]
+    calls: List[int] = []
+    a, ra = compare_service._run_one(data, "a", "x", v.config_id, text, plan.start, plan.end, plan.warm_from)
+    b, rb = compare_service._run_one(data, "a", "x", v.config_id, text, plan.start, plan.end, plan.warm_from, on_bars=calls.append)
+    assert a.model_dump() == b.model_dump() and ra == rb
+    assert calls and calls[-1] > 0
+
+
+def test_the_window_cap_is_about_two_years(monkeypatch):
+    base = 1_600_000_000
+    monkeypatch.setattr(compare_service.bar_service, "last_bar_time_at_or_before", lambda sym, t: int(t))
+    data = {"cursor_time": base + 800 * 86400, "start_time": base}
+
+    def req(days):
+        return compare_service.models.CompareRequest(variants=[], from_time=base, to_time=base + days * 86400)
+
+    compare_service._window(data, "MNQ", req(729))          # inside the cap
+    with pytest.raises(compare_service.bts.InvalidSessionRequest, match="limited to 730 days"):
+        compare_service._window(data, "MNQ", req(731))

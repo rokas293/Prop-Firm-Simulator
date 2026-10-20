@@ -7,9 +7,19 @@
 // computes nothing itself.
 import ConventionNotice from '../components/ConventionNotice'
 import { CURRENT_ENGINE_CONVENTION, conventionOf, staleConventionNotice } from './engineConvention'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { useAutopilotConfigs, useBtSession, useCompares, useOpenCompareRun, useRunCompare } from '../api/hooks'
+import {
+  useAutopilotConfigs,
+  useBtSession,
+  useCancelCompare,
+  useCompareEstimate,
+  useCompareJobs,
+  useCompares,
+  useOpenCompareRun,
+  useStartCompare,
+} from '../api/hooks'
 import type { CompareResult, CompareRun } from '../api/types'
 import { AXIS_LINE_STYLE, AXIS_TICK_STYLE, TOOLTIP_CONTENT_STYLE } from '../chart/rechartsTheme'
 import Skeleton from '../components/Skeleton'
@@ -17,6 +27,7 @@ import { fmtPct, fmtUsd, fmtUsdWhole } from '../format'
 import { COMPARE_B_COLOR, COMPARE_C_COLOR, COMPARE_D_COLOR, useThemeStore } from '../state/themeStore'
 import { useUiStore } from '../state/uiStore'
 import { fmtEtLongDateTime, fmtEtShort } from '../timeFormat'
+import { estimateLine, progressLine } from './compareJob'
 import {
   MAX_VARIANTS,
   MIN_VARIANTS,
@@ -31,7 +42,7 @@ import {
 } from './compare'
 
 const BTN =
-  'h-7 rounded px-3 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50'
+  'h-7 rounded px-3 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-50'
 
 const TRI_LABEL: Record<Tri, string> = { base: 'As stored', on: 'On', off: 'Off' }
 
@@ -47,8 +58,12 @@ export default function RunCompareCard({ sessionId }: { sessionId: string }) {
   // The convention the engine runs under for this session: its Autopilot run's own, else the current one.
   const { data: sessionDetail } = useBtSession(sessionId)
   const runConvention = sessionDetail?.autopilot?.convention ?? CURRENT_ENGINE_CONVENTION
-  const run = useRunCompare()
+  const start = useStartCompare()
+  const cancel = useCancelCompare()
   const open = useOpenCompareRun()
+  const queryClient = useQueryClient()
+  const { data: jobs } = useCompareJobs(sessionId)
+  const active = jobs?.find((j) => j.status === 'running') ?? null
   const selectSession = useUiStore((s) => s.selectSession)
   const runnable = useMemo(() => (configs ?? []).filter((c) => c.supported), [configs])
 
@@ -67,24 +82,48 @@ export default function RunCompareCard({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     setPickedId(null)
     setError(null)
+    setNotice(null)
+    handledJob.current = undefined
   }, [sessionId])
 
   const result: CompareResult | null = (pickedId ? stored?.find((c) => c.id === pickedId) : stored?.[0]) ?? null
   const issues = rows.map(rowIssue)
-  const canRun = rows.length >= MIN_VARIANTS && issues.every((i) => i === null) && !run.isPending
+  const editorValid = rows.length >= MIN_VARIANTS && issues.every((i) => i === null)
+  const running = start.isPending || active !== null
+  // What it would cost, shown BEFORE it starts (and the engine's own refusal, if it would refuse).
+  const estimate = useCompareEstimate(sessionId, editorValid && !running ? rowsToRequest(rows) : null)
+  const canRun = editorValid && !running && !estimate.isError
+  const [notice, setNotice] = useState<string | null>(null)
+
+  // A job that finishes while this card is open selects its result; one that was already
+  // finished when the card opened is history, not news.
+  const handledJob = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!jobs) return
+    const newest = jobs.find((j) => j.status !== 'running') ?? null
+    if (handledJob.current === undefined) {
+      handledJob.current = newest?.id ?? null
+      return
+    }
+    if (!newest || newest.id === handledJob.current) return
+    handledJob.current = newest.id
+    if (newest.status === 'done' && newest.compare_id) {
+      void queryClient.invalidateQueries({ queryKey: ['bt-session-compares', sessionId] })
+      setPickedId(newest.compare_id)
+    } else if (newest.status === 'failed') {
+      setError(newest.error ?? 'The compare failed.')
+    } else if (newest.status === 'cancelled') {
+      setNotice('Compare cancelled. Nothing was saved.')
+    }
+  }, [jobs, queryClient, sessionId])
 
   const update = (id: number, patch: Partial<VariantRow>) =>
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
   const onRun = () => {
     setError(null)
-    run.mutate(
-      { sessionId, body: rowsToRequest(rows) },
-      {
-        onSuccess: (r) => setPickedId(r.id),
-        onError: (e) => setError(e instanceof Error ? e.message : String(e)),
-      },
-    )
+    setNotice(null)
+    start.mutate({ sessionId, body: rowsToRequest(rows) }, { onError: (e) => setError(e instanceof Error ? e.message : String(e)) })
   }
 
   const onWatch = (r: CompareRun) => {
@@ -140,8 +179,18 @@ export default function RunCompareCard({ sessionId }: { sessionId: string }) {
             onClick={onRun}
             className={`${BTN} bg-accent text-on-accent hover:opacity-90 active:opacity-80`}
           >
-            {run.isPending ? 'Running the engine…' : 'Run compare'}
+            {running ? 'Running…' : 'Run compare'}
           </button>
+          {active && (
+            <button
+              type="button"
+              disabled={cancel.isPending}
+              onClick={() => cancel.mutate({ sessionId, jobId: active.id })}
+              className={`${BTN} text-text-muted hover:bg-surface-2 hover:text-text active:bg-surface-2-hover`}
+            >
+              Cancel
+            </button>
+          )}
           <button
             type="button"
             disabled={rows.length >= MAX_VARIANTS || runnable.length === 0}
@@ -172,6 +221,17 @@ export default function RunCompareCard({ sessionId }: { sessionId: string }) {
             </label>
           )}
         </div>
+        {!running && estimate.data && (
+          <p className="text-xs text-text-muted" data-testid="compare-estimate">
+            {estimateLine(estimate.data)}
+          </p>
+        )}
+        {!running && estimate.isError && (
+          <p className="text-xs text-text" role="alert">
+            {estimate.error instanceof Error ? estimate.error.message : String(estimate.error)}
+          </p>
+        )}
+        {notice && !running && <p className="text-xs text-text-muted">{notice}</p>}
         {error && (
           <p className="text-xs text-text" role="alert">
             {error}
@@ -179,7 +239,23 @@ export default function RunCompareCard({ sessionId }: { sessionId: string }) {
         )}
       </div>
 
-      {run.isPending ? (
+      {active ? (
+        <div className="flex flex-col gap-2" data-testid="compare-progress">
+          <div
+            role="progressbar"
+            aria-label="Compare progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.floor(active.fraction * 100)}
+            className="h-1 w-full overflow-hidden rounded bg-surface-2"
+          >
+            <div className="h-full bg-text-muted transition-[width] duration-200" style={{ width: `${Math.max(1, active.fraction * 100)}%` }} />
+          </div>
+          <p className="text-xs tabular-nums text-text-muted" aria-live="polite">
+            {progressLine(active)}
+          </p>
+        </div>
+      ) : start.isPending ? (
         <Skeleton className="h-[240px]" />
       ) : result ? (
         <>
@@ -307,7 +383,7 @@ function VariantEditorRow({
           type="button"
           aria-label={`Remove ${n}`}
           onClick={onRemove}
-          className="h-7 w-7 rounded text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="h-7 w-7 rounded text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
         >
           &times;
         </button>

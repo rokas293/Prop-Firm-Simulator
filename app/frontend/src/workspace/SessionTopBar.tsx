@@ -35,7 +35,7 @@ import type { DecisionFilters, PauseMode } from '../chart/decisions'
 // Colour is composed per state (never two text-* utilities on one element: they race on
 // Tailwind's own generated order), so a pressed button really does read brighter.
 const ICON_LAYOUT =
-  'inline-flex h-7 shrink-0 items-center justify-center rounded transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
+  'inline-flex h-7 shrink-0 items-center justify-center rounded transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
 const ICON_REST = 'text-text-muted hover:bg-surface-2 hover:text-text active:bg-surface-2-hover'
 // Pressed/open view toggles take a background step AND the primary text colour, not the accent
 // (accent is reserved for the one armed state, DESIGN_LANGUAGE.md section 2).
@@ -171,7 +171,7 @@ function SessionMenu({ menu }: { menu: SessionMenuProps }) {
         onSelect()
         setOpen(false)
       }}
-      className={`${POPOVER_MENU_ROW} focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
+      className={`${POPOVER_MENU_ROW} focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg`}
     >
       <span className="flex-1">{label}</span>
       {opts?.pressed !== undefined && <span className="text-text-muted">{opts.pressed ? 'On' : 'Off'}</span>}
@@ -217,6 +217,8 @@ export interface AutopilotControlProps {
   error: string | null
   // Why it cannot be switched on right now, for the switch's tooltip.
   blockedReason?: string
+  // The pass / fail card is on screen: the popover does not open over it.
+  outcomeShown?: boolean
   onSwitch: (enabled: boolean, configId?: string) => void
   // G10b: what the strategy decided, on the chart and in playback.
   decisions?: {
@@ -230,8 +232,8 @@ export interface AutopilotControlProps {
 }
 
 const AUTOPILOT_ENDED: Record<string, string> = {
-  failed: 'The run ended: the account failed its rules.',
-  passed: 'The run ended: the profit target was reached.',
+  failed: 'The account failed its rules.',
+  passed: 'The profit target was reached.',
 }
 
 function sentenceCase(s: string): string {
@@ -276,6 +278,11 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
   const chosenInfo = ap.configs.find((c) => c.id === chosen)
   const enabled = st?.enabled ?? false
   const ended = st !== null && (st.status === 'failed' || st.status === 'passed' || st.status === 'error')
+  // A run that just ended (failed, passed, errored) closes the popover: the outcome card
+  // takes over, and the two never share the screen.
+  useEffect(() => {
+    if (ended || ap.outcomeShown) setOpen(false)
+  }, [ended, ap.outcomeShown])
   const switchDisabled = ap.busy || ended || (!enabled && (!chosen || ap.blockedReason !== undefined))
   const tooltip = enabled
     ? `Autopilot is on: ${st?.config_label}`
@@ -302,9 +309,12 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
         aria-pressed={enabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={tooltip}
-        onClick={() => setOpen((v) => !v)}
-        className={`${ICON_LAYOUT} gap-1 px-1.5 ${enabled || open ? ICON_PRESSED : ICON_REST}`}
+        title={ap.outcomeShown ? 'Dismiss the result to open Autopilot' : tooltip}
+        aria-disabled={ap.outcomeShown || undefined}
+        onClick={() => {
+          if (!ap.outcomeShown) setOpen((v) => !v)
+        }}
+        className={`${ICON_LAYOUT} gap-1 px-1.5 ${enabled || open ? ICON_PRESSED : ICON_REST} aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
       >
         <Bot size={16} aria-hidden />
         {enabled && (
@@ -362,7 +372,7 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
           )}
           {refused.map((c) => (
             <details key={c.id} className="text-xs text-text-muted">
-              <summary className="cursor-pointer text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+              <summary className="cursor-pointer text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg">
                 {sentenceCase(c.label)} cannot run
               </summary>
               <p className="pt-1">{c.reason}</p>
@@ -413,7 +423,6 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
               <div className="flex items-center justify-between gap-3">
                 <span className="text-text">Show decisions</span>
                 <Switch
-                  tone="neutral"
                   checked={ap.decisions.show}
                   label="Show decisions"
                   onChange={(v) => ap.decisions?.onShowChange(v)}
@@ -435,7 +444,7 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
                         type="button"
                         aria-pressed={on}
                         onClick={() => ap.decisions?.onKindsChange({ ...ap.decisions.kinds, [kind]: !on })}
-                        className={`h-7 flex-1 rounded px-2 tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+                        className={`h-7 flex-1 rounded px-2 tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
                           on ? 'bg-surface text-text hover:bg-surface-2-hover' : 'text-text-muted hover:bg-surface-2-hover hover:text-text'
                         }`}
                       >
@@ -462,7 +471,7 @@ function AutopilotControl({ ap }: { ap: AutopilotControlProps }) {
           )}
 
           <details className="text-xs text-text-muted">
-            <summary className="cursor-pointer hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+            <summary className="cursor-pointer hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg">
               How it works
             </summary>
             <p className="pt-1">
@@ -582,7 +591,7 @@ function PlaybackPill({ pb }: { pb: PlaybackProps }) {
         aria-pressed={pb.autoPlay}
         onClick={pb.onToggleAutoPlay}
         title="Auto-play: run the replay continuously (same as Play). Opening an order ticket or dialog always pauses it."
-        className={`h-7 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+        className={`h-7 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
           pb.autoPlay ? 'bg-accent text-on-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text'
         }`}
       >
@@ -654,7 +663,7 @@ export default function SessionTopBar({
           onClick={actions.onPlaceOrder}
           disabled={actions.placeOrderDisabled}
           title={actions.placeOrderDisabled && actions.placeOrderDisabledReason ? actions.placeOrderDisabledReason : actions.placeOrderReady ? 'Place order from the position tool (Shift+N)' : 'Place order (Shift+N)'}
-          className={`inline-flex h-7 items-center gap-1 rounded px-3 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`inline-flex h-7 items-center gap-1 rounded px-3 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 ${
             actions.placeOrderReady ? 'bg-accent text-on-accent hover:brightness-110 active:brightness-95' : 'bg-surface text-text hover:bg-surface-2 disabled:hover:bg-surface'
           }`}
         >

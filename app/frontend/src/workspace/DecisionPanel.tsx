@@ -71,7 +71,7 @@ export default function DecisionPanel({ record, instrument, loading = false, onC
           type="button"
           onClick={onClose}
           aria-label="Close decision"
-          className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded text-text-muted hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded text-text-muted hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
         >
           <X size={14} aria-hidden />
         </button>
@@ -146,7 +146,7 @@ export default function DecisionPanel({ record, instrument, loading = false, onC
             )}
             {context.length > 0 && (
               <details className="text-text-muted">
-                <summary className="cursor-pointer hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                <summary className="cursor-pointer hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg">
                   Context, not read by the rule
                 </summary>
                 <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 pt-1">
@@ -175,7 +175,7 @@ export default function DecisionPanel({ record, instrument, loading = false, onC
             <button
               type="button"
               onClick={() => onOpenTrade(record.trade_id as number)}
-              className="h-7 w-full rounded bg-surface px-2 text-left text-text hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="h-7 w-full rounded bg-surface px-2 text-left text-text hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               Open the trade in the journal
             </button>

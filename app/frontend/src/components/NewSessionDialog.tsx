@@ -48,9 +48,9 @@ const LOSS_TYPES: { id: MaxLossType; label: string; hint: string }[] = [
 ]
 
 const GHOST_BUTTON =
-  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
+  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
 // The small filled chips (+1D / +1W / +1M, Random start): pressed = one step brighter.
-const CHIP = 'h-7 rounded bg-surface-2 px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-2 disabled:hover:text-text-muted'
+const CHIP = 'h-7 rounded bg-surface-2 px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-2 disabled:hover:text-text-muted'
 const CHIP_ON = 'bg-surface-2-hover text-text'
 
 function Field({
@@ -179,7 +179,7 @@ function ToggleRow({ label, hint, checked, onChange, disabled }: { label: string
         <div className="text-[13px] text-text">{label}</div>
         {hint && <div className="text-[11px] text-text-muted">{hint}</div>}
       </div>
-      <Switch checked={checked} onChange={onChange} label={label} disabled={disabled} tone="neutral" />
+      <Switch checked={checked} onChange={onChange} label={label} disabled={disabled} />
     </div>
   )
 }
@@ -205,7 +205,7 @@ function OptionalRule({
   error?: string
 }) {
   return (
-    <Field id={id} label={label} error={error} action={<Switch checked={on} onChange={onToggle} label={`${label} on`} tone="neutral" />}>
+    <Field id={id} label={label} error={error} action={<Switch checked={on} onChange={onToggle} label={`${label} on`} />}>
       {unit === '$' ? (
         <MoneyInput value={on ? value : ''} onChange={onValue} label={label} invalid={!!error} disabled={!on} placeholder={on ? undefined : 'Off'} />
       ) : (
@@ -599,7 +599,7 @@ export default function NewSessionDialog({ open, onClose }: { open: boolean; onC
                             aria-checked={draft.maxLossType === t.id}
                             tabIndex={draft.maxLossType === t.id ? 0 : -1}
                             onClick={() => patch({ maxLossType: t.id })}
-                            className={`h-7 flex-1 rounded px-2 text-xs transition-colors hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+                            className={`h-7 flex-1 rounded px-2 text-xs transition-colors hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
                               draft.maxLossType === t.id ? 'bg-surface-2 text-text' : 'text-text-muted'
                             }`}
                           >
@@ -685,7 +685,7 @@ export default function NewSessionDialog({ open, onClose }: { open: boolean; onC
                   type="button"
                   onClick={() => scrollToField(blocker.field as string)}
                   title={`${blocker.message} (go to the field)`}
-                  className="-my-1 max-w-full truncate rounded py-1 text-left underline decoration-text-muted/40 underline-offset-2 transition-colors hover:text-text hover:decoration-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  className="-my-1 max-w-full truncate rounded py-1 text-left underline decoration-text-muted/40 underline-offset-2 transition-colors hover:text-text hover:decoration-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                 >
                   {blocker.message}
                 </button>
@@ -701,7 +701,7 @@ export default function NewSessionDialog({ open, onClose }: { open: boolean; onC
             type="button"
             onClick={handleCreate}
             disabled={!canSubmit}
-            className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
           >
             {createSession.isPending ? 'Creating…' : 'Create session'}
           </button>

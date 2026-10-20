@@ -166,6 +166,9 @@ export function buildEntryExitOverlays(
   views: ReplayTradeView[],
   selectedTradeId: number | null,
   colors: ThemeColors,
+  // G11b (D8): an ENTRY is not a result, so its marker is neutral (the chart's text colour);
+  // the up/down triangle says which way the order went. Exits still take win/loss colour.
+  entryColor: string,
 ): OverlayCreate[] {
   const overlays: OverlayCreate[] = []
   for (const { trade: t, showExit } of views) {
@@ -177,7 +180,7 @@ export function buildEntryExitOverlays(
         t.entry_time,
         t.entry_price,
         entryDirection,
-        colors.accent,
+        entryColor,
         emphasize ? t.entry_price.toFixed(2) : undefined,
       ),
     )

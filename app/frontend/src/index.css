@@ -94,6 +94,8 @@
   --color-text: #1f2328;
   --color-text-muted: #59636e;
   --color-grid: #eaeef2;
+  /* white barely moves a near-white surface: step toward the text colour instead */
+  --color-surface-2-hover: color-mix(in srgb, var(--color-surface-2), var(--color-text) 8%);
 }
 
 /* Dark-theme polish (Phase V7): the app is dark-only, but native form
@@ -391,7 +393,7 @@ summary,
    color, for keyboard navigation -- :focus-visible (not :focus) so mouse
    clicks don't show a ring, matching native browser behavior. */
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-accent-fg);
   outline-offset: 1px;
 }
 

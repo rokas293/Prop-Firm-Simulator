@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from '../../state/contrast'
 import { THEME_PRESETS, resolveBase } from '../../state/themeStore'
-import { AXIS_TAG_SPACING, GHOST_MIN_CONTRAST, LABEL_HEIGHT, axisTagLayout, ghostStroke, layoutLabel, stackOffsets } from './orderLabelOverlay'
+import { AXIS_TAG_SPACING, GHOST_MIN_CONTRAST, LABEL_HEIGHT, axisTagLayout, crosshairHits, forgetLabelBoxes, ghostStroke, layoutLabel, recordLabelBox, stackOffsets } from './orderLabelOverlay'
 
 describe('stackOffsets (labels that would cover each other sit side by side)', () => {
   const e = (id: string, role: string, y: number, width = 100) => ({ id, role, y, width })
@@ -156,5 +156,34 @@ describe('axisTagLayout (every price tag on the axis stays readable)', () => {
   it('displaces as little as it can: a lone tag just off the obstacle moves one slot', () => {
     const m = axisTagLayout([e('sl', 'sl', 310)], [300], H)
     expect(m.get('sl')).toBe(300 + AXIS_TAG_SPACING)
+  })
+})
+
+
+describe('the crosshair never crosses a label', () => {
+  const box = { x: 800, y: 100, w: 200, h: LABEL_HEIGHT }
+
+  it('hides the vertical line over a label column and the horizontal one over its rows', () => {
+    expect(crosshairHits(900, 400, [box])).toEqual({ vertical: true, horizontal: false })
+    expect(crosshairHits(300, 110, [box])).toEqual({ vertical: false, horizontal: true })
+    expect(crosshairHits(900, 110, [box])).toEqual({ vertical: true, horizontal: true })
+  })
+
+  it('keeps a small margin so a line never grazes the frame', () => {
+    expect(crosshairHits(797, 400, [box]).vertical).toBe(true)
+    expect(crosshairHits(790, 400, [box]).vertical).toBe(false)
+    expect(crosshairHits(300, 123, [box]).horizontal).toBe(true)
+    expect(crosshairHits(300, 130, [box]).horizontal).toBe(false)
+  })
+
+  it('shows both lines when there is no label', () => {
+    expect(crosshairHits(900, 110, [])).toEqual({ vertical: false, horizontal: false })
+  })
+
+  it('a label that no longer exists stops hiding the lines', () => {
+    recordLabelBox('gone', box)
+    expect(crosshairHits(900, 400).vertical).toBe(true)
+    forgetLabelBoxes((id) => id !== 'gone')
+    expect(crosshairHits(900, 400).vertical).toBe(false)
   })
 })

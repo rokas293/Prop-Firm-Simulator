@@ -171,7 +171,7 @@ export function SessionCard({ session }: { session: BacktestSessionSummary }) {
           onClick={() => selectSession(session.id)}
           aria-label={`Resume ${name}`}
           title={p?.complete ? 'Review this session' : 'Resume'}
-          className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-surface-2 text-text transition-colors hover:bg-surface-2-hover active:bg-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-surface-2 text-text transition-colors hover:bg-surface-2-hover active:bg-border-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg"
         >
           <Play size={14} fill="currentColor" aria-hidden />
         </button>
@@ -211,7 +211,7 @@ export function SessionCard({ session }: { session: BacktestSessionSummary }) {
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label={expanded ? `Hide details of ${name}` : `Show details of ${name}`}
-          className="flex h-7 w-7 flex-none items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="flex h-7 w-7 flex-none items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
         >
           <ChevronDown size={16} aria-hidden className={`transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`} />
         </button>
@@ -242,7 +242,7 @@ export function SessionCard({ session }: { session: BacktestSessionSummary }) {
             <button
               type="button"
               onClick={() => selectRun(manualRunId(session.id))}
-              className="-ml-2 h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="-ml-2 h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               Analytics
             </button>
@@ -330,7 +330,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => selectRun(manualAllRunId(sym))}
                   title={`Analytics across all ${sym} sessions combined`}
-                  className="h-8 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  className="h-8 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                 >
                   All {sym} analytics
                 </button>
@@ -338,7 +338,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setNewOpen(true)}
-              className="h-8 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="h-8 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg"
             >
               + New session
             </button>
@@ -358,7 +358,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setShowAll((v) => !v)}
-                className="-ml-2 h-7 self-start rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="-ml-2 h-7 self-start rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
               >
                 {showAll ? 'Show fewer' : `Show all ${recent.length} sessions`}
               </button>

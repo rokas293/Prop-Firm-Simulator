@@ -534,6 +534,34 @@ export interface CompareRequest {
   to_time?: number | null
 }
 
+// G11b: what a compare would cost, asked before it starts.
+export interface CompareEstimate {
+  window_days: number
+  window_bars: number
+  variants: number
+  total_bars: number
+  est_seconds: number
+  basis: 'measured' | 'default'
+  max_days: number
+}
+
+// G11b: a compare running in the background on the server.
+export interface CompareJob {
+  id: string
+  session_id: string
+  status: 'running' | 'done' | 'cancelled' | 'failed'
+  variants: number
+  run_index: number
+  run_label: string | null
+  bars_done: number
+  bars_total: number
+  fraction: number
+  elapsed_seconds: number
+  eta_seconds: number | null
+  compare_id: string | null
+  error: string | null
+}
+
 export interface CompareTrade {
   entry_time: number
   exit_time: number

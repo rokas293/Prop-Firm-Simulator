@@ -62,9 +62,11 @@ function markerData(overlay: { extendData?: unknown }): MarkerExtendData {
   return overlay.extendData as MarkerExtendData
 }
 
+const NEUTRAL = '#c9d1d9'
+
 describe('buildEntryExitOverlays', () => {
   it('creates one entry + one exit marker per closed trade, each a single point at the ACTUAL fill price', () => {
-    const overlays = buildEntryExitOverlays([makeView()], null, colors)
+    const overlays = buildEntryExitOverlays([makeView()], null, colors, NEUTRAL)
     expect(overlays).toHaveLength(2)
     expect(overlays.every((o) => o.name === 'klTradeMarker')).toBe(true)
     expect(overlays.every((o) => o.groupId === ENTRY_EXIT_GROUP)).toBe(true)
@@ -73,55 +75,55 @@ describe('buildEntryExitOverlays', () => {
     expect(exit.points).toEqual([{ timestamp: 1900_000, value: 105 }]) // exit_price
   })
 
-  it('points a long entry up (buy) and colors it with the accent color', () => {
-    const [entry] = buildEntryExitOverlays([makeView({ side: 'long' })], null, colors)
+  it('points a long entry up (buy) and colors it neutral (an entry is not a result)', () => {
+    const [entry] = buildEntryExitOverlays([makeView({ side: 'long' })], null, colors, NEUTRAL)
     const data = markerData(entry)
     expect(data.direction).toBe('up')
-    expect(data.color).toBe(colors.accent)
+    expect(data.color).toBe(NEUTRAL)
   })
 
-  it('points a short entry down (sell), still colored with the accent color', () => {
-    const [entry] = buildEntryExitOverlays([makeView({ side: 'short' })], null, colors)
+  it('points a short entry down (sell), still neutral', () => {
+    const [entry] = buildEntryExitOverlays([makeView({ side: 'short' })], null, colors, NEUTRAL)
     expect(markerData(entry).direction).toBe('down')
-    expect(markerData(entry).color).toBe(colors.accent)
+    expect(markerData(entry).color).toBe(NEUTRAL)
   })
 
   it('points a long exit down (sell-to-close) -- the opposite action of its up entry', () => {
-    const [, exit] = buildEntryExitOverlays([makeView({ side: 'long' })], null, colors)
+    const [, exit] = buildEntryExitOverlays([makeView({ side: 'long' })], null, colors, NEUTRAL)
     expect(markerData(exit).direction).toBe('down')
   })
 
   it('points a short exit up (buy-to-cover) -- the opposite action of its down entry', () => {
-    const [, exit] = buildEntryExitOverlays([makeView({ side: 'short' })], null, colors)
+    const [, exit] = buildEntryExitOverlays([makeView({ side: 'short' })], null, colors, NEUTRAL)
     expect(markerData(exit).direction).toBe('up')
   })
 
   it('colors a winning exit with the positive color and a losing exit with the negative color', () => {
-    const [, winExit] = buildEntryExitOverlays([makeView({ pnl_usd: 25 })], null, colors)
+    const [, winExit] = buildEntryExitOverlays([makeView({ pnl_usd: 25 })], null, colors, NEUTRAL)
     expect(markerData(winExit).color).toBe(colors.positive)
-    const [, lossExit] = buildEntryExitOverlays([makeView({ pnl_usd: -10 })], null, colors)
+    const [, lossExit] = buildEntryExitOverlays([makeView({ pnl_usd: -10 })], null, colors, NEUTRAL)
     expect(markerData(lossExit).color).toBe(colors.negative)
   })
 
   it('gives no inline label to a non-selected trade\'s markers', () => {
-    const [entry, exit] = buildEntryExitOverlays([makeView()], 999, colors)
+    const [entry, exit] = buildEntryExitOverlays([makeView()], 999, colors, NEUTRAL)
     expect(markerData(entry).label).toBeUndefined()
     expect(markerData(exit).label).toBeUndefined()
   })
 
   it('gives the selected trade a compact inline label: entry price on entry, R multiple on exit', () => {
-    const [entry, exit] = buildEntryExitOverlays([makeView({ trade_id: 7, entry_price: 4523.25, r_multiple: 1.5 })], 7, colors)
+    const [entry, exit] = buildEntryExitOverlays([makeView({ trade_id: 7, entry_price: 4523.25, r_multiple: 1.5 })], 7, colors, NEUTRAL)
     expect(markerData(entry).label).toBe('4523.25')
     expect(markerData(exit).label).toBe('+1.50R')
   })
 
   it('falls back to a dollar PnL label when r_multiple is unavailable', () => {
-    const [, exit] = buildEntryExitOverlays([makeView({ trade_id: 7, r_multiple: null, pnl_usd: -42 })], 7, colors)
+    const [, exit] = buildEntryExitOverlays([makeView({ trade_id: 7, r_multiple: null, pnl_usd: -42 })], 7, colors, NEUTRAL)
     expect(markerData(exit).label).toBe('-$42')
   })
 
   it('converts point timestamps to milliseconds -- klinecharts data is ms, TradeRecord is seconds', () => {
-    const [entry, exit] = buildEntryExitOverlays([makeView({ entry_time: 1000, exit_time: 1900 })], null, colors)
+    const [entry, exit] = buildEntryExitOverlays([makeView({ entry_time: 1000, exit_time: 1900 })], null, colors, NEUTRAL)
     expect(entry.points![0].timestamp).toBe(1000_000)
     expect(exit.points![0].timestamp).toBe(1900_000)
   })
@@ -132,7 +134,7 @@ describe('buildEntryExitOverlays', () => {
   // point of filterTradesForReplay's showExit flag.
   it('omits the exit marker while the trade is still open as of the cursor (showExit: false)', () => {
     const view: ReplayTradeView = { trade: makeTrade(), showExit: false, openSpanEnd: 1500 }
-    const overlays = buildEntryExitOverlays([view], null, colors)
+    const overlays = buildEntryExitOverlays([view], null, colors, NEUTRAL)
     expect(overlays).toHaveLength(1)
     expect(overlays[0].id).toBe('kl-entry-1')
   })

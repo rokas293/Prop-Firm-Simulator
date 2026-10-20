@@ -254,6 +254,29 @@ describe('Autopilot control', () => {
     expect((dialog.querySelector('[role="switch"]') as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('closes when the run ends under it, and says the ending once', () => {
+    const base = { configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn() }
+    render({ ...base, state: STATE })
+    expect(open()).not.toBeNull()
+    // the account fails while the popover is open: the outcome card takes over the screen
+    render({ ...base, state: { ...STATE, enabled: false, status: 'failed', position: null } })
+    expect(host.querySelector('[role="dialog"][aria-label="Autopilot"]')).toBeNull()
+    // it can still be opened afterwards, and does not repeat itself
+    const text = open().textContent ?? ''
+    expect(text).toContain('Run ended')
+    expect(text).toContain('The account failed its rules.')
+    expect(text).not.toContain('The run ended')
+  })
+
+  it('does not open over the pass / fail card, and says why', () => {
+    render({ state: { ...STATE, enabled: false, status: 'failed', position: null }, configs: CONFIGS, busy: false, error: null, onSwitch: vi.fn(), outcomeShown: true })
+    const btn = host.querySelector('button[aria-label="Autopilot"]') as HTMLButtonElement
+    act(() => btn.click())
+    expect(host.querySelector('[role="dialog"][aria-label="Autopilot"]')).toBeNull()
+    expect(btn.title).toBe('Dismiss the result to open Autopilot')
+    expect(btn.getAttribute('aria-disabled')).toBe('true')
+  })
+
   it('a refusal from the server is shown inside the popover', () => {
     render({ state: null, configs: CONFIGS, busy: false, error: 'Autopilot cannot start: no news trading', onSwitch: vi.fn() })
     expect(open().textContent).toContain('no news trading')

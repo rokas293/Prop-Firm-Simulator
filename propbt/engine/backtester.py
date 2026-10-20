@@ -11,7 +11,7 @@ tests/test_backtester.py for the structural tests.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -36,6 +36,9 @@ class BacktestResult:
     engine_convention: int = 2
 
 
+ON_BARS_EVERY = 500
+
+
 def run_backtest(
     df: pd.DataFrame,
     symbol: str,
@@ -48,6 +51,7 @@ def run_backtest(
     decisions: Optional[DecisionLog] = None,
     news_events: Optional[Sequence[pd.Timestamp]] = None,
     convention: EngineConvention = V2,
+    on_bars: Optional[Callable[[int], None]] = None,
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading
     actually starts (e.g. a Combine attempt wants swing/consolidation/fair-
@@ -60,6 +64,10 @@ def run_backtest(
     (propbt/engine/decisions.py); the strategy's legs write into it only if they
     were built with the same log. It changes no fill, order or number.
 
+    `on_bars`, if given, is called with the number of real bars processed so far every `ON_BARS_EVERY`
+    bars (a progress hook; it may raise to abandon the run). It observes only: with or without it the
+    same bars go through the same stepper, so every fill and number is identical.
+
     `news_events` (high-impact event instants, UTC) is only read when the rule set has
     `no_news` on; the holding restrictions need nothing but the config. With every
     restriction off (every existing config) the run is byte-for-byte what it was.
@@ -71,7 +79,15 @@ def run_backtest(
         news_events=news_events, convention=convention,
     )
     stepper.append(df)
-    stepper.run()
+    if on_bars is None:
+        stepper.run()
+    else:
+        done = 0
+        while stepper.step() is not None:
+            done += 1
+            if done % ON_BARS_EVERY == 0:
+                on_bars(done)
+        on_bars(done)
 
     combine_result = stepper.finalize()
     return BacktestResult(

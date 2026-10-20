@@ -36,7 +36,7 @@ export default function CsvExportMenu({ sessionId, align = 'right' }: { sessionI
         aria-haspopup="menu"
         aria-expanded={open}
         title="Download the trades with their journal fields as a CSV"
-        className={`flex h-7 items-center gap-1 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+        className={`flex h-7 items-center gap-1 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
           open ? 'bg-surface-2 text-text' : 'text-text-muted hover:bg-surface-2 hover:text-text'
         }`}
       >

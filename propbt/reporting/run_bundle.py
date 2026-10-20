@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Union
 
+import numpy as np
 import pandas as pd
 
 from propbt.config import PROJECT_ROOT, PropRulesConfig, SessionsConfig
@@ -199,6 +200,19 @@ def _kpis(df: pd.DataFrame) -> dict:
     }
 
 
+def _native(value):
+    """Plain JSON types for a stats tree. numpy scalars are not JSON-serialisable, and the writer's
+    `default=str` used to turn them into strings (`"consistency_passed": "True"`). Booleans, integers and
+    floats keep their type and their value; nothing else is touched."""
+    if isinstance(value, dict):
+        return {k: _native(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_native(v) for v in value]
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
 def compute_run_stats(trades_df: pd.DataFrame, combine: Optional[CombineResult] = None) -> dict:
     """Aggregate KPIs + per-leg/per-session breakdowns from an already-built
     trades frame. Pure aggregation (mean/sum/count) of per-trade pnl_usd/
@@ -215,7 +229,7 @@ def compute_run_stats(trades_df: pd.DataFrame, combine: Optional[CombineResult] 
             "target_hit": combine.target_hit, "consistency_passed": combine.consistency_passed,
             "final_balance": combine.final_balance, "trading_days": len(combine.day_logs),
         }
-    return out
+    return _native(out)
 
 
 @dataclass(frozen=True)

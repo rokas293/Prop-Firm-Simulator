@@ -110,7 +110,7 @@ export default function MagnifierPanel({ instrument, timeframe, tfSeconds, barTi
         <button
           onClick={onClose}
           aria-label="Close magnifier"
-          className="ml-auto h-7 rounded px-2 text-xs text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="ml-auto h-7 rounded px-2 text-xs text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
         >
           Close
         </button>

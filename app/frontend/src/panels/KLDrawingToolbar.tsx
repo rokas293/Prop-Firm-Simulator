@@ -376,7 +376,7 @@ export default function KLDrawingToolbar({
                     disabled={positionTools.disabled}
                     aria-pressed={armed}
                     aria-label={label}
-                    className={`flex h-8 w-8 items-center justify-center rounded transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-muted ${
+                    className={`flex h-8 w-8 items-center justify-center rounded transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-muted ${
                       armed ? 'bg-accent text-on-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text'
                     }`}
                   >
@@ -550,7 +550,7 @@ export default function KLDrawingToolbar({
                     Shared drawings
                     <span className="ml-1 tabular-nums text-text-muted">{sharedLayer.count}</span>
                   </span>
-                  <Switch checked={sharedLayer.visible} onChange={sharedLayer.onToggle} label="Show shared drawings" tone="neutral" />
+                  <Switch checked={sharedLayer.visible} onChange={sharedLayer.onToggle} label="Show shared drawings" />
                 </div>
               )}
               {styleTemplates.length > 0 && (

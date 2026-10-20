@@ -90,7 +90,7 @@ function Segmented<T extends string>({
             disabled={off}
             title={o.title}
             onClick={() => onChange(o.value)}
-            className={`flex-1 rounded text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`flex-1 rounded text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 ${
               active ? 'bg-surface-2 text-text' : 'text-text-muted enabled:hover:bg-surface enabled:hover:text-text enabled:active:bg-surface-2'
             }`}
           >
@@ -125,7 +125,7 @@ function Block({
           {title}
           {note && <span className="ml-2 text-text-muted">{note}</span>}
         </span>
-        <Switch checked={on} onChange={onToggle} label={title} disabled={disabled} tone="neutral" />
+        <Switch checked={on} onChange={onToggle} label={title} disabled={disabled} />
       </div>
       <div className={`flex flex-col gap-2 transition-opacity duration-150 ${on ? '' : 'opacity-40'}`}>{children}</div>
     </section>

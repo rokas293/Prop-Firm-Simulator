@@ -49,7 +49,7 @@ export default function ShortcutsOverlay({ open, onClose }: { open: boolean; onC
               onClose()
               openTour()
             }}
-            className="h-7 rounded px-2 text-xs text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="h-7 rounded px-2 text-xs text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
           >
             Show the quick tour
           </button>

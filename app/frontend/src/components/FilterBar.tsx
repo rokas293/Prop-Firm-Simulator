@@ -56,7 +56,7 @@ export function FiltersPopover({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`flex h-7 items-center gap-2 rounded px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+        className={`flex h-7 items-center gap-2 rounded px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
           open || count > 0 ? 'bg-surface-2 text-text' : 'text-text-muted hover:bg-surface-2 hover:text-text'
         }`}
       >
@@ -79,7 +79,7 @@ export function FiltersPopover({
             <div className="mt-3 flex justify-end">
               <button
                 onClick={() => useTradeStore.getState().clearFilters()}
-                className="h-7 rounded px-2 text-text-muted hover:bg-surface hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="h-7 rounded px-2 text-text-muted hover:bg-surface hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
               >
                 Clear all
               </button>
@@ -120,7 +120,7 @@ export function FilterChips({ maxVisible = 1 }: { maxVisible?: number }) {
             <button
               onClick={() => setFilter(c.key, null as never)}
               aria-label={`Remove ${c.label} filter`}
-              className="flex h-4 w-4 items-center justify-center rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="flex h-4 w-4 items-center justify-center rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               &times;
             </button>

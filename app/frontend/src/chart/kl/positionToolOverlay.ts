@@ -21,7 +21,7 @@ import { fmtPrice } from '../../format'
 import { roundToTick } from '../orderEntry'
 import { toolLabels, type PositionToolLevels, type ToolHandle, type ToolLabel, type ToolSizing } from '../positionTool'
 import type { ContractSpec } from '../simBroker'
-import { FONT_FAMILY, FONT_SIZE, LABEL_HEIGHT, TEXT_RESET, textWidth } from './orderLabelOverlay'
+import { FONT_FAMILY, FONT_SIZE, LABEL_HEIGHT, TEXT_RESET, recordLabelBox, textWidth, type LabelBox } from './orderLabelOverlay'
 
 export const KL_POSITION_TOOL = 'klPositionTool'
 export const POSITION_TOOL_ID = 'kl-position-tool'
@@ -91,6 +91,7 @@ export const HANDLE_INDEX: Record<ToolHandle, number> = { entry: 0, sl: 1, tp: 2
 
 interface Pill {
   figures: unknown[]
+  box: LabelBox
 }
 
 // One label: a surface-filled pill with a role-coloured border, the descriptive
@@ -144,7 +145,7 @@ function pill(label: ToolLabel, cx: number, wantedY: number, paneWidth: number, 
       },
     )
   }
-  return { figures }
+  return { figures, box: { x, y, w: width, h: LABEL_HEIGHT } }
 }
 
 let registered = false
@@ -204,6 +205,9 @@ export function ensurePositionToolOverlayRegistered(): void {
       const tpPill = pill(labels.target, midX, tpAbove ? yTp - LABEL_HEIGHT / 2 - 4 : yTp + LABEL_HEIGHT / 2 + 4, bounding.width, bounding.height, p.tp, p, false)
       const slPill = pill(labels.stop, midX, slAbove ? ySl - LABEL_HEIGHT / 2 - 4 : ySl + LABEL_HEIGHT / 2 + 4, bounding.width, bounding.height, p.sl, p, false)
       const centerPill = pill(labels.center, midX, yEntry, bounding.width, bounding.height, p.entry, p, placed)
+      recordLabelBox(`${overlay.id}:tp`, tpPill.box)
+      recordLabelBox(`${overlay.id}:sl`, slPill.box)
+      recordLabelBox(`${overlay.id}:center`, centerPill.box)
       const figures: unknown[] = [
         zone(yEntry, yTp, p.tp),
         zone(yEntry, ySl, p.sl),

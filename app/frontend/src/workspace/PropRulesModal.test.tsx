@@ -119,7 +119,7 @@ describe('PropRulesModal', () => {
     expect(text()).toContain('$2,000 · End-of-day trailing, locks at $50,000')
     const restrictions = host.querySelector('[aria-label="Restrictions"]') as HTMLElement
     expect(restrictions.textContent).toContain('News trading')
-    expect(restrictions.textContent).toContain('Enforced')
+    expect(restrictions.textContent).toContain('Not allowed')
     expect(restrictions.textContent).toContain('Allowed')
   })
 

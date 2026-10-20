@@ -9,7 +9,7 @@
 // All the rules (sizing, linking, validation, the Topstep cap) live in
 // chart/orderTicket.ts; this file only renders the form it returns and calls the
 // edit functions. It holds no trading maths of its own.
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import Switch from '../components/Switch'
 import { useModalFocus } from '../components/useModalFocus'
@@ -43,13 +43,14 @@ import {
   type PositionToolLevels,
 } from '../chart/orderTicket'
 import type { Side } from '../chart/simBroker'
+import { clearDraft, draftSignature, loadDraft, saveDraft } from '../chart/orderDraft'
 
 const FIELD_LABEL = 'text-xs text-text-muted'
 const HELP = 'text-xs text-text-muted'
 const ERROR = 'text-xs text-negative-fg'
 const SECTION = 'rounded bg-surface-2 px-3 py-2'
 const GHOST_BUTTON =
-  'h-8 rounded px-3 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40'
+  'h-8 rounded px-3 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40'
 
 const SHORT_REASON: Record<IssueField, string> = {
   entry: 'Enter an entry price',
@@ -78,6 +79,9 @@ export interface PlaceOrderDialogProps {
   // the tool on the chart so it can be adjusted.
   onDiscard: () => void
   onClose: () => void
+  // Where the draft is kept (the session id). Esc / close keep the form's edits
+  // under this key and reopening restores them; Discard and Save clear them.
+  draftKey?: string
 }
 
 function Field({ label, htmlFor, error, help, children }: { label: string; htmlFor: string; error?: string | null; help?: string | null; children: ReactNode }) {
@@ -163,7 +167,7 @@ function TagPicker({ selected, existing, onChange }: { selected: string[]; exist
                 type="button"
                 onClick={() => onChange(selected.filter((t) => t !== tag))}
                 aria-label={`Remove tag ${tag}`}
-                className="flex h-4 w-4 items-center justify-center rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="flex h-4 w-4 items-center justify-center rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
               >
                 <X size={12} aria-hidden />
               </button>
@@ -192,7 +196,7 @@ function TagPicker({ selected, existing, onChange }: { selected: string[]; exist
               <button
                 type="button"
                 onClick={() => add(tag)}
-                className="h-6 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="h-6 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
               >
                 {tag}
               </button>
@@ -215,14 +219,31 @@ export default function PlaceOrderDialog({
   onSave,
   onDiscard,
   onClose,
+  draftKey,
 }: PlaceOrderDialogProps) {
   const contentRef = useRef<HTMLDivElement>(null)
   useModalFocus(contentRef, true)
   const uid = useId()
   const id = (name: string) => `${uid}-${name}`
 
-  const [form, setForm] = useState<OrderForm>(() => initialForm(ctx, { tool, ...initial }))
+  const signature = draftSignature(tool)
+  const [form, setForm] = useState<OrderForm>(() => (draftKey ? loadDraft(draftKey, signature) : null) ?? initialForm(ctx, { tool, ...initial }))
   const edit = (fn: (f: OrderForm) => OrderForm) => setForm((f) => fn(f))
+  // The draft survives Esc, the close button and a click outside; only Discard and a
+  // saved order settle it.
+  const formRef = useRef(form)
+  formRef.current = form
+  const settled = useRef(false)
+  useEffect(
+    () => () => {
+      if (draftKey && !settled.current) saveDraft(draftKey, signature, formRef.current)
+    },
+    [draftKey, signature],
+  )
+  const settle = () => {
+    settled.current = true
+    if (draftKey) clearDraft(draftKey)
+  }
 
   const summary = useMemo(() => summarize(form, ctx), [form, ctx])
   const issues = useMemo(() => validate(form, ctx), [form, ctx])
@@ -246,7 +267,10 @@ export default function PlaceOrderDialog({
 
   const save = (journal: boolean) => {
     const built = buildOrder(form, ctx)
-    if (built.ok) onSave(built.order, journal)
+    if (built.ok) {
+      settle()
+      onSave(built.order, journal)
+    }
   }
 
   const slLoss = summary.estimatedLoss
@@ -315,7 +339,7 @@ export default function PlaceOrderDialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-7 w-7 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
           >
             <X size={16} aria-hidden />
           </button>
@@ -369,7 +393,7 @@ export default function PlaceOrderDialog({
                     type="button"
                     aria-pressed={active}
                     onClick={() => edit((f) => setRiskPct(f, ctx, String(pct)))}
-                    className={`h-7 flex-1 rounded text-xs tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+                    className={`h-7 flex-1 rounded text-xs tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
                       active ? 'bg-selection text-accent-fg ring-1 ring-inset ring-accent/40' : 'bg-surface-2 text-text-muted hover:bg-surface-2-hover hover:text-text active:bg-surface-2-hover'
                     }`}
                   >
@@ -475,7 +499,14 @@ export default function PlaceOrderDialog({
           <p className={`min-w-0 flex-1 truncate text-xs ${canSave ? 'text-text-muted' : 'text-negative-fg'}`} data-testid="refusal">
             {canSave ? '' : SHORT_REASON[issues[0].field]}
           </p>
-          <button type="button" onClick={onDiscard} className={GHOST_BUTTON}>
+          <button
+            type="button"
+            onClick={() => {
+              settle()
+              onDiscard()
+            }}
+            className={GHOST_BUTTON}
+          >
             Discard
           </button>
           <button
@@ -483,7 +514,7 @@ export default function PlaceOrderDialog({
             onClick={() => save(false)}
             disabled={!canSave}
             title={canSave ? undefined : issues[0].message}
-            className="h-8 rounded bg-surface-2 px-3 text-xs text-text transition-colors hover:bg-surface-2-hover active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-2"
+            className="h-8 rounded bg-surface-2 px-3 text-xs text-text transition-colors hover:bg-surface-2-hover active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-2"
           >
             Save
           </button>
@@ -492,7 +523,7 @@ export default function PlaceOrderDialog({
             onClick={() => save(true)}
             disabled={!canSave}
             title={canSave ? undefined : issues[0].message}
-            className="h-8 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-8 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
           >
             Save &amp; Journal
           </button>

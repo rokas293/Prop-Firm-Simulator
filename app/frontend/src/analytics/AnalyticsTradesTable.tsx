@@ -20,7 +20,7 @@ import {
 } from './tradeTable'
 
 const GHOST_BUTTON =
-  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
+  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
 
 function FilterSelect({
   label,
@@ -143,7 +143,7 @@ export default function AnalyticsTradesTable({
                   }}
                   tabIndex={0}
                   title="Open in the journal"
-                  className="h-7 cursor-pointer text-right text-text transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  className="h-7 cursor-pointer text-right text-text transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                 >
                   <td className="pr-3 text-left">{fmtEtLongDate(t.entry_time)} {fmtEtTime(t.entry_time)} ET</td>
                   <td className="px-3 text-left">

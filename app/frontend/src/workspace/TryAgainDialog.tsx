@@ -24,9 +24,9 @@ import {
 import { ET_LABEL, addDaysIso, etClock, fmtEtLongDate, fmtIsoDateLong } from '../timeFormat'
 
 const GHOST_BUTTON =
-  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40'
+  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40'
 const CHIP =
-  'h-7 rounded px-3 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent'
+  'h-7 rounded px-3 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
 
 export default function TryAgainDialog({
   session,
@@ -194,7 +194,7 @@ export default function TryAgainDialog({
               type="button"
               onClick={submit}
               disabled={blocker !== null || create.isPending}
-              className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
             >
               {create.isPending ? 'Creating…' : 'Start new session'}
             </button>

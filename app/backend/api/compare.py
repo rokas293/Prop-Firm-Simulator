@@ -18,11 +18,45 @@ def _translate(e: Exception) -> HTTPException:
     return HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("", response_model=models.CompareResult)
-def run_compare(session_id: str, req: models.CompareRequest) -> models.CompareResult:
+@router.post("/estimate", response_model=models.CompareEstimate)
+def estimate_compare(session_id: str, req: models.CompareRequest) -> models.CompareEstimate:
     try:
-        return compare_service.run_compare(session_id, req)
+        return compare_service.estimate_compare(session_id, req)
     except (bt_session_service.SessionNotFound, bt_session_service.InvalidSessionRequest) as e:
+        raise _translate(e)
+
+
+@router.post("", response_model=models.CompareJob)
+def start_compare(session_id: str, req: models.CompareRequest) -> models.CompareJob:
+    """Starts the compare in the background and returns its job; poll `/jobs/{id}` for progress."""
+    try:
+        return compare_service.start_compare(session_id, req)
+    except (bt_session_service.SessionNotFound, bt_session_service.InvalidSessionRequest) as e:
+        raise _translate(e)
+
+
+@router.get("/jobs", response_model=List[models.CompareJob])
+def list_jobs(session_id: str) -> List[models.CompareJob]:
+    try:
+        bt_session_service._read(session_id)
+        return compare_service.list_jobs(session_id)
+    except bt_session_service.SessionNotFound as e:
+        raise _translate(e)
+
+
+@router.get("/jobs/{job_id}", response_model=models.CompareJob)
+def get_job(session_id: str, job_id: str) -> models.CompareJob:
+    try:
+        return compare_service.get_job(session_id, job_id)
+    except (bt_session_service.SessionNotFound, compare_service.CompareNotFound) as e:
+        raise _translate(e)
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=models.CompareJob)
+def cancel_job(session_id: str, job_id: str) -> models.CompareJob:
+    try:
+        return compare_service.cancel_job(session_id, job_id)
+    except (bt_session_service.SessionNotFound, compare_service.CompareNotFound) as e:
         raise _translate(e)
 
 

@@ -15,7 +15,7 @@ import { addDaysIso, etClock, etDayEndUnix, etDayStartUnix, fmtEtTime, fmtIsoDat
 import { IconButton } from './SessionTopBar'
 
 const NAV =
-  'flex h-7 w-7 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent'
+  'flex h-7 w-7 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
 
 export interface NewsCalendarProps {
   // The replay cursor (unix seconds): the day the popover opens on.
@@ -107,7 +107,7 @@ export default function NewsCalendarMenu({ cursorTime, showEvents, onShowEventsC
           </p>
           <div className="flex items-center justify-between">
             <span className="text-text">Show events on the chart</span>
-            <Switch checked={showEvents} onChange={onShowEventsChange} label="Show events" tone="neutral" />
+            <Switch checked={showEvents} onChange={onShowEventsChange} label="Show events" />
           </div>
         </div>
       )}

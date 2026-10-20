@@ -19,8 +19,11 @@ import copy
 import datetime as dt
 import json
 import math
+import threading
+import time
 import uuid
-from typing import Dict, List, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Tuple
 
 import pandas as pd
 import yaml
@@ -40,7 +43,9 @@ from propbt.strategy.combined import build_combined_strategy_factory
 
 MIN_VARIANTS = 2
 MAX_VARIANTS = 4
-MAX_WINDOW_DAYS = 60
+MAX_WINDOW_DAYS = 730           # about two years: a background job, so the length is no longer a request timeout
+DEFAULT_BARS_PER_SECOND = 2000.0   # until a run has been timed on this machine (measured: ~2300 on the dev box)
+JOBS_KEPT = 30
 MAX_EQUITY_POINTS = 700
 KEYS = ("a", "b", "c", "d")
 
@@ -146,6 +151,7 @@ def _verdict(combine, has_rules: bool) -> Tuple[str, Optional[str]]:
 def _run_one(
     data: dict, key: str, label: str, config_id: str, text: str,
     start: pd.Timestamp, end: pd.Timestamp, warm_from: pd.Timestamp,
+    on_bars: Optional[Callable[[int], None]] = None,
 ) -> Tuple[models.CompareRun, List[dict]]:
     snap = ap_svc._snapshot(config_id, text)          # refuses unsupported / invalid configs, with the reason
     run_cfg = ap_svc._parsed(text)
@@ -163,7 +169,7 @@ def _run_one(
     res = run_backtest(
         df, symbol=symbol, strategy=strategy, contracts=ap_svc._contracts(), prop_rules_config=prop_cfg,
         sessions_config=ap_svc._sessions_cfg(), slippage_ticks=int(load_execution().slippage_ticks),
-        trading_start_ts=start, decisions=log, news_events=ap_svc.news_events_for(data),
+        trading_start_ts=start, decisions=log, news_events=ap_svc.news_events_for(data), on_bars=on_bars,
     )
     session_by_ts = tag_sessions(df, ap_svc._sessions_cfg())["session"]
     trades: List[Trade] = pair_trades(res.fills, session_by_ts, ap_svc._risk_by_leg(run_cfg, symbol))
@@ -206,11 +212,23 @@ def _run_one(
     return run, log.records
 
 
-def run_compare(session_id: str, req: models.CompareRequest) -> models.CompareResult:
+@dataclass
+class _Plan:
+    """A compare that has passed every check and is ready to run."""
+    session_id: str
+    data: dict
+    texts: List[Tuple[models.CompareVariantRequest, str]]
+    symbol: str
+    start: pd.Timestamp
+    end: pd.Timestamp
+    warm_from: pd.Timestamp
+    window_bars: int
+
+
+def _plan(session_id: str, req: models.CompareRequest) -> _Plan:
     data = bts._read(session_id)
     if not (MIN_VARIANTS <= len(req.variants) <= MAX_VARIANTS):
         raise bts.InvalidSessionRequest(f"compare {MIN_VARIANTS} to {MAX_VARIANTS} configs (got {len(req.variants)})")
-    primary = data["instrument"]
     texts: List[Tuple[models.CompareVariantRequest, str]] = []
     symbol: Optional[str] = None
     for v in req.variants:
@@ -230,41 +248,208 @@ def run_compare(session_id: str, req: models.CompareRequest) -> models.CompareRe
     if symbol not in data["assets"]:
         raise bts.InvalidSessionRequest(
             f"the configs trade {symbol}, which is not one of this session's assets {data['assets']}")
-    del primary
-
     start, end, warm_from = _window(data, symbol, req)
+    window_bars = int(len(bar_service.raw_bars(symbol).loc[start:end]))
+    return _Plan(session_id, data, texts, symbol, start, end, warm_from, window_bars)
+
+
+# ---- speed, measured -------------------------------------------------------
+# Bars per second of the offline engine on THIS machine, from the last finished run. It is only
+# used to say how long a compare will take before it starts; it never affects a result.
+def _rate_path():
+    return bts._session_dir("_").parent / "compare_rate.json"
+
+
+def _bars_per_second() -> Tuple[float, str]:
+    try:
+        rate = float(json.loads(_rate_path().read_text(encoding="utf-8"))["bars_per_second"])
+        if rate > 0:
+            return rate, "measured"
+    except Exception:
+        pass
+    return DEFAULT_BARS_PER_SECOND, "default"
+
+
+def _remember_rate(bars: int, seconds: float) -> None:
+    if bars < 2000 or seconds <= 0:      # too short to say anything about speed
+        return
+    try:
+        _rate_path().write_text(json.dumps({"bars_per_second": bars / seconds}), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def estimate_compare(session_id: str, req: models.CompareRequest) -> models.CompareEstimate:
+    plan = _plan(session_id, req)
+    rate, basis = _bars_per_second()
+    total = plan.window_bars * len(plan.texts)
+    return models.CompareEstimate(
+        window_days=(plan.end - plan.start).total_seconds() / 86400.0, window_bars=plan.window_bars,
+        variants=len(plan.texts), total_bars=total, est_seconds=total / rate, basis=basis, max_days=MAX_WINDOW_DAYS,
+    )
+
+
+# ---- running ---------------------------------------------------------------
+class _Cancelled(Exception):
+    pass
+
+
+class _Progress:
+    """Where a running compare is, shared between its worker thread and the status endpoint."""
+
+    def __init__(self, total_bars: int, variants: int) -> None:
+        self.total_bars = total_bars
+        self.variants = variants
+        self.run_index = 0
+        self.run_label: Optional[str] = None
+        self.done_before = 0          # bars of the variants already finished
+        self.in_run = 0               # bars of the current one
+        self.started = time.monotonic()
+        self.cancel = threading.Event()
+
+
+def _execute(plan: _Plan, prog: Optional[_Progress]) -> models.CompareResult:
     runs: List[models.CompareRun] = []
     records: Dict[str, List[dict]] = {}
-    for i, (v, text) in enumerate(texts):
+    for i, (v, text) in enumerate(plan.texts):
         key = KEYS[i]
         label = (v.label or "").strip() or f"{v.config_id.replace('_', ' ')}" + (f" ({key.upper()})" if i else "")
-        run, recs = _run_one(data, key, label, v.config_id, text, start, end, warm_from)
+        hook = None
+        if prog is not None:
+            prog.run_index, prog.run_label, prog.in_run = i, label, 0
+
+            def hook(n: int, _p: _Progress = prog) -> None:
+                _p.in_run = min(n, plan.window_bars)
+                if _p.cancel.is_set():
+                    raise _Cancelled()
+        t0 = time.monotonic()
+        run, recs = _run_one(plan.data, key, label, v.config_id, text, plan.start, plan.end, plan.warm_from, on_bars=hook)
+        _remember_rate(plan.window_bars, time.monotonic() - t0)
+        if prog is not None:
+            prog.done_before += plan.window_bars
+            prog.in_run = 0
         run.overrides = dict(v.overrides)
         runs.append(run)
         records[key] = recs
 
     cid = f"{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:6]}"
-    frame = bar_service.raw_bars(symbol)
+    frame = bar_service.raw_bars(plan.symbol)
     result = models.CompareResult(
-        id=cid, session_id=session_id, created_at=dt.datetime.now(dt.timezone.utc).isoformat(),
+        id=cid, session_id=plan.session_id, created_at=dt.datetime.now(dt.timezone.utc).isoformat(),
         window=models.CompareWindow(
-            symbol=symbol, start=ap_svc._unix(start), end=ap_svc._unix(end),
-            warmup_from=ap_svc._unix(max(frame.index[0], warm_from)),
-            bars=int(len(frame.loc[start:end])), start_balance=float(data["account"]["starting_balance"]),
+            symbol=plan.symbol, start=ap_svc._unix(plan.start), end=ap_svc._unix(plan.end),
+            warmup_from=ap_svc._unix(max(frame.index[0], plan.warm_from)),
+            bars=plan.window_bars, start_balance=float(plan.data["account"]["starting_balance"]),
         ),
         runs=runs,
         engine_convention=2,    # R1: run_backtest's default convention (v2); older stored results read as 1
     )
     payload = result.model_dump()
     # the exact config text each run used, kept so "open as replay" starts that config
-    payload["_texts"] = {KEYS[i]: t for i, (_, t) in enumerate(texts)}
+    payload["_texts"] = {KEYS[i]: t for i, (_, t) in enumerate(plan.texts)}
     with bts._WRITE_LOCK:
-        d = _compare_dir(session_id)
+        d = _compare_dir(plan.session_id)
         (d / f"{cid}.json").write_text(json.dumps(payload), encoding="utf-8")
         for key, recs in records.items():
             (d / f"{cid}.{key}.decisions.jsonl").write_text(
                 "".join(json.dumps(r) + "\n" for r in recs), encoding="utf-8")
     return result
+
+
+def run_compare(session_id: str, req: models.CompareRequest) -> models.CompareResult:
+    """Run a compare to completion in the calling thread (tests and scripts). The API starts a job instead."""
+    return _execute(_plan(session_id, req), None)
+
+
+@dataclass
+class _Job:
+    id: str
+    session_id: str
+    plan: _Plan
+    prog: _Progress
+    status: str = "running"
+    compare_id: Optional[str] = None
+    error: Optional[str] = None
+    finished: Optional[float] = None
+    thread: Optional[threading.Thread] = field(default=None, repr=False)
+
+
+_JOBS: Dict[str, _Job] = {}
+_JOBS_LOCK = threading.Lock()
+
+
+def _job_main(job: _Job) -> None:
+    try:
+        result = _execute(job.plan, job.prog)
+        job.compare_id = result.id
+        job.status = "done"
+    except _Cancelled:
+        job.status = "cancelled"
+    except Exception as e:  # a failed engine run is reported, never swallowed
+        job.status = "failed"
+        job.error = f"{type(e).__name__}: {e}"
+    finally:
+        job.finished = time.monotonic()
+
+
+def _view(job: _Job) -> models.CompareJob:
+    p = job.prog
+    done = p.total_bars if job.status == "done" else min(p.total_bars, p.done_before + p.in_run)
+    end = job.finished if job.finished is not None else time.monotonic()
+    elapsed = end - p.started
+    fraction = (done / p.total_bars) if p.total_bars else 1.0
+    eta = None
+    if job.status == "running" and done >= 500 and elapsed > 1.0:
+        eta = max(0.0, elapsed * (p.total_bars - done) / done)
+    return models.CompareJob(
+        id=job.id, session_id=job.session_id, status=job.status, variants=p.variants,
+        run_index=p.variants if job.status == "done" else p.run_index, run_label=p.run_label,
+        bars_done=done, bars_total=p.total_bars, fraction=min(1.0, fraction), elapsed_seconds=elapsed,
+        eta_seconds=eta, compare_id=job.compare_id, error=job.error,
+    )
+
+
+def start_compare(session_id: str, req: models.CompareRequest) -> models.CompareJob:
+    plan = _plan(session_id, req)
+    with _JOBS_LOCK:
+        if any(j.session_id == session_id and j.status == "running" for j in _JOBS.values()):
+            raise bts.InvalidSessionRequest("a compare is already running for this session: wait for it or cancel it")
+        job = _Job(
+            id=uuid.uuid4().hex[:12], session_id=session_id, plan=plan,
+            prog=_Progress(plan.window_bars * len(plan.texts), len(plan.texts)),
+        )
+        _JOBS[job.id] = job
+        finished = sorted((j for j in _JOBS.values() if j.finished is not None), key=lambda j: j.finished or 0)
+        for old in finished[:-JOBS_KEPT]:
+            _JOBS.pop(old.id, None)
+    job.thread = threading.Thread(target=_job_main, args=(job,), name=f"compare-{job.id}", daemon=True)
+    job.thread.start()
+    return _view(job)
+
+
+def _job(session_id: str, job_id: str) -> _Job:
+    job = _JOBS.get(job_id)
+    if job is None or job.session_id != session_id:
+        raise CompareNotFound(job_id)
+    return job
+
+
+def get_job(session_id: str, job_id: str) -> models.CompareJob:
+    return _view(_job(session_id, job_id))
+
+
+def list_jobs(session_id: str) -> List[models.CompareJob]:
+    mine = [j for j in _JOBS.values() if j.session_id == session_id]
+    return [_view(j) for j in sorted(mine, key=lambda j: j.prog.started, reverse=True)]
+
+
+def cancel_job(session_id: str, job_id: str) -> models.CompareJob:
+    job = _job(session_id, job_id)
+    if job.status == "running":
+        job.prog.cancel.set()
+        if job.thread is not None:
+            job.thread.join(timeout=5)      # the engine checks every 500 bars, so this is quick
+    return _view(job)
 
 
 def _load(session_id: str, cid: str) -> dict:

@@ -8,6 +8,8 @@ import type {
   BacktestSessionSummary,
   BrowserDrawingsImport,
   BrowserDrawingsImportResult,
+  CompareEstimate,
+  CompareJob,
   CompareRequest,
   CompareResult,
   CreateManualTradeRequest,
@@ -181,8 +183,15 @@ export const api = {
   getBtSessionDecision: (sessionId: string, decisionId: string) =>
     request<DecisionRecord>(`/bt-sessions/${sessionId}/decisions/${encodeURIComponent(decisionId)}`),
   listCompares: (sessionId: string) => request<CompareResult[]>(`/bt-sessions/${sessionId}/compare`),
-  runCompare: (sessionId: string, body: CompareRequest) =>
-    sendJson<CompareResult, CompareRequest>(`/bt-sessions/${sessionId}/compare`, 'POST', body),
+  // G11b: a compare is a background job. Estimate it first, start it (returns the job), poll the
+  // jobs, cancel one; the finished result is then an ordinary stored compare.
+  estimateCompare: (sessionId: string, body: CompareRequest) =>
+    sendJson<CompareEstimate, CompareRequest>(`/bt-sessions/${sessionId}/compare/estimate`, 'POST', body),
+  startCompare: (sessionId: string, body: CompareRequest) =>
+    sendJson<CompareJob, CompareRequest>(`/bt-sessions/${sessionId}/compare`, 'POST', body),
+  listCompareJobs: (sessionId: string) => request<CompareJob[]>(`/bt-sessions/${sessionId}/compare/jobs`),
+  cancelCompareJob: (sessionId: string, jobId: string) =>
+    postRequest<CompareJob>(`/bt-sessions/${sessionId}/compare/jobs/${jobId}/cancel`),
   openCompareRun: (sessionId: string, compareId: string, key: string) =>
     postRequest<BacktestSessionDetail>(`/bt-sessions/${sessionId}/compare/${compareId}/runs/${key}/replay`),
   // G8: the Analytics page's aggregates and RR simulator (any manual run id), and

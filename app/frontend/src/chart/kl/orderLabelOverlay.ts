@@ -20,7 +20,8 @@ export const KL_ORDER_LABEL = 'klOrderLabel'
 
 export interface OrderLabelPalette {
   line: string // the role colour: accent (position/order), orange (SL), green (TP)
-  surface: string // label background
+  surface: string // label background (always an opaque hex: nothing under a label shows through)
+  block: string // a filled block inside the frame (the qty and x segments): a step above the surface
   text: string
   textMuted: string
   positive: string
@@ -38,13 +39,49 @@ export interface OrderLabelData {
   hover?: boolean
 }
 
+// ---- label footprints -------------------------------------------------------
+// The crosshair is drawn by klinecharts AFTER every overlay, so no figure can sit
+// on top of it. Instead each label records the pane rectangle it last drew, and
+// the chart hides a crosshair line while it would cross one (`crosshairHits`).
+export interface LabelBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+const labelBoxes = new Map<string, LabelBox>()
+const BOX_MARGIN = 4
+
+export function recordLabelBox(id: string, box: LabelBox): void {
+  labelBoxes.set(id, box)
+}
+export function forgetLabelBoxes(keep: (id: string) => boolean): void {
+  for (const id of [...labelBoxes.keys()]) if (!keep(id)) labelBoxes.delete(id)
+}
+export function clearLabelBoxes(): void {
+  labelBoxes.clear()
+}
+
+// Which crosshair lines would cross a label at the pointer (x, y), in pane
+// coordinates. The vertical line is hidden while x is within any label's
+// horizontal extent; the horizontal one while y is within any label's rows.
+export function crosshairHits(x: number, y: number, boxes: Iterable<LabelBox> = labelBoxes.values()): { vertical: boolean; horizontal: boolean } {
+  let vertical = false
+  let horizontal = false
+  for (const b of boxes) {
+    if (x >= b.x - BOX_MARGIN && x <= b.x + b.w + BOX_MARGIN) vertical = true
+    if (y >= b.y - BOX_MARGIN && y <= b.y + b.h + BOX_MARGIN) horizontal = true
+  }
+  return { vertical, horizontal }
+}
+
 export function isGhostRole(role: string): boolean {
   return role === 'ghost-sl' || role === 'ghost-tp'
 }
 
 // Ghosts are provisional: faint until hovered or dragged. Placed levels and
 // the position are full strength.
-export const GHOST_MIN_CONTRAST = 3
+export const GHOST_MIN_CONTRAST = 3.3
 const GHOST_ALPHA_FLOOR = 0.4
 const GHOST_ALPHA_CEIL = 0.85
 
@@ -60,7 +97,7 @@ export function ghostStroke(lineHex: string, bgHex: string): string {
   }
   return mixHex(bgHex, lineHex, GHOST_ALPHA_CEIL)
 }
-const GHOST_TEXT_ALPHA = 0.65
+const GHOST_TEXT_ALPHA = 0.85
 
 export const FONT_FAMILY = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
 // 12px: the type scale's secondary/table size (11 is reserved for caps micro-labels).
@@ -252,7 +289,6 @@ export function ensureOrderLabelOverlayRegistered(): void {
       }
       const { widths, xs } = layoutLabel(segments, bounding.width - shift)
       const ghost = isGhostRole(info.role)
-      const roleFill = info.role === 'sl' || info.role === 'tp'
       // Ghost: hairline in the role colour at reduced strength, hollow tag --
       // nothing about it reads as a live order. Hover/drag brings it to full.
       const border = ghost && !data.hover ? palette.ghost : palette.line
@@ -263,22 +299,46 @@ export function ensureOrderLabelOverlayRegistered(): void {
           key: 'line',
         },
       ]
+      // ONE frame for the whole label (R10/R11): an opaque surface with the role's
+      // border, then filled blocks inside it, separated by hairlines. The
+      // per-segment rects that follow draw no border of their own; they carry the
+      // hit-testing keys (`close` is the only one with its own click).
+      const total = widths.reduce((a, b) => a + b, 0)
+      const top = p.y - LABEL_HEIGHT / 2
+      recordLabelBox(overlay.id, { x: xs[0], y: top, w: total, h: LABEL_HEIGHT })
+      figures.push({
+        type: 'rect',
+        key: 'frame',
+        attrs: { x: xs[0], y: top, width: total, height: LABEL_HEIGHT },
+        styles: {
+          style: 'stroke_fill',
+          color: palette.surface,
+          borderColor: border,
+          borderSize: 1,
+          borderStyle: ghost ? 'dashed' : 'solid',
+          borderDashedValue: [3, 2],
+          borderRadius: 2,
+        },
+      })
       segments.forEach((seg, i) => {
-        const filled = seg.tone === 'tag' && roleFill
+        const tagBlock = seg.key === 'tag'
+        const blockFill = seg.key === 'qty' || seg.key === 'close'
+        const fill = tagBlock && !ghost ? palette.line : blockFill ? palette.block : null
+        // Inset by the frame's own 1px so the frame's border stays visible all round.
         figures.push({
           type: 'rect',
           key: seg.key,
-          attrs: { x: xs[i], y: p.y - LABEL_HEIGHT / 2, width: widths[i], height: LABEL_HEIGHT },
-          styles: {
-            style: 'stroke_fill',
-            color: filled ? palette.line : palette.surface,
-            borderColor: border,
-            borderSize: 1,
-            borderStyle: ghost ? 'dashed' : 'solid',
-            borderDashedValue: [3, 2],
-            borderRadius: 2,
-          },
+          attrs: { x: xs[i] + 1, y: top + 1, width: widths[i] - 2, height: LABEL_HEIGHT - 2 },
+          styles: { style: 'fill', color: fill ?? palette.surface },
         })
+        if (i > 0 && !(tagBlock && !ghost)) {
+          figures.push({
+            type: 'line',
+            ignoreEvent: true,
+            attrs: { coordinates: [{ x: xs[i], y: top + 1 }, { x: xs[i], y: top + LABEL_HEIGHT - 1 }] },
+            styles: { style: 'solid', size: 1, color: border },
+          })
+        }
         if (seg.key === 'grip') {
           // Two columns of three dots: "this can be dragged".
           const cx = xs[i] + widths[i] / 2
@@ -295,11 +355,12 @@ export function ensureOrderLabelOverlayRegistered(): void {
           }
           return
         }
-        // A ghost's tag is hollow, so its text takes the role colour (on a
-        // filled tag it takes the colour that reads on the fill).
-        // A ghost's whole label is faint (not just its border) until hovered or
-        // dragged, so the P&L it quotes never reads like a live stop's.
-        const base = seg.tone === 'tag' && ghost ? palette.line : toneColor(seg, palette)
+        // A filled tag takes the colour that reads on its fill; a ghost's tag is
+        // hollow, so its text takes the role colour. A ghost's whole label is
+        // faint until hovered or dragged, so the P&L it quotes never reads like a
+        // live stop's.
+        const filledTag = tagBlock && !ghost
+        const base = tagBlock && ghost ? palette.line : filledTag ? palette.onRole : toneColor(seg, palette)
         const color = ghost && !data.hover && seg.key !== 'hint' ? hexToRgba(base, GHOST_TEXT_ALPHA) : base
         figures.push({
           type: 'text',

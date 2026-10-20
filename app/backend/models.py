@@ -685,6 +685,36 @@ class CompareResult(BaseModel):
     engine_convention: int = 1
 
 
+class CompareEstimate(BaseModel):
+    """What a compare would cost, before it starts (G11b): the window it covers and how long the
+    engine is expected to take, from the speed measured on this machine (a default until one run
+    has been timed)."""
+    window_days: float
+    window_bars: int
+    variants: int
+    total_bars: int                           # window_bars x variants: what the progress bar counts
+    est_seconds: float
+    basis: str                                # "measured" | "default"
+    max_days: int
+
+
+class CompareJob(BaseModel):
+    """A compare running in the background. `fraction` counts bars fed to the engine over all variants."""
+    id: str
+    session_id: str
+    status: str                               # running | done | cancelled | failed
+    variants: int
+    run_index: int                            # 0-based variant being run (== variants once done)
+    run_label: Optional[str] = None
+    bars_done: int
+    bars_total: int
+    fraction: float
+    elapsed_seconds: float
+    eta_seconds: Optional[float] = None       # None until there is enough progress to say
+    compare_id: Optional[str] = None          # the stored result, once done
+    error: Optional[str] = None
+
+
 class SetAutopilotRequest(BaseModel):
     enabled: bool
     # Required to turn it on (the first time, or to start a fresh snapshot after a stop).

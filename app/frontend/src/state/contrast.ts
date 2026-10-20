@@ -10,6 +10,9 @@
 // which are canvas fills against the chart background, not text).
 export const MIN_TEXT_CONTRAST = 4.5
 export const MIN_UI_CONTRAST = 3.0
+// What the chart asks of its candles against the chart background: the 3:1 floor plus a margin,
+// so the rendered pixels (over the session wash, anti-aliased) still measure 3:1 or better.
+export const CANDLE_CONTRAST = 3.4
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '')

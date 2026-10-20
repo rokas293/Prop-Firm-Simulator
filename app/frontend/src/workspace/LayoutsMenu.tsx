@@ -13,7 +13,7 @@ export interface LayoutsProps {
 }
 
 const GHOST =
-  'flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent'
+  'flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
 
 export default function LayoutsMenu({ layouts, onSave, onLoad, onDelete }: LayoutsProps) {
   const [open, setOpen] = useState(false)
@@ -72,7 +72,7 @@ export default function LayoutsMenu({ layouts, onSave, onLoad, onDelete }: Layou
                       setOpen(false)
                     }}
                     title="Load this layout"
-                    className="h-7 min-w-0 flex-1 truncate rounded px-1 text-left text-text hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    className="h-7 min-w-0 flex-1 truncate rounded px-1 text-left text-text hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                   >
                     {l.name}
                   </button>
@@ -80,7 +80,7 @@ export default function LayoutsMenu({ layouts, onSave, onLoad, onDelete }: Layou
                     type="button"
                     onClick={() => onDelete(l.id)}
                     aria-label={`Delete layout ${l.name}`}
-                    className="flex h-7 w-7 flex-none items-center justify-center rounded text-text-muted opacity-0 hover:bg-surface-2-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    className="flex h-7 w-7 flex-none items-center justify-center rounded text-text-muted opacity-0 hover:bg-surface-2-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                   >
                     <X size={14} aria-hidden />
                   </button>
@@ -106,7 +106,7 @@ export default function LayoutsMenu({ layouts, onSave, onLoad, onDelete }: Layou
             <button
               type="submit"
               disabled={!name.trim()}
-              className="h-7 flex-none rounded px-2 text-text-muted hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-7 flex-none rounded px-2 text-text-muted hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
             >
               Save
             </button>

@@ -93,7 +93,7 @@ function ScalperButton({ scalper }: { scalper: ScalperBarProps }) {
         aria-expanded={open}
         className={
           armed
-            ? 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-accent text-on-accent transition-colors hover:brightness-110 active:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+            ? 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-accent text-on-accent transition-colors hover:brightness-110 active:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg'
             : `${ICON_BUTTON} ${open ? 'bg-surface-2 text-text' : ''}`
         }
       >
@@ -186,7 +186,7 @@ export default function SessionBottomBar({
           onClick={onBuy}
           disabled={tradingDisabled}
           title={tradingDisabled ? disabledReason : 'Buy at market (Shift+B)'}
-          className="h-7 shrink-0 rounded bg-positive/15 px-3 text-xs text-positive-fg transition-colors hover:bg-positive/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-7 shrink-0 rounded bg-positive/15 px-3 text-xs text-positive-fg transition-colors hover:bg-positive/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
         >
           Buy
         </button>
@@ -195,7 +195,7 @@ export default function SessionBottomBar({
           onClick={onSell}
           disabled={tradingDisabled}
           title={tradingDisabled ? disabledReason : 'Sell at market (Shift+S)'}
-          className="h-7 shrink-0 rounded bg-negative/15 px-3 text-xs text-negative-fg transition-colors hover:bg-negative/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-7 shrink-0 rounded bg-negative/15 px-3 text-xs text-negative-fg transition-colors hover:bg-negative/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
         >
           Sell
         </button>
@@ -218,7 +218,7 @@ export default function SessionBottomBar({
         aria-label={panelOpen ? 'Trade panel: drag to resize, click to close' : 'Trade panel: click to open, drag up to resize'}
         aria-expanded={panelOpen}
         title="Positions, orders and history: click to toggle, drag up to resize"
-        className="flex h-7 w-16 flex-none cursor-row-resize touch-none items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        className="flex h-7 w-16 flex-none cursor-row-resize touch-none items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
       >
         <GripHorizontal size={16} aria-hidden />
       </button>
@@ -229,7 +229,7 @@ export default function SessionBottomBar({
           onClick={onAnalytics}
           aria-label="Analytics"
           title="Open this session's analytics: stats, equity, Monte Carlo, prop-firm result"
-          className="flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
         >
           <BarChart3 size={14} aria-hidden />
           <span className="hidden xl:inline">Analytics</span>
@@ -243,7 +243,7 @@ export default function SessionBottomBar({
             aria-label="Prop Rules"
             data-prop-rules-toggle
             title="Prop rules and Combine status"
-            className={`flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
               propRules.open ? 'bg-surface-2 text-text' : 'text-text-muted hover:bg-surface-2 hover:text-text'
             }`}
           >

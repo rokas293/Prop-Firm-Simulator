@@ -403,7 +403,7 @@ export default function TradeListPanel() {
         {selectedManualTrade?.session_id && selectedManualTrade.session_trade_id != null && (
           <button
             onClick={() => openJournalTrade(selectedManualTrade.session_id!, selectedManualTrade.session_trade_id!)}
-            className="h-7 flex-none whitespace-nowrap rounded px-2 text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="h-7 flex-none whitespace-nowrap rounded px-2 text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             title="Open this trade's notes, tags and screenshots in its session's journal"
           >
             Open in journal

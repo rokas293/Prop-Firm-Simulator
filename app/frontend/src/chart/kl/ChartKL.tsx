@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { dispose, init, type Chart, type KLineData, type OverlayCreate } from 'klinecharts'
 import { fetchBarsInWorker } from '../../workers/barsWorkerClient'
 import { findInstrument, pricePrecisionFromTick, tfToPeriod, tfToSeconds } from './instruments'
@@ -77,14 +77,14 @@ import {
 } from './positionToolOverlay'
 import { moveToolLevel, type PositionToolLevels, type ToolHandle, type ToolSizing } from '../positionTool'
 import type { ContractSpec } from '../simBroker'
-import { KL_ORDER_LABEL, ensureOrderLabelOverlayRegistered, ghostStroke, isGhostRole, type OrderLabelData, type OrderLabelPalette } from './orderLabelOverlay'
+import { KL_ORDER_LABEL, crosshairHits, ensureOrderLabelOverlayRegistered, forgetLabelBoxes, ghostStroke, isGhostRole, type OrderLabelData, type OrderLabelPalette } from './orderLabelOverlay'
 import { roundToTick, type OrderLineInfo, type OrderLineRole } from '../orderEntry'
 import { fmtPrice } from '../../format'
 import { useKLDrawingStore, overlaysForInstrument, drawingLayers } from '../../state/klDrawingStore'
 import { styleFromOverlayStyles, styleToOverlayStyles } from './drawingStyleTemplates'
 import { KL_HEIKIN_ASHI, ensureHeikinAshiRegistered, setHeikinAshiColors } from './heikinAshi'
 import { KL_DEFAULT_INDICATOR_LINES, ON_ACCENT_DARK, ON_ACCENT_LIGHT, useThemeStore, useThemeBase, type ThemeColors, type ThemeBase } from '../../state/themeStore'
-import { MIN_TEXT_CONTRAST, ensureContrast, ensureTextVariant, pickOnAccent } from '../../state/contrast'
+import { CANDLE_CONTRAST, MIN_TEXT_CONTRAST, MIN_UI_CONTRAST, ensureContrast, ensureTextVariant, mixHex, pickOnAccent } from '../../state/contrast'
 import { useIndicatorStore, type ColorableIndicatorKey, type IndicatorPrefs } from '../../state/indicatorStore'
 import type { Bar, DecisionRecord, IndicatorPoint, NewsEvent, TradeRecord } from '../../api/types'
 
@@ -636,8 +636,20 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
 ) {
   const drawingScopeRef = useRef(drawingScope)
   drawingScopeRef.current = drawingScope
-  const colors = useThemeStore((s) => s.colors)
+  const themeColors = useThemeStore((s) => s.colors)
   const base = useThemeBase()
+  // The candles are graphical objects on the chart background: nudged to 3:1 plus a margin
+  // (the session wash and anti-aliasing move a rendered pixel a few hundredths off the
+  // token). A no-op on dark, where the stock green and red already clear it; they do not
+  // on the light background.
+  const colors = useMemo(
+    () => ({
+      ...themeColors,
+      upCandle: ensureContrast(themeColors.upCandle, base.bg, CANDLE_CONTRAST),
+      downCandle: ensureContrast(themeColors.downCandle, base.bg, CANDLE_CONTRAST),
+    }),
+    [themeColors, base.bg],
+  )
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null)
   // REPLICA_AUDIT.md Top 10 #7 -- Alt+drag measure, TradingView's own
   // ephemeral ruler gesture: no arming step (unlike the pre-existing
@@ -958,7 +970,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
       // showExit:true, so this is the same code path either way.
       const views = viewsForChart(tradesRef.current)
       const selectedView = selectedTradeRef.current ? (viewsForChart([selectedTradeRef.current])[0] ?? null) : null
-      const entryExit = buildEntryExitOverlays(views, selectedTradeRef.current?.trade_id ?? null, colorsRef.current)
+      const entryExit = buildEntryExitOverlays(views, selectedTradeRef.current?.trade_id ?? null, colorsRef.current, baseRef.current.text)
       // trade_id 0 is the open-position sentinel (openPositionAsTradeRecord's
       // own comment) -- while the F4 draggable editor below is active for it,
       // its SL/TP come from THAT overlay group instead, so the locked lines
@@ -1679,6 +1691,21 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     // against the same bounds buildTradeBracketOverlays just drew.
     const handleCrosshairChange = (data?: unknown) => {
       const crosshair = data as { x?: number; y?: number; paneId?: string } | undefined
+      // Neither crosshair line may cross a label (klinecharts draws the crosshair
+      // after every overlay, so a label cannot cover it): hide the line while it would.
+      if (crosshair && crosshair.x !== undefined && crosshair.y !== undefined) {
+        // Footprints of labels that no longer exist must not keep hiding the crosshair.
+        const live = new Set(chart.getOverlays().map((o) => o.id))
+        forgetLabelBoxes((id) => live.has(id) || live.has(id.slice(0, id.lastIndexOf(':'))))
+        const hit = crosshairHits(crosshair.x, crosshair.paneId === 'candle_pane' ? crosshair.y : Number.NEGATIVE_INFINITY)
+        if (hit.vertical !== labelHitRef.current.vertical || hit.horizontal !== labelHitRef.current.horizontal) {
+          labelHitRef.current = hit
+          syncCrosshairForOrderLines()
+        }
+      } else if (labelHitRef.current.vertical || labelHitRef.current.horizontal) {
+        labelHitRef.current = { vertical: false, horizontal: false }
+        syncCrosshairForOrderLines()
+      }
       if (!crosshair || crosshair.x === undefined || crosshair.y === undefined) {
         setTooltip(null)
         return
@@ -2241,9 +2268,10 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   // hidden: they run through the label and their tag (the raw pointer price)
   // covers the line's own tick-snapped one. The level's own tag is the readout.
   const positionToolHoverRef = useRef(false)
+  const labelHitRef = useRef({ vertical: false, horizontal: false })
   const syncCrosshairForOrderLines = () => {
     const over = hoveredOrderLineRef.current !== null || draggingOrderLineRef.current !== null || positionToolHoverRef.current
-    chartRef.current?.setStyles({ crosshair: { horizontal: { show: !over } } })
+    chartRef.current?.setStyles({ crosshair: { horizontal: { show: !over && !labelHitRef.current.horizontal }, vertical: { show: !labelHitRef.current.vertical } } })
   }
   const setOrderLineCursor = (kind: 'ns-resize' | 'pointer' | null) => {
     const el = containerRef.current
@@ -2255,10 +2283,14 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   const orderLinePalette = (role: OrderLineRole): OrderLabelPalette => {
     const c = colorsRef.current
     const b = baseRef.current
-    const line = role === 'ghost-sl' || role === 'sl' ? b.warning : role === 'ghost-tp' || role === 'tp' ? c.positive : c.accent
+    const raw = role === 'ghost-sl' || role === 'sl' ? b.warning : role === 'ghost-tp' || role === 'tp' ? c.positive : c.accent
+    // A label's frame and tag are graphics on the surface: 3:1 there (a no-op on dark; the light
+    // theme's stock green / accent need darkening).
+    const line = ensureContrast(raw, b.surface, MIN_UI_CONTRAST)
     return {
       line,
       surface: b.surface,
+      block: mixHex(b.surface, b.text, 0.12),
       text: b.text,
       textMuted: b.textMuted,
       positive: ensureTextVariant(c.positive, b.surface),
@@ -3006,6 +3038,15 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
                   : []
               return extra.length > 0 ? [...extra, { separator: true } as const] : []
             })(),
+            // R5's "Copy price": the clicked level as plain digits (no thousands separators).
+            ...(contextMenu.price !== null
+              ? (() => {
+                  // The same tick-snapped level the order items above quote.
+                  const tick = findInstrument(instrument ?? '')?.tickSize
+                  const text = fmtPrice(tick ? roundToTick(contextMenu.price, tick) : contextMenu.price, instrument ?? '')
+                  return [{ label: `Copy price ${text}`, onSelect: () => void navigator.clipboard?.writeText(text.replace(/,/g, '')) }]
+                })()
+              : []),
             { label: 'Reset chart view', onSelect: resetView },
             { separator: true },
             { label: 'Remove all drawings', onSelect: removeAllDrawings, disabled: drawingCount() === 0, destructive: true },

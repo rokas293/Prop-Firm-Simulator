@@ -52,7 +52,7 @@ export function FirstRunGuide() {
       <button
         type="button"
         onClick={openTour}
-        className="-ml-2 h-7 self-start rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        className="-ml-2 h-7 self-start rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
       >
         How this works
       </button>
@@ -64,7 +64,7 @@ export function FirstRunGuide() {
         <h2 className="text-base font-medium text-text">How this works</h2>
         <button
           onClick={dismiss}
-          className="h-7 rounded px-2 text-xs text-text-muted hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="h-7 rounded px-2 text-xs text-text-muted hover:bg-surface-2 hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
         >
           Got it
         </button>

@@ -8,7 +8,7 @@
 // adds, subtracts or compares a dollar amount; it formats and draws what it was
 // given. Replaces the G1 popover.
 import { useRef } from 'react'
-import { Check, X } from 'lucide-react'
+import { Ban, Check, X } from 'lucide-react'
 import { usePropRulesStatus } from '../api/hooks'
 import type { PropProgress, PropRulesStatus } from '../api/types'
 import { useModalFocus } from '../components/useModalFocus'
@@ -62,11 +62,11 @@ export function ProgressCard({
               style={{ width: `${Math.round(Math.min(1, Math.max(0, progress.fraction)) * 1000) / 10}%` }}
             />
           </div>
-          <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+          <div className="flex flex-col gap-1 text-xs tabular-nums">
             <span className="text-text" data-testid="left">
               {fmtUsd(progress.left)} <span className="text-text-muted">left</span>
             </span>
-            {note && <span className="truncate text-text-muted">{note}</span>}
+            {note && <span className="text-text-muted">{note}</span>}
           </div>
         </>
       )}
@@ -131,7 +131,7 @@ export default function PropRulesModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-7 w-7 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
           >
             <X size={16} aria-hidden />
           </button>
@@ -196,14 +196,10 @@ export default function PropRulesModal({
                           <span className="text-text">{r.label}</span>
                           {r.on && <span className="text-[11px] text-text-muted">{r.detail}</span>}
                         </span>
-                        <span className="flex shrink-0 items-center gap-1 text-text-muted">
-                          {r.on ? (
-                            <>
-                              <Check size={14} aria-hidden /> Enforced
-                            </>
-                          ) : (
-                            'Allowed'
-                          )}
+                        {/* An enforced restriction means the thing is NOT allowed. Icon plus text, never colour alone. */}
+                        <span className={`flex shrink-0 items-center gap-1 ${r.on ? 'text-text' : 'text-text-muted'}`}>
+                          {r.on ? <Ban size={14} aria-hidden /> : <Check size={14} aria-hidden />}
+                          {r.on ? 'Not allowed' : 'Allowed'}
                         </span>
                       </li>
                     ))}
@@ -217,7 +213,7 @@ export default function PropRulesModal({
             <button
               type="button"
               onClick={onOpenAnalytics}
-              className="-ml-2 h-7 rounded px-2 text-xs text-text transition-colors hover:bg-surface-2 active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="-ml-2 h-7 rounded px-2 text-xs text-text transition-colors hover:bg-surface-2 active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               Full result in Analytics
             </button>

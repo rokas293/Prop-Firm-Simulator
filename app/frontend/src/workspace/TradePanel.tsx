@@ -49,7 +49,7 @@ const THN = 'micro-label h-7 px-2 text-right font-medium'
 const TD = 'h-7 px-2 text-xs text-text'
 const TDN = 'num h-7 px-2 text-xs text-text'
 const ROW_ACTION =
-  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
+  'h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted'
 
 function sign(v: number): string {
   return v > 0 ? 'text-positive-fg' : v < 0 ? 'text-negative-fg' : 'text-text'
@@ -300,7 +300,7 @@ function HistoryTab({ trades, onOpenTrade }: { trades: readonly ManualTrade[]; o
                 }
               }}
               title="Open in the journal"
-              className="cursor-pointer hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="cursor-pointer hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               <td className={`${TDN} text-text-muted`}>{t.trade_id}</td>
               <td className={`${TD} tabular-nums text-text-muted`}>{fmtEtDateTime(t.exit_time)}</td>
@@ -402,7 +402,7 @@ export default function TradePanel({
             aria-selected={tab === t.id}
             aria-controls="trade-panel-body"
             onClick={() => onTabChange(t.id)}
-            className={`h-8 border-b-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`h-8 border-b-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
               tab === t.id ? 'border-accent text-text' : 'border-transparent text-text-muted hover:text-text'
             }`}
           >

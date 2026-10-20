@@ -48,7 +48,7 @@ export default function SessionCompleteCard({
   const pnl = overall?.net_pnl_usd ?? 0
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4">
+    <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-4">
       <div
         ref={ref}
         role="dialog"
@@ -97,21 +97,21 @@ export default function SessionCompleteCard({
           <button
             type="button"
             onClick={onDismiss}
-            className="h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="h-7 rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
           >
             Review chart
           </button>
           <button
             type="button"
             onClick={onJournal}
-            className="h-7 rounded px-2 text-xs text-text transition-colors hover:bg-surface-2-hover active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="h-7 rounded px-2 text-xs text-text transition-colors hover:bg-surface-2-hover active:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
           >
             Open journal
           </button>
           <button
             type="button"
             onClick={onAnalytics}
-            className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="h-7 rounded bg-accent px-3 text-xs text-on-accent transition-opacity hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg"
           >
             View analytics
           </button>

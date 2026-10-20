@@ -85,7 +85,7 @@
    "win_rate": 0.23529411764705882
   },
   "result": {
-   "consistency_passed": "False",
+   "consistency_passed": false,
    "fail_reason": null,
    "final_balance": 52460.25,
    "status": "incomplete",

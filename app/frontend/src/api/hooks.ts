@@ -351,12 +351,43 @@ export function useCompares(sessionId: string | null) {
   })
 }
 
-export function useRunCompare() {
+// What the compare would cost (window and expected time), asked while the editor is valid.
+export function useCompareEstimate(sessionId: string | null, body: CompareRequest | null) {
+  return useQuery({
+    queryKey: ['bt-session-compare-estimate', sessionId, body],
+    queryFn: () => api.estimateCompare(sessionId as string, body as CompareRequest),
+    enabled: sessionId !== null && body !== null,
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
+// The session's compare jobs, newest first. Polled while one is running.
+export function useCompareJobs(sessionId: string | null) {
+  return useQuery({
+    queryKey: ['bt-session-compare-jobs', sessionId],
+    queryFn: () => api.listCompareJobs(sessionId as string),
+    enabled: sessionId !== null,
+    refetchInterval: (query) => (query.state.data?.some((j) => j.status === 'running') ? 600 : false),
+  })
+}
+
+export function useStartCompare() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ sessionId, body }: { sessionId: string; body: CompareRequest }) => api.runCompare(sessionId, body),
-    onSuccess: (_result, { sessionId }) => {
-      void queryClient.invalidateQueries({ queryKey: ['bt-session-compares', sessionId] })
+    mutationFn: ({ sessionId, body }: { sessionId: string; body: CompareRequest }) => api.startCompare(sessionId, body),
+    onSuccess: (_job, { sessionId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['bt-session-compare-jobs', sessionId] })
+    },
+  })
+}
+
+export function useCancelCompare() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sessionId, jobId }: { sessionId: string; jobId: string }) => api.cancelCompareJob(sessionId, jobId),
+    onSuccess: (_job, { sessionId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['bt-session-compare-jobs', sessionId] })
     },
   })
 }

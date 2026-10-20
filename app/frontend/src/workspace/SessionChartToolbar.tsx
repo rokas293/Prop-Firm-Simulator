@@ -21,7 +21,7 @@ export const CHART_TYPES: { id: KLCandleType; label: string }[] = [
 ]
 
 const GHOST =
-  'flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent'
+  'flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
 
 function ChartTypeMenu({ value, onChange }: { value: KLCandleType; onChange: (t: KLCandleType) => void }) {
   const [open, setOpen] = useState(false)
@@ -158,7 +158,7 @@ function GoToMenu({ goTo }: { goTo: GoToProps }) {
                 goTo.onBackToCursor()
                 setOpen(false)
               }}
-              className="h-7 rounded px-2 text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="h-7 rounded px-2 text-text-muted transition-colors hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               Back to cursor
             </button>
@@ -166,7 +166,7 @@ function GoToMenu({ goTo }: { goTo: GoToProps }) {
               type="button"
               onClick={submit}
               disabled={unix === null}
-              className="h-7 rounded bg-accent px-3 text-on-accent transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100"
+              className="h-7 rounded bg-accent px-3 text-on-accent transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100"
             >
               Go
             </button>
@@ -237,7 +237,7 @@ export default function SessionChartToolbar({
               onClick={switchable ? () => onInstrumentChange?.(a) : undefined}
               aria-label={holding.includes(a) ? `${a}, has an open position or order` : a}
               title={on ? `${a} (on the chart)` : `Chart ${a} (the replay does not move)`}
-              className={`flex h-7 items-center gap-1 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default ${
+              className={`flex h-7 items-center gap-1 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-default ${
                 on ? 'bg-surface-2 text-text' : 'text-text-muted hover:bg-surface-2/50 hover:text-text'
               }`}
             >
@@ -262,7 +262,7 @@ export default function SessionChartToolbar({
             aria-pressed={tf.id === chartTimeframe}
             onClick={() => onChartTimeframeChange(tf.id)}
             title={tf.id === chartTimeframe ? `${tf.label} chart` : `Switch the chart to ${tf.label} (the replay does not move)`}
-            className={`h-7 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`h-7 rounded px-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
               tf.id === chartTimeframe ? 'bg-surface-2 text-text' : 'text-text-muted hover:bg-surface-2/50 hover:text-text'
             }`}
           >

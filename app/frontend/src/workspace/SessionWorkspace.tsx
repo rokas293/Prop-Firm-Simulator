@@ -478,6 +478,10 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   // G8: the pass / fail screen of a prop session, dismissed per session; "Try again" is its own dialog.
   const [outcomeDismissedFor, setOutcomeDismissedFor] = useState<string | null>(null)
   const [tryAgainOpen, setTryAgainOpen] = useState(false)
+
+  // The pass / fail card is up: nothing opens over it (the Autopilot popover waits until it is dismissed).
+  const propOutcomeShown =
+    !!propStats?.result && (propStats.result.status === 'passed' || propStats.result.status === 'failed') && outcomeDismissedFor !== session?.id && !tryAgainOpen
   // FXR_SPEC.md phase F6: "Open in journal" from the analytics workspace
   // lands here with one trade to show -- opens the drawer on it, once.
   const selectRun = useUiStore((s) => s.selectRun)
@@ -2478,6 +2482,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
             configs: autopilotConfigs ?? [],
             busy: setAutopilot.isPending,
             error: autopilotError,
+            outcomeShown: propOutcomeShown,
             blockedReason: session.status === 'archived' ? 'This session is archived.' : undefined,
             decisions: {
               show: prefs.showDecisions,
@@ -2659,7 +2664,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
               type="button"
               onClick={() => klChartRef.current?.scrollToLatest()}
               title="The chart is parked on a past date; the replay has not moved. Show the cursor again."
-              className="absolute bottom-10 right-20 z-10 h-7 rounded bg-surface-2 px-3 text-xs text-text-muted transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="absolute bottom-10 right-20 z-10 h-7 rounded bg-surface-2 px-3 text-xs text-text-muted transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               Back to cursor
             </button>
@@ -2682,7 +2687,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
                   <button
                     onClick={() => setOrderNotice(null)}
                     aria-label="Dismiss"
-                    className="h-7 w-7 shrink-0 rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    className="h-7 w-7 shrink-0 rounded text-text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
                   >
                     &times;
                   </button>
@@ -2690,7 +2695,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
               )}
             </div>
           )}
-          {propStats?.result && (propStats.result.status === 'passed' || propStats.result.status === 'failed') && outcomeDismissedFor !== session.id && !tryAgainOpen && (
+          {propOutcomeShown && propStats?.result && (
             <PropOutcomeScreen
               name={sessionDisplayName(session, fmtEtLongDate)}
               result={propStats.result}
@@ -2782,6 +2787,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
                 setOrderDialogOpen(false)
               }}
               onClose={() => setOrderDialogOpen(false)}
+              draftKey={session.id}
             />
           )
         })()}

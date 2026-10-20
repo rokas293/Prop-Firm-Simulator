@@ -103,7 +103,7 @@ export default function DrawingStylePopover({
             aria-label={`Set color ${hex}`}
             onClick={() => onPickColor(hex)}
             style={{ background: hex }}
-            className="h-5 w-5 rounded-full border border-border hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="h-5 w-5 rounded-full border border-border hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
           />
         ))}
         <label className="relative h-5 w-5 cursor-pointer overflow-hidden rounded-full border border-border">
@@ -122,7 +122,7 @@ export default function DrawingStylePopover({
             key={w}
             aria-label={`${w}px`}
             onClick={() => onPickWidth(w)}
-            className="flex h-6 flex-1 items-center justify-center rounded bg-surface hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-6 flex-1 items-center justify-center rounded bg-surface hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
           >
             <span className="w-4 rounded-full bg-text-muted" style={{ height: w }} />
           </button>
@@ -139,7 +139,7 @@ export default function DrawingStylePopover({
               <button
                 onClick={() => onApplyTemplate(t.style)}
                 title="Apply to this drawing"
-                className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded px-1 text-left text-text hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded px-1 text-left text-text hover:bg-surface-2-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
               >
                 <span className="h-3 w-3 flex-none rounded-full border border-border" style={{ background: t.style.color }} />
                 <span className="truncate">{t.name}</span>
@@ -148,7 +148,7 @@ export default function DrawingStylePopover({
                 onClick={() => useKLDrawingStore.getState().setNewDrawingTemplateId(newTemplateId === t.id ? null : t.id)}
                 aria-pressed={newTemplateId === t.id}
                 title="Use this style for new drawings"
-                className={`h-7 flex-none rounded px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+                className={`h-7 flex-none rounded px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg ${
                   newTemplateId === t.id ? 'bg-surface text-text' : 'text-text-muted hover:bg-surface-2-hover hover:text-text'
                 }`}
               >
@@ -157,7 +157,7 @@ export default function DrawingStylePopover({
               <button
                 onClick={() => useKLDrawingStore.getState().deleteStyleTemplate(t.id)}
                 aria-label={`Delete template ${t.name}`}
-                className="flex h-7 w-7 flex-none items-center justify-center rounded text-text-muted opacity-0 hover:bg-surface-2-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="flex h-7 w-7 flex-none items-center justify-center rounded text-text-muted opacity-0 hover:bg-surface-2-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg"
               >
                 <X size={14} aria-hidden />
               </button>
@@ -183,7 +183,7 @@ export default function DrawingStylePopover({
         <button
           type="submit"
           disabled={!templateName.trim()}
-          className="h-7 flex-none rounded px-2 text-xs text-text-muted hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-7 flex-none rounded px-2 text-xs text-text-muted hover:bg-surface-2-hover hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg disabled:cursor-not-allowed disabled:opacity-40"
         >
           Save
         </button>
