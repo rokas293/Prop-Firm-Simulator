@@ -25,7 +25,7 @@ import random
 import re
 import threading
 import uuid
-from functools import wraps
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import List, Optional
 
@@ -34,6 +34,7 @@ import pandas as pd
 from app.backend import models
 from app.backend.config import get_bt_sessions_dir
 from app.backend.services import bar_service, news_service, prop_presets
+from propbt.config import CAP_EPSILON, contract_weight, load_contracts
 
 # FXR_SPEC.md section 1: "scoped to MNQ + MES (expandable later)" -- this
 # platform's own restriction, independent of data.yaml's active symbols
@@ -293,9 +294,12 @@ def _account_from_request(req: models.CreateSessionRequest, assets: List[str]) -
     if rules is not None:
         _validate_rules(rules, req.starting_balance)
         max_contracts = rules.max_contracts
-        if max_contracts is not None and req.quick_quantity > max_contracts:
+        if max_contracts is not None and (
+            req.quick_quantity * _weight_of(assets[0], rules.micro_weight) > max_contracts + CAP_EPSILON
+        ):
+            cap_text = prop_presets.position_cap_text(max_contracts, rules.micro_weight).replace(", all instruments", "")
             raise InvalidSessionRequest(
-                f"quick_quantity {req.quick_quantity} exceeds the {_rules_label({'prop_ruleset': label})} position limit of {max_contracts} contracts"
+                f"quick_quantity {req.quick_quantity} exceeds the {_rules_label({'prop_ruleset': label})} position limit of {cap_text}"
             )
 
     commissions = _commissions_from_request(req, assets)
@@ -353,28 +357,62 @@ def _coupled_run(data: dict) -> Optional[dict]:
     return ap
 
 
-def reserved_contracts(data: dict) -> int:
-    """Contracts the bot's run holds back from the manual book (plan B1): the largest position
-    an enabled leg can place, or the open bot position until it closes. 0 without a coupled run."""
+def reserved_contracts(data: dict) -> float:
+    """Cap weight (mini-equivalents; a plain contract count on a rule set whose micro weighs 1.0) the
+    bot's run holds back from the manual book (plan B1): the largest position an enabled leg can
+    place, or the open bot position until it closes. 0 without a coupled run. A run stored before R2
+    has no `reserved_weight`; its rules weigh a micro at 1.0, so its contract count is the weight."""
     ap = _coupled_run(data)
-    return int(ap.get("reserved_contracts", 0)) if ap else 0
+    return float(ap.get("reserved_weight", ap.get("reserved_contracts", 0))) if ap else 0.0
 
 
-def _check_cap(data: dict, contracts: int, what: str, *, manual: bool = True) -> None:
-    """`manual`: a placement by the human, which may use only what the bot has not reserved.
+@lru_cache(maxsize=1)
+def _specs():
+    return load_contracts()
+
+
+def _weight_of(symbol: str, micro_weight: float) -> float:
+    """What one contract of `symbol` counts for against the position cap (propbt.config.contract_weight)."""
+    return contract_weight(_specs()[symbol], micro_weight)
+
+
+def _micro_weight(data: dict) -> float:
+    """The account's micro weight: 0.1 on a session created under the R2 Topstep preset, 1.0 (a plain
+    count of contracts) on a custom rule set or any session saved before R2."""
+    return float(((data["account"].get("prop_rules") or {}).get("micro_weight")) or 1.0)
+
+
+def _cap_weight(data: dict, symbol: str, contracts: float) -> float:
+    return contracts * _weight_of(symbol, _micro_weight(data))
+
+
+def _check_cap(data: dict, weight: float, what: str, *, contracts: float, manual: bool = True) -> None:
+    """`weight`: what `contracts` count for against the cap (`_cap_weight`; across instruments, their
+    sum). `manual`: a placement by the human, which may use only what the bot has not reserved.
     A journaled exit of an already-held position is judged against the whole account's cap."""
     cap = _contract_cap(data)
     if cap is None:
         return
-    reserved = reserved_contracts(data) if manual else 0
-    room = max(0, cap - reserved)
-    if contracts > room:
+    reserved = reserved_contracts(data) if manual else 0.0
+    room = max(0.0, cap - reserved)
+    if weight > room + CAP_EPSILON:
+        mw = _micro_weight(data)
+
+        def text(w):
+            return prop_presets.position_cap_text(w, mw).replace(", all instruments", "")
+
+        if mw < 1:   # say it in micros, the unit the platform trades: "reserves 1 micro of the 50 micros"
+            n = round(reserved / mw, 6)
+            reserved_text, cap_text = f"{n:g} micro{'' if n == 1 else 's'}", f"{cap / mw:g} micros"
+        else:
+            reserved_text, cap_text = f"{reserved:g}", f"{cap:g}"
         why = (
-            f" (Autopilot reserves {reserved} of the {cap} contracts for the bot)" if reserved and contracts <= cap else ""
+            f" (Autopilot reserves {reserved_text} of the {cap_text} for the bot)"
+            if reserved and weight <= cap + CAP_EPSILON else ""
         )
         raise InvalidSessionRequest(
-            f"{what} of {contracts} contracts would put the position over this session's "
-            f"{_rules_label(data['account'])} limit of {room if reserved else cap} contracts{why}"
+            f"{what} of {contracts:g} contracts would put the position over this session's "
+            f"{_rules_label(data['account'])} limit of {text(room if reserved else cap)}{why}"
         )
 
 
@@ -478,9 +516,10 @@ def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
     """The broker state a client wants saved, against the account's rules (G7).
 
     The position cap is ONE number for the whole account, counted across every
-    instrument -- Topstep gives a micro no discount, so 3 MNQ + 2 MES is 5
-    contracts (propbt/config/prop_rules.yaml, position_limit.max_open_contracts,
-    carried onto the session as account.max_contracts). The no-news restriction
+    instrument, in mini-equivalents (R2): Topstep's "5 minis or 50 micros" counts a micro as 0.1, so
+    3 MNQ + 2 MES is 0.5 of the 5.0 (propbt/config/prop_rules.yaml, position_limit, carried onto the
+    session as account.max_contracts and prop_rules.micro_weight; a session saved before R2 counts a
+    micro as a full contract). The no-news restriction
     refuses a position that was entered inside a high-impact event's window.
     """
     primary, assets = data["instrument"], data["assets"]
@@ -496,16 +535,19 @@ def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
         sym = o.instrument or primary
         if sym not in assets:
             raise InvalidSessionRequest(f"working order in {sym!r}, which is not one of the session's assets {assets}")
-        _check_cap(data, o.contracts, "working order")
+        _check_cap(data, _cap_weight(data, sym, o.contracts), "working order", contracts=o.contracts)
 
     _check_daily_lock(data, req)
     _check_lock_flat(data, req)
-    total = sum(p.contracts for p in req.positions)
+    total = sum(_cap_weight(data, p.instrument or primary, p.contracts) for p in req.positions)
     # A position the book already holds (open before Autopilot reserved room) is grandfathered:
     # the save may keep it, never grow past what the manual book may hold.
-    held = sum(int(p.get("contracts", 0)) for p in data.get("positions", []))
-    if total > held or not reserved_contracts(data):
-        _check_cap(data, total, "positions" if len(req.positions) > 1 else "position")
+    held = sum(
+        _cap_weight(data, p.get("instrument") or primary, int(p.get("contracts", 0))) for p in data.get("positions", [])
+    )
+    if total > held + CAP_EPSILON or not reserved_contracts(data):
+        _check_cap(data, total, "positions" if len(req.positions) > 1 else "position",
+                   contracts=sum(p.contracts for p in req.positions))
     if _coupled_run(data):
         from app.backend.services import account_book  # noqa: F401 -- the rule it documents
 
@@ -674,7 +716,9 @@ def create_session(req: models.CreateSessionRequest) -> models.BacktestSessionDe
         "settings": {"random_start": req.random_start},
         "discipline_lock": req.discipline_lock,
         "lock_floor_time": None,
-        "engine_convention": 2,     # R1: judged by the worst-point / 16:10 convention
+        # R1: judged by the worst-point / 16:10 convention. R2 (3): and the position cap in mini-equivalents
+        # (a session whose rules weigh a micro at 1.0 counts exactly as before).
+        "engine_convention": 3,
         "positions": [],
         "working_orders": [],
         "notes": None,
@@ -810,7 +854,7 @@ def update_session_settings(session_id: str, req: models.UpdateSessionSettingsRe
         qty = updates["quick_quantity"]
         if qty is None or qty < 1:
             raise InvalidSessionRequest("quick_quantity must be at least 1")
-        _check_cap(data, qty, "quick quantity")
+        _check_cap(data, _cap_weight(data, data["instrument"], qty), "quick quantity", contracts=qty)
         data["quick_quantity"] = qty
     if "name" in updates:
         data["name"] = (updates["name"] or "").strip() or None
@@ -896,7 +940,7 @@ def record_trade(session_id: str, req: models.CreateManualTradeRequest) -> model
         raise InvalidSessionRequest(f"side must be 'long' or 'short', got {req.side!r}")
 
     size = req.initial_contracts if req.initial_contracts is not None else req.size_contracts
-    _check_cap(data, size, "trade", manual=False)
+    _check_cap(data, _cap_weight(data, req.instrument, size), "trade", contracts=size, manual=False)
 
     existing = _read_trades(session_id)
     if _coupled_run(data):

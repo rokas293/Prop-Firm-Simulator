@@ -53,8 +53,16 @@ very differently from the micros.)
 
 ## Topstep $50k Combine rules (model these exactly)
 
-Verified 2026 rules — put them in a single `PropRules` config object, all
-values overridable:
+Rules as of **R2 (rules_version 3, checked 2026-10-22 against Topstep's own help center)** — a single
+`PropRules` config object (`propbt/config/prop_rules.yaml`), all values overridable. The earlier values
+(R1, rules_version 2) are frozen in `prop_rules_r1.yaml`: they had the cap and the consistency line wrong
+(below), and old sessions, Autopilot runs and the R1 golden reference keep being judged by them. Sources
+(re-verify there before trusting any of it for real money):
+
+- *Trading Combine Parameters* — https://help.topstep.com/en/articles/8284197-trading-combine-parameters
+- *Consistency at Topstep* — https://help.topstep.com/en/articles/8284208-consistency-at-topstep
+- *Daily Loss Limit in the Trading Combine and Express Funded Account* —
+  https://help.topstep.com/en/articles/10490293-daily-loss-limit-in-the-trading-combine-and-express-funded-account
 
 - **Profit target:** +$3,000 cumulative (account balance reaches $53,000).
 - **Maximum Loss Limit (trailing drawdown):** starts at $2,000 below start
@@ -68,18 +76,31 @@ values overridable:
 - **Daily Loss Limit:** $1,000. If the day's drawdown from that day's
   starting balance reaches −$1,000, the account is **locked for the rest
   of that day** (flatten and stop trading). This does NOT fail the
-  Combine — it just ends the day.
-- **Consistency rule:** the single best trading day must be **≤ 50%** of
-  total profit at the moment the target is hit. Check this when the
-  target is reached; if violated, the attempt is "target hit but not
-  consistency-passed" (track separately).
-- **Position limit:** **5 contracts total** for the $50k account.
-  Important: Topstep (unlike Apex) does NOT give micros a 10:1 discount —
-  **1 micro counts as 1 contract**. So 5 MES or 5 MNQ micros maxes you
-  out, and each ZN counts as 1 of the 5. Model the limit as a flat count
-  of open contracts across all instruments, capped at 5 (configurable).
-  Verify on Topstep's official Combine Parameters page before real use —
-  public sources disagree on the micro count.
+  Combine — it just ends the day. Topstep: "The Daily Loss Limit (DLL) is
+  **optional** in the Trading Combine®" and "Triggering it is not a rule
+  violation — it's a forced break for the rest of that session" (positions
+  closed, orders cancelled, no new trades until 5 PM CT). R2 models that
+  choice: `daily_loss_limit.enabled` in `prop_rules.yaml` (default `true`,
+  the stricter research setting); `false` loads as no daily lock at all.
+- **Consistency rule (R2: 55%, no rounding):** Topstep: "Your single best day of profit must stay at
+  or below **55%** of your Profit Target", with the formula "Best Day ÷ 0.55 = Total Profit Needed" and
+  "It is not rounded, and there is no buffer" (the old 50% target had a quiet buffer). The page's rule
+  text says *Profit Target* but its formula and worked example divide by *total profit*; the engine
+  implements the formula: **best day ≤ 0.55 × total profit**, so the target effectively rises with
+  the best day (a $1,800 best day needs $1,800 ÷ 0.55 = $3,273, not $3,000). Checked once the
+  profit target is reached and re-checked on every later bar (more profit can dilute an early big day).
+  The best day **locks at 3:10 PM CT** (= 16:10 ET, `holding.flat_by_et`): with every position flat by
+  then and no entries until the reopen, a trading day's realized P&L cannot change after that moment,
+  so the tracker's per-trading-day best day is the same number. R1 had 50%.
+- **Position limit (R2: 5 minis OR 50 micros, summed across instruments):** Topstep's $50K Combine
+  allows "5 minis or 50 micros" and "Micros and minis count at a **10:1** ratio". R1 modelled "5
+  contracts, a micro counts as 1" (Topstep does not do that), which would have capped a micro
+  strategy at one tenth of its real size. The cap is now in **mini-equivalents**
+  (`position_limit.max_mini_equivalents: 5.0`, `micro_weight: 0.1`): a full-size contract (a mini, ZN)
+  weighs 1.0, a micro 0.1, and the open weights of all instruments add up — 30 MNQ + 20 MES = 5.0 is at
+  the cap, 51 micros is over it. Comparisons use a 1e-9 tolerance (50 × 0.1 is 5.000000000000003 in
+  floats). The weight applies under engine convention v3 only (below). A custom rule set keeps
+  `micro_weight` 1.0, a plain count of contracts.
 - **Trading day boundary** (critical — governs daily loss reset AND the
   EOD balance for the MLL trail): the Topstep/CME trading day runs
   **18:00 ET → 17:00 ET** next day (5:00 PM CT reset), with the
@@ -111,6 +132,15 @@ values overridable:
   session recorded under it keeps reproducing; it is recorded as `engine_convention` on bundles,
   sessions, Autopilot runs and compare results (absent = 1), and every side-by-side view warns when
   two versions are shown together.
+- **Engine convention v3 (R2)** (default): v2 plus the position cap in mini-equivalents. The other R2
+  rule changes (55% consistency, the optional daily loss limit) are *rule values*, which a stored
+  session carries with itself, so they do not need the convention; the cap weight is engine behaviour,
+  so v1/v2 runs keep counting contracts. The reference outputs are kept: `tests/fixtures/engine_golden_g10_v1/`
+  (pre-R1), `engine_golden_g10_r1/` (R1: v2 + `prop_rules_r1.yaml`, still reproduced exactly by the
+  engine) and `engine_golden_g10/` (R2: v3 + the live yaml), each with a `PROVENANCE.md`.
+  **A pass rate, fail reason or trade count recorded before R2 is not comparable with one after it**
+  (it can only have been *more* conservative on consistency and cap). `reports/R2/` records how every R1
+  headline result moved.
 - **Commissions:** round-turn per contract, configurable **per
   instrument** (micros ~$0.75–$1.30 round-turn; **ZN is a full-size
   contract with its own, higher round-turn — give it a separate config

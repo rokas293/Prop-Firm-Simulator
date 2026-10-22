@@ -25,16 +25,21 @@ class UnknownPreset(ValueError):
     pass
 
 
-def _topstep_rules(cfg: PropRulesConfig, *, holding: bool) -> models.PropRules:
-    flat_by = load_flat_by_et()
+R1_RULES_FILE = "prop_rules_r1.yaml"   # the frozen rule set a session saved before R2 was judged by
+
+
+def _topstep_rules(cfg: PropRulesConfig, *, holding: bool, rules_file: str = "prop_rules.yaml") -> models.PropRules:
+    flat_by = load_flat_by_et(rules_file)
     return models.PropRules(
         profit_target=cfg.profit_target,
         max_loss_type="eod_trailing",
         max_loss=cfg.mll_initial_offset,
         max_loss_locks_at_start=True,
         daily_loss_limit=cfg.daily_loss_limit,
-        consistency_pct=None if cfg.consistency_max_pct is None else cfg.consistency_max_pct * 100,
+        # round(): 0.55 * 100 is 55.00000000000001, and the tracker divides this by 100 again
+        consistency_pct=None if cfg.consistency_max_pct is None else round(cfg.consistency_max_pct * 100, 9),
         max_contracts=cfg.max_open_contracts,
+        micro_weight=cfg.micro_weight,
         # G10c: the faithful preset is flat by the close Topstep requires (prop_rules.yaml
         # `holding.flat_by_et`). `no_weekend` stays off: flat every trading day already covers it.
         no_overnight=bool(holding and flat_by),
@@ -45,8 +50,16 @@ def _topstep_rules(cfg: PropRulesConfig, *, holding: bool) -> models.PropRules:
 def legacy_topstep_rules() -> models.PropRules:
     """What the "Topstep 50k" preset was before G10c: the same numbers, no holding restriction
     (close_time at its 16:00 default, off). Sessions saved before then are judged by exactly
-    this, so the legacy migration maps onto it rather than onto the current preset."""
-    return _topstep_rules(load_prop_rules(), holding=False)
+    this, so the legacy migration maps onto it rather than onto the current preset. R2: "the same
+    numbers" are the frozen R1 ones (`prop_rules_r1.yaml`: 5 contracts flat, consistency 50%) -- a session
+    saved before R2 keeps being judged by the rules it was played under."""
+    return _topstep_rules(load_prop_rules(R1_RULES_FILE), holding=False, rules_file=R1_RULES_FILE)
+
+
+def r1_topstep_rules() -> models.PropRules:
+    """What the "Topstep 50k" preset was through R1 (the R1 numbers plus the 16:10 holding rule): the
+    rules of every Topstep session created between G10c and R2."""
+    return _topstep_rules(load_prop_rules(R1_RULES_FILE), holding=True, rules_file=R1_RULES_FILE)
 
 
 def topstep_50k() -> models.PropPreset:
@@ -86,7 +99,9 @@ def label_for(rules: models.PropRules, starting_balance: float) -> str:
             return p.id
         # The Topstep numbers a session saved before G10c was judged by (no holding rule) are
         # still "Topstep 50k": the id names the numbers, the restrictions are listed beside it.
-        if p.id == TOPSTEP_50K and rules == legacy_topstep_rules() and starting_balance == p.starting_balance:
+        if p.id == TOPSTEP_50K and starting_balance == p.starting_balance and rules in (
+            legacy_topstep_rules(), r1_topstep_rules(),
+        ):
             return p.id
     return CUSTOM
 
@@ -108,6 +123,7 @@ def engine_config(
         daily_loss_limit=rules.daily_loss_limit,
         consistency_max_pct=None if rules.consistency_pct is None else rules.consistency_pct / 100,
         max_open_contracts=rules.max_contracts,
+        micro_weight=rules.micro_weight,
         commissions=dict(commissions or {}),
         mll_type=rules.max_loss_type,
         # G10c: the engine enforces the account's holding / news restrictions too (the
@@ -147,6 +163,16 @@ def _usd(v: float) -> str:
     return f"${v:,.0f}" if float(v).is_integer() else f"${v:,.2f}"
 
 
+def position_cap_text(cap: Optional[float], micro_weight: float) -> str:
+    """The cap as the rules table and the error messages say it: Topstep's "5 minis or 50 micros" when a
+    micro weighs less than a contract, else a plain count."""
+    if cap is None:
+        return "None"
+    if micro_weight < 1:
+        return f"{cap:g} minis or {cap / micro_weight:g} micros, all instruments"
+    return f"{cap:g} contracts, all instruments"
+
+
 def rules_rows(cfg: PropRulesConfig, rules: models.PropRules) -> List[models.PropRuleRow]:
     """The rules table, read from the tracker's own config (`cfg`), so the
     modal shows exactly the numbers the verdict is judged by."""
@@ -166,7 +192,7 @@ def rules_rows(cfg: PropRulesConfig, rules: models.PropRules) -> List[models.Pro
         ),
         models.PropRuleRow(
             key="position_cap", label="Position cap",
-            value="None" if cfg.max_open_contracts is None else f"{cfg.max_open_contracts} contracts, all instruments",
+            value=position_cap_text(cfg.max_open_contracts, cfg.micro_weight),
         ),
     ]
 

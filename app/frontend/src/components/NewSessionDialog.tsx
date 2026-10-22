@@ -201,7 +201,7 @@ function OptionalRule({
   onToggle: (v: boolean) => void
   value: string
   onValue: (v: string) => void
-  unit: '$' | '%' | 'contracts'
+  unit: '$' | '%' | 'contracts' | 'minis'
   error?: string
 }) {
   return (
@@ -620,7 +620,7 @@ export default function NewSessionDialog({ open, onClose }: { open: boolean; onC
                     <div className="grid grid-cols-3 gap-4">
                       <OptionalRule id="dailyLoss" label="Max daily loss" on={draft.dailyLossOn} onToggle={(v) => patch({ dailyLossOn: v })} value={draft.dailyLoss} onValue={(v) => patch({ dailyLoss: v })} unit="$" error={errors.dailyLoss} />
                       <OptionalRule id="consistency" label="Consistency" on={draft.consistencyOn} onToggle={(v) => patch({ consistencyOn: v })} value={draft.consistency} onValue={(v) => patch({ consistency: v })} unit="%" error={errors.consistency} />
-                      <OptionalRule id="cap" label="Position cap" on={draft.capOn} onToggle={(v) => patch({ capOn: v })} value={draft.cap} onValue={(v) => patch({ cap: v })} unit="contracts" error={errors.cap} />
+                      <OptionalRule id="cap" label="Position cap" on={draft.capOn} onToggle={(v) => patch({ capOn: v })} value={draft.cap} onValue={(v) => patch({ cap: v })} unit={draft.microWeight < 1 ? 'minis' : 'contracts'} error={errors.cap} />
                     </div>
 
                     <div className="flex flex-col gap-3">

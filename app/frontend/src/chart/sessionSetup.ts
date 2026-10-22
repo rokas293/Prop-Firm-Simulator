@@ -5,6 +5,7 @@
 import type { CreateSessionRequest, InstrumentRange, MaxLossType, PropPreset, PropRules } from '../api/types'
 import { addDaysIso, addMonthsIso, etDayEndUnix, etWallTimeToUnix, fmtEtDate, fmtEtLongDate } from '../timeFormat'
 import { parseCloseTime } from './holdingRestrictions'
+import { accountCapContracts } from './positionCap'
 
 export const DEFAULT_START_TIME = '09:30' // ET: the New York open
 export const DEFAULT_RANDOM_LENGTH_DAYS = 7
@@ -122,6 +123,9 @@ export interface RuleDraft {
   consistency: string
   capOn: boolean
   cap: string
+  // What a micro counts for against the cap (1 = a plain count of contracts; Topstep 0.1). Not a field the
+  // builder edits: it travels with the rules the draft came from.
+  microWeight: number
   noOvernight: boolean
   noWeekend: boolean
   noNews: boolean
@@ -144,6 +148,7 @@ export function draftFromRules(r: PropRules): RuleDraft {
     consistency: num(r.consistency_pct ?? 50),
     capOn: r.max_contracts !== null,
     cap: num(r.max_contracts ?? 5),
+    microWeight: r.micro_weight ?? 1,
     noOvernight: r.no_overnight,
     noWeekend: r.no_weekend,
     noNews: r.no_news,
@@ -187,8 +192,9 @@ export function rulesFromDraft(d: RuleDraft, balance: number): { rules: PropRule
   let cap: number | null = null
   if (d.capOn) {
     const n = positive(d.cap)
-    if (n === null || !Number.isInteger(n)) errors.cap = 'Enter a whole number of contracts, or switch the cap off.'
-    else cap = n
+    if (n === null || (d.microWeight >= 1 && !Number.isInteger(n))) {
+      errors.cap = d.microWeight >= 1 ? 'Enter a whole number of contracts, or switch the cap off.' : 'Enter a number of minis above zero, or switch the cap off.'
+    } else cap = n
   }
 
   let newsWindow = 5
@@ -216,6 +222,7 @@ export function rulesFromDraft(d: RuleDraft, balance: number): { rules: PropRule
       daily_loss_limit: dailyLoss,
       consistency_pct: consistency,
       max_contracts: cap,
+      micro_weight: d.microWeight,
       no_overnight: d.noOvernight,
       no_weekend: d.noWeekend,
       no_news: d.noNews,
@@ -243,7 +250,10 @@ export function describeRules(r: PropRules): string[] {
   const out = [`Target ${usd(r.profit_target)}`, `Max loss ${usd(r.max_loss)} (${lossKind})`]
   if (r.daily_loss_limit !== null) out.push(`Daily loss ${usd(r.daily_loss_limit)}`)
   if (r.consistency_pct !== null) out.push(`Consistency ${r.consistency_pct}%`)
-  if (r.max_contracts !== null) out.push(`Cap ${r.max_contracts} contracts`)
+  if (r.max_contracts !== null) {
+    const w = r.micro_weight ?? 1
+    out.push(w < 1 ? `Cap ${r.max_contracts} minis or ${accountCapContracts(r.max_contracts, w)} micros` : `Cap ${r.max_contracts} contracts`)
+  }
   if (r.no_overnight) out.push('No overnight holding')
   if (r.no_weekend) out.push('No weekend holding')
   if (r.no_news) out.push(`No entries within ${r.news_window_minutes ?? 5} min of high-impact news`)

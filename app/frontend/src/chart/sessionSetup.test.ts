@@ -147,6 +147,7 @@ const TOPSTEP: PropRules = {
   daily_loss_limit: 1000,
   consistency_pct: 50,
   max_contracts: 5,
+  micro_weight: 1,
   no_overnight: false,
   no_weekend: false,
   no_news: false,
@@ -160,6 +161,20 @@ describe('rule draft', () => {
     const { rules, errors } = rulesFromDraft(draftFromRules(TOPSTEP), 50000)
     expect(errors).toEqual({})
     expect(rules).toEqual(TOPSTEP)
+  })
+
+  it('round-trips the R2 Topstep preset (5 minis or 50 micros, 55%) with its micro weight', () => {
+    const r2: PropRules = { ...TOPSTEP, consistency_pct: 55, micro_weight: 0.1, close_time: '16:10', no_overnight: true }
+    const draft = draftFromRules(r2)
+    expect(draft.microWeight).toBe(0.1)
+    const { rules, errors } = rulesFromDraft(draft, 50000)
+    expect(errors).toEqual({})
+    expect(rules).toEqual(r2)
+    expect(matchingPreset(rules, 50000, [{ ...PRESET, rules: r2 }])?.id).toBe('topstep_50k')
+    expect(describeRules(r2)).toContain('Cap 5 minis or 50 micros')
+    // a cap in minis may be fractional (2.5 minis = 25 micros); a plain count of contracts may not
+    expect(rulesFromDraft({ ...draft, cap: '2.5' }, 50000).errors).toEqual({})
+    expect(rulesFromDraft({ ...draftFromRules(TOPSTEP), cap: '2.5' }, 50000).errors.cap).toMatch(/whole number/)
   })
 
   it('switching an optional rule off makes it null', () => {

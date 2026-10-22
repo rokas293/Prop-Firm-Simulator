@@ -911,7 +911,7 @@ def get_meta(run_id: str) -> models.RunMetaResponse:
         autopilot_sessions=sum(1 for x in sessions if x.autopilot is not None),
         autopilot_interrupted=any(x.autopilot is not None and x.autopilot.interrupted for x in sessions),
         autopilot_interruptions=sum(max(0, len(x.autopilot.segments) - 1) for x in sessions if x.autopilot is not None),
-        engine_convention=min([session_convention(x) for x in sessions], default=2),
+        engine_convention=min([session_convention(x) for x in sessions], default=3),
         engine_conventions=sorted({session_convention(x) for x in sessions}),
     )
 

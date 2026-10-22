@@ -8,10 +8,11 @@
   trading for the rest of that trading day (flatten + stop). NOT a fail.
 - Profit target: balance reaches start_balance + 3000.
 - Consistency rule: when the target is hit, the single best trading day's
-  PnL must be <=50% of total profit, or it doesn't count as a pass yet
-  ("target hit but not consistency-passed" -- tracked separately, and
-  re-checked on every later bar since more profit can dilute an early big
-  day below the 50% line).
+  PnL must be <= `consistency_max_pct` of total profit (Topstep, R2: 55%, no
+  rounding, "Best Day / 0.55 = Total Profit Needed"; R1 had 50%), or it doesn't
+  count as a pass yet ("target hit but not consistency-passed" -- tracked
+  separately, and re-checked on every later bar since more profit can dilute an
+  early big day below the line).
 - Trading day boundary: 18:00 ET -> 17:00 ET next day (see sessions.py);
   this is what stamps the EOD balance and resets the daily loss limit.
 

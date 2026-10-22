@@ -114,11 +114,20 @@ def test_the_topstep_preset_is_the_yaml_config_to_the_last_field():
     # R1: the yaml's holding rule is part of `load_prop_rules()`, so the preset IS the yaml config ...
     built = prop_presets.engine_config(preset.rules, preset.starting_balance, cfg.commissions)
     assert built == cfg
-    # ... and the pre-G10c rules a saved session keeps are the same numbers without the holding rule.
+    # ... and the pre-G10c rules a saved session keeps are the R1 numbers (prop_rules_r1.yaml: 5 contracts
+    # flat, consistency 50%) without the holding rule -- frozen, whatever prop_rules.yaml says now.
+    r1 = load_prop_rules("prop_rules_r1.yaml")
     legacy = prop_presets.engine_config(prop_presets.legacy_topstep_rules(), preset.starting_balance, cfg.commissions)
-    assert legacy == dataclasses.replace(cfg, no_overnight=False, close_time=None)
+    assert legacy == dataclasses.replace(r1, no_overnight=False, close_time=None)
+    assert legacy.max_open_contracts == 5 and legacy.micro_weight == 1.0 and legacy.consistency_max_pct == 0.50
+    # R2: the preset is Topstep's published rule set: 5 minis OR 50 micros (a micro weighs 0.1), 55% consistency
     assert (preset.rules.max_loss_type, preset.rules.max_loss, preset.rules.max_contracts) == ("eod_trailing", 2000.0, 5)
-    assert preset.rules.consistency_pct == 50.0
+    assert preset.rules.micro_weight == 0.1
+    assert preset.rules.consistency_pct == 55.0
+    assert prop_presets.engine_config(preset.rules, preset.starting_balance).consistency_max_pct == 0.55   # no 0.5500000000000002
+    # the rules of a Topstep session created under R1 (R1 numbers plus the 16:10 holding rule) are still "Topstep 50k"
+    assert prop_presets.label_for(prop_presets.r1_topstep_rules(), preset.starting_balance) == "topstep_50k"
+    assert prop_presets.r1_topstep_rules() != preset.rules
 
 
 def test_the_topstep_preset_is_flat_by_the_time_the_yaml_records():

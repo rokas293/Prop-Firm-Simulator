@@ -342,7 +342,7 @@ def _execute(plan: _Plan, prog: Optional[_Progress]) -> models.CompareResult:
             bars=plan.window_bars, start_balance=float(plan.data["account"]["starting_balance"]),
         ),
         runs=runs,
-        engine_convention=2,    # R1: run_backtest's default convention (v2); older stored results read as 1
+        engine_convention=3,    # R2: run_backtest's default convention (v3); older stored results read as 1 or 2
     )
     payload = result.model_dump()
     # the exact config text each run used, kept so "open as replay" starts that config

@@ -255,7 +255,11 @@ class PropRules(BaseModel):
     daily_loss_limit: Optional[float] = Field(None, gt=0)
     # The best single day may be at most this percent of the total profit.
     consistency_pct: Optional[float] = Field(None, gt=0, le=100)
-    max_contracts: Optional[int] = Field(None, ge=1)
+    # The position cap, in mini-equivalents: each open contract weighs `micro_weight` (a micro) or 1.0
+    # (anything else) and the weights of ALL instruments sum. 1.0 is the plain "N contracts" a custom
+    # rule set means; Topstep's "5 minis or 50 micros" is 5.0 with a micro weighing 0.1 (R2).
+    max_contracts: Optional[float] = Field(None, gt=0)
+    micro_weight: float = Field(1.0, gt=0, le=1)
     # Restrictions. Overnight/weekend auto-flatten at `close_time` (ET); news
     # trading is stored here and enforced from G7.
     no_overnight: bool = False
@@ -283,10 +287,10 @@ class SimAccountModel(BaseModel):
     # = propbt/config/prop_rules.yaml). None = a plain practice account.
     # Optional/defaulted so every session.json written before F6 validates.
     prop_ruleset: Optional[str] = None
-    # Max contracts in one position, set from the ruleset's position limit
-    # (prop_rules.yaml max_open_contracts) when prop_ruleset is set; None =
+    # The account's position cap in mini-equivalents (see PropRules.max_contracts), set from the
+    # ruleset's position limit (prop_rules.yaml position_limit) when prop_ruleset is set; None =
     # uncapped practice account.
-    max_contracts: Optional[int] = None
+    max_contracts: Optional[float] = None
     # G6: the concrete rules a prop session is judged by. `prop_ruleset` is only
     # the label ("topstep_50k" when they equal that preset on its balance, else
     # "custom"); a session saved before G6 gets the Topstep preset on load.

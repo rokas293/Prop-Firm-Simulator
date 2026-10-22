@@ -1,0 +1,58 @@
+# FROZEN -- the Topstep $50k rule set as it stood through R1 (rules_version 2). DO NOT EDIT.
+# Kept so the pre-R2 references stay reproducible: the v1/v2 engine goldens
+# (tests/fixtures/engine_golden_g10_v1/, tests/fixtures/engine_golden_g10_r1/) are run with
+# `load_prop_rules("prop_rules_r1.yaml")`. Known to be WRONG against Topstep's published
+# parameters: it counts a micro as a full contract against a 5-contract cap (Topstep: 5 minis OR
+# 50 micros, 10:1), and its consistency line is 50% (Topstep: 55%, no rounding). The live rule set
+# is prop_rules.yaml; see docs/DATA_AND_RULES.md section 3 and reports/R2/.
+# Topstep $50k Combine rules -- verified 2026, see CLAUDE.md section 3.
+# Re-verify against Topstep's official Combine Parameters page before
+# trusting these for real money; rules change periodically.
+
+account:
+  start_balance: 50000
+  profit_target: 3000          # pass when balance reaches start_balance + this
+
+max_loss_limit:                # trailing drawdown ("MLL")
+  initial_offset: 2000          # floor starts at start_balance - this
+  trail_on: eod_balance          # trails on end-of-day balance, not intraday
+  freeze_trigger_balance: 52000  # once EOD balance reaches this...
+  freeze_floor: 50000             # ...the floor freezes here and stops trailing
+  # R1: the floor is checked against each bar's WORST point (every open position at its adverse
+  # extreme, summed), not the bar close. `load_prop_rules()` refuses any other value, so this
+  # line and the engine cannot disagree again.
+  breach_check: bar_adverse_extreme
+
+daily_loss_limit:
+  amount: 1000                  # day locked (not a Combine fail) if breached
+  resets_at: trading_day_boundary  # see sessions.yaml
+
+consistency_rule:
+  max_single_day_pct_of_profit: 0.50   # best day must be <=50% of total profit when target is hit
+
+# Holding restriction (FXR_V2_SPEC.md section 8, G10c). Topstep requires every position to be
+# closed before 3:10:00 PM Central = 4:10 PM ET each weekday (no overnight, hence no weekend
+# holding either); trading resumes 5:00 PM CT = 18:00 ET, the `globex_reopen` in sessions.yaml.
+# Source: Topstep help center, "When and what products can I trade"
+# (https://intercom.help/topstep-llc/en/articles/8284206-when-and-what-products-can-i-trade).
+# Re-verify on that page before trusting it, like everything else in this file.
+#
+# R1: `load_prop_rules()` reads it and turns the engine's no-overnight rule on at this time
+# (flat by 16:10 ET, no entries from then until the 18:00 reopen), so the offline research
+# metric, Autopilot and the manual-session preset "Topstep 50k" (app/backend/services/
+# prop_presets.py, new sessions only) all judge the same holding rule.
+holding:
+  flat_by_et: "16:10"
+
+# Flat count across ALL instruments -- Topstep does NOT give micros a 10:1
+# discount (unlike Apex). 5 MES, 5 MNQ, or 5 ZN (or any mix) all max this out.
+position_limit:
+  max_open_contracts: 5
+
+# Round-turn commissions, per instrument. ZN is full-size and must NOT reuse
+# the micro number. Placeholder values -- confirm real broker/Topstep
+# commission schedule before trusting results.
+commissions:
+  MES: 1.30
+  MNQ: 1.30
+  ZN: 4.50

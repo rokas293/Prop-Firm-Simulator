@@ -18,8 +18,10 @@ import pandas as pd
 import pytest
 
 from propbt.config import PROJECT_ROOT
-from propbt.engine.convention import V1
-from tests.engine_golden import CASES, FIXTURE_DIR, FIXTURE_DIR_V1, V1_CASES, data_available, dumps, run_case
+from propbt.engine.convention import V1, V2
+from tests.engine_golden import (
+    CASES, FIXTURE_DIR, FIXTURE_DIR_R1, FIXTURE_DIR_V1, R1_CASES, RULES_R1, V1_CASES, data_available, dumps, run_case,
+)
 
 HISTORICAL_BUNDLE = PROJECT_ROOT / "runs" / "20260802T180304Z_6b373299"
 
@@ -55,6 +57,23 @@ def test_engine_reproduces_recorded_reference(case):
     assert out["meta"] == golden["meta"], f"{case.name}: meta.json differs from reference"
 
 
+@pytest.mark.parametrize("case", R1_CASES, ids=[c.name for c in R1_CASES])
+def test_r1_rule_set_still_reproduces_the_r1_reference(case):
+    """R2 changed the rules on purpose (reports/R2/, FIXTURE_DIR provenance). The R1 reference is kept: a
+    session or Autopilot run stored under convention 2 carries R1's rule values and must rebuild to the same
+    trades, so the engine under convention v2 and `prop_rules_r1.yaml` must keep reproducing it exactly."""
+    if not data_available(case.symbol):
+        pytest.skip(f"no {case.symbol} data file")
+    golden = json.loads((FIXTURE_DIR_R1 / f"{case.name}.json").read_text(encoding="utf-8"))
+    out = run_case(case, convention=V2, rules_file=RULES_R1)
+    assert json.loads(dumps(out["summary"])) == golden["summary"]
+    _assert_frames_identical(pd.read_parquet(FIXTURE_DIR_R1 / f"{case.name}.equity.parquet"), out["equity"], "equity (r1)")
+    if out["trades"] is not None:
+        _assert_frames_identical(pd.read_parquet(FIXTURE_DIR_R1 / f"{case.name}.trades.parquet"), out["trades"], "trades (r1)")
+    assert out["stats"] == golden["stats"]
+    assert out["meta"] == golden["meta"]
+
+
 @pytest.mark.parametrize("case", V1_CASES, ids=[c.name for c in V1_CASES])
 def test_v1_convention_still_reproduces_the_pre_r1_reference(case):
     """R1: the legacy convention (close-marked, no holding rule) is frozen. A persisted Autopilot run
@@ -64,7 +83,7 @@ def test_v1_convention_still_reproduces_the_pre_r1_reference(case):
     if not data_available(case.symbol):
         pytest.skip(f"no {case.symbol} data file")
     golden = json.loads((FIXTURE_DIR_V1 / f"{case.name}.json").read_text(encoding="utf-8"))
-    out = run_case(case, convention=V1, flat_by=None)
+    out = run_case(case, convention=V1, flat_by=None, rules_file=RULES_R1)
     assert json.loads(dumps(out["summary"])) == golden["summary"]
     expected_eq = pd.read_parquet(FIXTURE_DIR_V1 / f"{case.name}.equity.parquet")
     actual_eq = out["equity"]

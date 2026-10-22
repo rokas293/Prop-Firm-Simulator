@@ -20,7 +20,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import ChartKL, { type ChartKLHandle, type OrderLineSpec, type PositionToolSpec } from '../chart/kl/ChartKL'
 import { revealedSessionBands, type SessionBand } from '../chart/kl/sessionOverlay'
 import { DAILY_LOCK_FLATTENED, buildDailyLockRule, dailyLockRefusal, manualEntriesLocked } from '../chart/dailyLock'
-import { capRoom, manualCap, openContractsElsewhere, positionCapMessage } from '../chart/positionCap'
+import { accountCapContracts, capRoom, manualCap, openContractsElsewhere, positionCapMessage } from '../chart/positionCap'
 import { entryRefusal, flattenNotice, holdingRule } from '../chart/holdingRestrictions'
 import { newsRule, newsWindowRefusal } from '../chart/newsWindow'
 import { defaultToolLevels } from '../chart/positionTool'
@@ -1004,7 +1004,9 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   const stepSeconds = timeframeSeconds(stepSize)
   // What the human may hold: the account's cap less what an Autopilot run reserves (G10c).
   const reservedContracts = session?.autopilot?.reserved_contracts ?? 0
-  const manualMaxContracts = manualCap(session?.account.max_contracts ?? null, reservedContracts)
+  // The cap in contracts of a micro (R2: the server's mini-equivalents, 5 = 50 micros; positionCap.ts).
+  const accountCap = accountCapContracts(session?.account.max_contracts ?? null, session?.account.prop_rules?.micro_weight)
+  const manualMaxContracts = manualCap(accountCap, reservedContracts)
 
   const advanceTo = async (newIndex: number) => {
     if (!session || !bars) return
@@ -1079,7 +1081,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
       ),
       capMessage: (contracts, elsewhere) =>
         positionCapMessage(contracts, manualMaxContracts, 'Order', elsewhere, elsewhereLabel(booksBefore, undefined), reservedContracts) ??
-        `This fill would take the account over its ${manualMaxContracts ?? session.account.max_contracts}-contract limit.`,
+        `This fill would take the account over its ${manualMaxContracts ?? accountCap}-contract limit.`,
     })
     // A no-overnight / no-weekend close flattened the position (and cancelled working
     // orders): say so, and stop auto-play so it is seen.

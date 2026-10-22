@@ -5,7 +5,7 @@
   "config_name": "engine_golden",
   "date_from": "2021-12-13",
   "date_to": "2021-12-17",
-  "engine_convention": 2,
+  "engine_convention": 3,
   "instrument": "MNQ",
   "is_oos_split_date": "2024-10-14",
   "params_count": 32,
@@ -16,9 +16,9 @@
   }
  },
  "provenance": {
-  "git_dirty_engine_files": "M propbt/config/__init__.py\n M propbt/config/prop_rules.yaml\n M propbt/engine/backtester.py\n M propbt/engine/broker.py\n M propbt/engine/stepper.py\n M propbt/reporting/run_bundle.py\n M propbt/sim/combine.py\n?? propbt/engine/convention.py",
-  "git_head": "448fdc32726c9fc9ff2b3d5384b1c8c144fcaefe",
-  "recorded_with": "R1: EngineStepper, convention v2 (worst-point marking, worse-of forced flatten) + the 16:10 ET holding rule from prop_rules.yaml; reviewed against reports/R1/golden_diff.md. The pre-R1 reference is tests/fixtures/engine_golden_g10_v1/"
+  "git_dirty_engine_files": "M propbt/config/__init__.py\n M propbt/config/prop_rules.yaml\n M propbt/engine/backtester.py\n M propbt/engine/broker.py\n M propbt/engine/convention.py\n M propbt/engine/overlay.py\n M propbt/engine/stepper.py\n M propbt/sim/combine.py\n?? propbt/config/prop_rules_r1.yaml",
+  "git_head": "7175e2c6f63f8c95ec66a8cea0f54257730ec71c",
+  "recorded_with": "R2: EngineStepper, convention v3 (v2 + the position cap in mini-equivalents, micro = 0.1) + prop_rules.yaml rules_version 3 (consistency 55%, optional daily loss limit, 16:10 ET holding); reviewed against reports/R2/golden_diff.md. The R1 reference is tests/fixtures/engine_golden_g10_r1/, the pre-R1 one engine_golden_g10_v1/"
  },
  "stats": {
   "by_leg": {

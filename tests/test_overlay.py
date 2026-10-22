@@ -12,6 +12,7 @@ import pytest
 from propbt.config import load_contracts, load_data_paths, load_execution, load_prop_rules, load_sessions
 from propbt.data.loader import load_ohlcv
 from propbt.engine.backtester import run_backtest
+from propbt.engine.convention import V2
 from propbt.engine.events import FillType, Order, OrderType, Side
 from propbt.engine.overlay import OverlayView
 from propbt.engine.stepper import EngineStepper
@@ -41,11 +42,11 @@ class Fixed:
         return self.fn(ts)
 
 
-def stepper(df, overlay=None, strategy=None, prop=None, tracker=None):
+def stepper(df, overlay=None, strategy=None, prop=None, tracker=None, **kw):
     s = EngineStepper(
         symbol="MES", contracts=load_contracts(), prop_rules_config=prop or load_prop_rules(),
         sessions_config=load_sessions(), slippage_ticks=load_execution().slippage_ticks, strategy=strategy,
-        overlay=overlay, prop_rules=tracker,
+        overlay=overlay, prop_rules=tracker, **kw,
     )
     s.append(df)
     s.run()
@@ -135,12 +136,31 @@ def test_the_other_books_contracts_count_against_the_position_cap():
                 return []
             return [Order(ts=state.bar.ts, symbol=state.symbol, side=Side.LONG, order_type=OrderType.MARKET, contracts=2)]
 
-    held = stepper(df, Fixed(lambda ts: OverlayView(contracts=4)), One())       # cap 5: 4 + 2 > 5
+    # Convention 2 counts contracts: the view's 4 + this book's 2 > the cap of 5.
+    held = stepper(df, Fixed(lambda ts: OverlayView(contracts=4)), One(), convention=V2)
     assert [r.reason for r in held.rejections] == ["position_limit"]
     assert [f for f in held.portfolio.fills if f.fill_type is FillType.ENTRY] == []
-    room = stepper(df, Fixed(lambda ts: OverlayView(contracts=3)), One())       # 3 + 2 = 5
+    room = stepper(df, Fixed(lambda ts: OverlayView(contracts=3)), One(), convention=V2)       # 3 + 2 = 5
     assert room.rejections == []
     assert len([f for f in room.portfolio.fills if f.fill_type is FillType.ENTRY]) == 1
+
+
+def test_the_other_books_cap_weight_counts_in_mini_equivalents_under_convention_3():
+    idx = pd.date_range("2025-01-06 15:00:00", periods=10, freq="1min", tz="UTC")
+    opens = [5000.0 + i for i in range(10)]
+    df = make_ohlcv(idx, opens, [o + 1 for o in opens], [o - 1 for o in opens], opens, [10] * 10)
+
+    class One:
+        def on_bar(self, state):
+            if state.i != 0:
+                return []
+            return [Order(ts=state.bar.ts, symbol=state.symbol, side=Side.LONG, order_type=OrderType.MARKET, contracts=2)]
+
+    # 2 MES = 0.2 of the 5.0 cap; the view carries its weight in the same unit (49 micros = 4.9).
+    held = stepper(df, Fixed(lambda ts: OverlayView(contracts=4.9)), One())          # 4.9 + 0.2 > 5.0
+    assert [r.reason for r in held.rejections] == ["position_limit"]
+    room = stepper(df, Fixed(lambda ts: OverlayView(contracts=4.8)), One())          # 4.8 + 0.2 = 5.0
+    assert room.rejections == []
 
 
 def test_an_exit_stamped_on_a_days_last_bar_is_credited_to_that_day():

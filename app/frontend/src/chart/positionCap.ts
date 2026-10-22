@@ -1,18 +1,29 @@
-// Topstep's position limit (propbt/config/prop_rules.yaml position_limit.max_open_contracts,
-// surfaced on the session as account.max_contracts): a session created with
-// Topstep rules can never hold more contracts than the cap.
+// Topstep's position limit (propbt/config/prop_rules.yaml position_limit, surfaced on the
+// session as account.max_contracts and prop_rules.micro_weight): a session created with
+// Topstep rules can never hold more than the cap.
 //
-// ONE NUMBER FOR THE ACCOUNT, counted across every instrument (FXR_V2_SPEC.md G7).
-// That yaml's own comment: "Flat count across ALL instruments -- Topstep does NOT
-// give micros a 10:1 discount. 5 MES, 5 MNQ, or 5 ZN (or any mix) all max this
-// out" (docs/DATA_AND_RULES.md section 3). So 3 MNQ + 2 MES is 5 contracts: at
-// the cap, and a sixth in either instrument is refused.
+// ONE NUMBER FOR THE ACCOUNT, counted across every instrument (FXR_V2_SPEC.md G7), in
+// MINI-EQUIVALENTS (R2): Topstep's $50K Combine allows "5 minis or 50 micros", "Micros and
+// minis count at a 10:1 ratio" (docs/DATA_AND_RULES.md section 3). The server sends the cap as
+// 5 with a micro weighing 0.1. This platform trades micros only (simBroker.getContractSpec is
+// MNQ/MES), so every contract here weighs the same and the whole cap converts ONCE, up front,
+// into a count of micro contracts (`accountCapContracts`: 5 -> 50). 3 MNQ + 2 MES is 5
+// contracts of 50, and everything below keeps counting plain contracts. A session saved before
+// R2 has micro_weight 1, so its "5" stays 5 contracts. A full-size instrument would need a
+// per-instrument weight here as the server already has (bt_session_service._cap_weight).
 //
 // The sim broker lives in the browser, so every order path (quick Buy/Sell,
 // the Place Order dialog, right-click limit/stop) checks here BEFORE creating
 // anything, a resting order is checked again when it would fill
 // (simBroker.advanceSession), and the backend re-checks on persist as a backstop.
 import type { InstrumentBook } from './simBroker'
+
+// The account's cap in contracts of a micro (null = uncapped). Rounded first: 0.3 / 0.1 is 2.9999999999999996.
+export function accountCapContracts(cap: number | null | undefined, microWeight: number | null | undefined): number | null {
+  if (cap === null || cap === undefined) return null
+  const w = microWeight && microWeight > 0 ? microWeight : 1
+  return Math.floor(Math.round((cap / w) * 1e6) / 1e6 + 1e-9)
+}
 
 // Contracts open in every instrument but `except` (the one an order is being placed in).
 export function openContractsElsewhere(books: Record<string, InstrumentBook>, except?: string): number {

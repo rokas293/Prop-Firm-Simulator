@@ -1,5 +1,5 @@
 """Order fills, position/SL-TP management, slippage, commissions, and the
-flat 5-contract position limit.
+position limit (a cap in mini-equivalents; a flat count of contracts when `micro_weight` is 1.0).
 
 Fill timing (no-look-ahead, CLAUDE.md section 2): an Order carries the
 timestamp of the bar it was decided on (`order.ts`). `process_bar(bar)` only
@@ -20,7 +20,7 @@ from typing import Callable, Dict, List, Optional
 
 import pandas as pd
 
-from propbt.config import ContractSpec
+from propbt.config import CAP_EPSILON, ContractSpec, contract_weight
 from propbt.engine.events import Bar, Fill, FillType, Order, OrderType, Side
 from propbt.engine.restrictions import Restrictions
 
@@ -53,18 +53,21 @@ class Broker:
         contracts: Dict[str, ContractSpec],
         slippage_ticks: int,
         commissions: Dict[str, float],
-        max_open_contracts: Optional[int],   # None = no position cap (a custom rule set may have none)
+        max_open_contracts: Optional[float],   # None = no position cap (a custom rule set may have none)
         restrictions: Optional[Restrictions] = None,
+        micro_weight: float = 1.0,   # R2: what a micro counts for against the cap (1.0 = a plain count)
     ):
         self.contracts = contracts
         self.slippage_ticks = slippage_ticks
         self.commissions = commissions
         self.max_open_contracts = max_open_contracts
+        self.micro_weight = micro_weight
         # No-overnight / no-news entry refusals; None (the default) = the loop as it always was.
         self.restrictions = restrictions
-        # G10c: contracts the account holds in another book at a bar's open (Autopilot beside a
-        # human). None offline and in a bot-only session, so the cap is judged as it always was.
-        self.external_contracts: Optional[Callable[[pd.Timestamp], int]] = None
+        # G10c: cap weight the account holds in another book at a bar's open (Autopilot beside a
+        # human), already weighed like this book's (the overlay does it). None offline and in a
+        # bot-only session, so the cap is judged as it always was.
+        self.external_contracts: Optional[Callable[[pd.Timestamp], float]] = None
 
         self._pending: List[Order] = []
         self.open_positions: Dict[str, Position] = {}
@@ -73,6 +76,14 @@ class Broker:
     @property
     def total_open_contracts(self) -> int:
         return sum(p.contracts for p in self.open_positions.values())
+
+    def cap_weight(self, symbol: str, contracts: int) -> float:
+        """What `contracts` of `symbol` count for against the position cap (mini-equivalents)."""
+        return contracts * contract_weight(self.contracts[symbol], self.micro_weight)
+
+    @property
+    def open_cap_weight(self) -> float:
+        return sum(self.cap_weight(p.symbol, p.contracts) for p in self.open_positions.values())
 
     def submit_order(self, order: Order) -> None:
         self._pending.append(order)
@@ -160,7 +171,8 @@ class Broker:
             return []
         external = 0 if self.external_contracts is None else self.external_contracts(bar.ts)
         if self.max_open_contracts is not None and (
-            self.total_open_contracts + external + order.contracts > self.max_open_contracts
+            self.open_cap_weight + external + self.cap_weight(bar.symbol, order.contracts)
+            > self.max_open_contracts + CAP_EPSILON
         ):
             self.rejections.append(Rejection(bar.ts, bar.symbol, order.ts, "position_limit"))
             return []

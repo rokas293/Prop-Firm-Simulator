@@ -41,8 +41,10 @@ from propbt.strategy.placeholder import RandomStrategy
 from propbt.strategy.session_open import SessionOpenRunConfig, load_session_open_config
 
 STRATEGY_YAML = PROJECT_ROOT / "propbt" / "config" / "strategy.yaml"
-FIXTURE_DIR = Path(__file__).parent / "fixtures" / "engine_golden_g10"          # R1: convention v2 + 16:10 holding
+FIXTURE_DIR = Path(__file__).parent / "fixtures" / "engine_golden_g10"          # R2: convention v3 + prop_rules.yaml (rules_version 3)
+FIXTURE_DIR_R1 = Path(__file__).parent / "fixtures" / "engine_golden_g10_r1"    # R1: convention v2 + prop_rules_r1.yaml (frozen)
 FIXTURE_DIR_V1 = Path(__file__).parent / "fixtures" / "engine_golden_g10_v1"    # as recorded before R1 (v1, no holding)
+RULES_R1 = "prop_rules_r1.yaml"    # the R1 rule set: 5 contracts flat, consistency 50% (propbt/config/prop_rules_r1.yaml)
 
 
 @dataclass(frozen=True)
@@ -104,9 +106,21 @@ CASES += [
          random=dict(contracts=5, sl=8.0, tp=40.0, prob=0.03, seed=2),
          note="R1: a forced flatten that fills at the threshold-crossing price, not the bar close"),
 ]
+# R2 (rules_version 3): a micro weighs 0.1 against the 5.0 cap, so the 6-micro "over the cap" case is no
+# longer over it (50 micros are allowed); the same case is now 51 micros. Every other case is unchanged:
+# none of them has a best day between 50% and 55% of its profit, so the consistency line (50% -> 55%) moves
+# no golden verdict (reports/R2/golden_diff.md); the line itself is pinned by tests/test_consistency_r2.py.
+R1_CASES = list(CASES)
+CASES = [
+    dataclasses.replace(c, random={**c.random, "contracts": 51}, note="R2: 51 micros = 5.1 mini-equivalents, over the 5.0 cap: position_limit rejections, no fills")
+    if c.name == "mes_rnd_position_limit"
+    else c
+    for c in CASES
+]
 CASES_BY_NAME = {c.name: c for c in CASES}
+R1_CASES_BY_NAME = {c.name: c for c in R1_CASES}
 V1_CASE_NAMES = [p.stem for p in sorted(FIXTURE_DIR_V1.glob("*.json"))]
-V1_CASES = [c for c in CASES if c.name in V1_CASE_NAMES]
+V1_CASES = [c for c in R1_CASES if c.name in V1_CASE_NAMES]
 
 
 @functools.lru_cache(maxsize=None)
@@ -121,8 +135,8 @@ def data_available(symbol: str) -> bool:
     return p is not None and p.exists()
 
 
-def _prop_config(case: Case) -> PropRulesConfig:
-    base = load_prop_rules()
+def _prop_config(case: Case, rules_file: str = "prop_rules.yaml") -> PropRulesConfig:
+    base = load_prop_rules(rules_file)
     if case.prop == "topstep":
         return base
     if case.prop == "custom_intraday":
@@ -221,7 +235,7 @@ def _strategy_factory(case: Case, run_cfg: SessionOpenRunConfig, news_cfg, sessi
     )
 
 
-def run_case(case: Case, convention=None, flat_by: Optional[str] = "config") -> Dict[str, Any]:
+def run_case(case: Case, convention=None, flat_by: Optional[str] = "config", rules_file: str = "prop_rules.yaml") -> Dict[str, Any]:
     """`convention=None` / `flat_by="config"` = the engine as it now defaults (R1: v2 + the holding
     rule `load_prop_rules()` carries). `legacy_case` pins the pre-R1 reference: V1, no holding."""
     """Run one case through the CURRENT engine. Returns
@@ -229,7 +243,7 @@ def run_case(case: Case, convention=None, flat_by: Optional[str] = "config") -> 
      "meta": dict|None}. Bundle cases go through the real `write_run_bundle` into a temp dir and
     are read back, so the comparison is on exactly the files the viz app reads."""
     contracts, sessions_cfg, exec_cfg = load_contracts(), load_sessions(), load_execution()
-    prop_cfg = _prop_config(case)
+    prop_cfg = _prop_config(case, rules_file)
     if flat_by != "config":   # explicit holding: a time = on at that close, None = off (the pre-R1 rule set)
         prop_cfg = dataclasses.replace(prop_cfg, no_overnight=flat_by is not None, close_time=flat_by)
     conv_kw = {} if convention is None else {"convention": convention}

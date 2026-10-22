@@ -37,7 +37,7 @@ import pandas as pd
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
 from propbt.data.sessions import tag_sessions
 from propbt.engine.broker import Broker, Rejection
-from propbt.engine.convention import V2, EngineConvention
+from propbt.engine.convention import V3, EngineConvention
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Bar, Fill, FillType, Order
 from propbt.engine.overlay import AccountOverlay
@@ -107,7 +107,7 @@ class EngineStepper:
         news_events: Optional[Sequence[pd.Timestamp]] = None,
         overlay: Optional[AccountOverlay] = None,
         prop_rules: Optional[PropRulesTracker] = None,
-        convention: EngineConvention = V2,
+        convention: EngineConvention = V3,
     ):
         self.symbol = symbol
         self.convention = convention
@@ -132,6 +132,9 @@ class EngineStepper:
             commissions=prop_rules_config.commissions,
             max_open_contracts=prop_rules_config.max_open_contracts,
             restrictions=self.restrictions if self.restrictions.any else None,
+            # R2 (convention 3): the cap weighs a micro at the rule set's micro_weight. Before it,
+            # every contract counted 1, whatever the rule set says, so a v1/v2 run is unchanged.
+            micro_weight=prop_rules_config.micro_weight if convention.mini_equivalent_cap else 1.0,
         )
         self.portfolio = Portfolio(contracts=contracts, start_balance=prop_rules_config.start_balance)
         # `prop_rules` lets a caller hand in a tracker that already holds history (Autopilot seeds it

@@ -473,21 +473,21 @@ def test_the_per_bar_verdict_is_cached_until_something_it_depends_on_changes(api
 # R1: the engine convention is recorded on every run, and a legacy run keeps its own
 # ---------------------------------------------------------------------------
 
-def test_a_new_run_is_stamped_convention_2_and_is_the_v2_engine(api, mnq):
-    from propbt.engine.convention import V2
+def test_a_new_run_is_stamped_convention_3_and_is_the_v3_engine(api, mnq):
+    from propbt.engine.convention import V3
 
     start = reopen("2023-03-07")
     window = mnq.loc[start:start + 4 * H].index
     sid = create_session(api, start, window[-1])["id"]
     detail = api.get(f"/api/bt-sessions/{sid}").json()
-    assert detail["engine_convention"] == 2
+    assert detail["engine_convention"] == 3
     ap = switch_on(api, sid)["autopilot"]
-    assert ap["convention"] == 2
+    assert ap["convention"] == 3
     drive(api, sid, window, "hour")
-    ref = offline_run(mnq, window[0], window[-1], convention=V2)
+    ref = offline_run(mnq, window[0], window[-1], convention=V3)
     compare_trades(api, sid, ref)
     meta = api.get(f"/api/runs/bt:{sid}").json()
-    assert meta["engine_convention"] == 2 and meta["engine_conventions"] == [2]
+    assert meta["engine_convention"] == 3 and meta["engine_conventions"] == [3]
 
 
 def test_a_legacy_run_keeps_the_close_marked_convention_across_a_rebuild(api, mnq, monkeypatch):

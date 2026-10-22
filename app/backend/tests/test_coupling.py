@@ -270,19 +270,19 @@ def test_a_manual_float_past_the_max_loss_ends_the_bots_run_at_the_verdicts_bar(
 def test_the_manual_book_may_not_use_what_the_bot_reserves(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 4)
-    sid = create_session(api, start, window[-1])["id"]            # Topstep: cap 5; both legs size 1
+    sid = create_session(api, start, window[-1])["id"]            # Topstep: 50 micros (5.0); both legs size 1
     s = switch_on(api, sid)
     assert s["autopilot"]["coupling"] == 2 and s["autopilot"]["reserved_contracts"] == 1
 
     px = float(mnq.loc[window[5], "close"])
     t = _unix(window[5])
-    ok = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": [_position(window, 5, px, "m", 4)]})
-    assert ok.status_code == 200, ok.text                          # 5 - 1 reserved = 4
-    r = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": [_position(window, 5, px, "m", 5)]})
+    ok = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": [_position(window, 5, px, "m", 49)]})
+    assert ok.status_code == 200, ok.text                          # 50 - 1 reserved = 49 micros
+    r = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": [_position(window, 5, px, "m", 50)]})
     assert r.status_code == 400
-    assert "Autopilot reserves 1 of the 5" in r.json()["detail"]
+    assert "Autopilot reserves 1 micro of the 50 micros" in r.json()["detail"]
     # a working order is held to the same room
-    wo = {"id": "w", "instrument": SYMBOL, "side": "long", "order_type": "limit", "price": px - 50.0, "contracts": 5,
+    wo = {"id": "w", "instrument": SYMBOL, "side": "long", "order_type": "limit", "price": px - 50.0, "contracts": 50,
           "placed_time": t}
     r = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": [], "working_orders": [wo]})
     assert r.status_code == 400
@@ -290,7 +290,7 @@ def test_the_manual_book_may_not_use_what_the_bot_reserves(api, mnq):
     # switching it off releases the room
     off = api.post(f"/api/bt-sessions/{sid}/autopilot", json={"enabled": False})
     assert off.status_code == 200 and off.json()["autopilot"]["reserved_contracts"] == 0
-    r = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": [_position(window, 5, px, "m", 5)]})
+    r = api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": t, "positions": [_position(window, 5, px, "m", 50)]})
     assert r.status_code == 200, r.text
 
 

@@ -883,8 +883,10 @@ def test_update_settings_quick_quantity_respects_the_prop_cap(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client, prop_ruleset="topstep_50k").json()
     url = f"/api/bt-sessions/{created['id']}/settings"
-    assert bt_client.patch(url, json={"quick_quantity": 5}).status_code == 200
-    assert bt_client.patch(url, json={"quick_quantity": 6}).status_code == 400
+    # R2: Topstep's 5 minis or 50 micros, and this session trades micros
+    assert bt_client.patch(url, json={"quick_quantity": 50}).status_code == 200
+    over = bt_client.patch(url, json={"quick_quantity": 51})
+    assert over.status_code == 400 and "limit of 5 minis or 50 micros" in over.json()["detail"]
 
 
 def test_v1_session_json_is_migrated_without_data_loss(bt_client, tmp_path):

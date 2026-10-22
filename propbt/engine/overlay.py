@@ -28,12 +28,12 @@ class OverlayView:
     realized: float = 0.0        # cumulative P&L (net of commission) of the other book's exits before this bar
     open_pnl: float = 0.0        # its open positions marked at this bar's adverse extreme
     open_pnl_best: float = 0.0   # ... at the favourable extreme (read only by an intraday-trailing floor)
-    contracts: int = 0           # contracts it holds at this bar's open (counts against the position cap)
+    contracts: float = 0.0       # cap weight it holds at this bar's open (counts against the position cap), weighed like the book's own
 
     @property
     def is_flat(self) -> bool:
         """Nothing to add: the engine then runs exactly the loop it runs without an overlay."""
-        return self.realized == 0.0 and self.open_pnl == 0.0 and self.open_pnl_best == 0.0 and self.contracts == 0
+        return self.realized == 0.0 and self.open_pnl == 0.0 and self.open_pnl_best == 0.0 and self.contracts == 0.0
 
 
 class AccountOverlay(Protocol):

@@ -50,11 +50,11 @@ import yaml
 from app.backend import models
 from app.backend.services import account_book, bar_service, prop_presets
 from app.backend.services import bt_session_service as bts
-from propbt.config import CONFIG_DIR, PropRulesConfig, load_contracts, load_execution, load_sessions
+from propbt.config import CONFIG_DIR, PropRulesConfig, contract_weight, load_contracts, load_execution, load_sessions
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill, FillType
 from propbt.engine.prop_rules import PropRulesTracker
-from propbt.engine.convention import V1, V2, EngineConvention
+from propbt.engine.convention import V1, V2, V3, EngineConvention
 from propbt.engine.stepper import EngineStepper
 from propbt.reporting import run_bundle as rb
 from propbt.reporting.metrics import Trade, pair_trades
@@ -68,8 +68,9 @@ EQUITY_FILE = "autopilot_equity.jsonl"
 ACCOUNT_FILE = "autopilot_account.jsonl"
 COUPLING_VERSION = 2
 # R1: 2 = worst-point marking + worse-of forced flatten (propbt/engine/convention.py). A run that has
-# no `convention` key was journaled under 1 and is rebuilt under 1, so its trades never move.
-CONVENTION_VERSION = 2
+# no `convention` key was journaled under 1 and is rebuilt under 1, so its trades never move. R2: 3 = and
+# the position cap in mini-equivalents; a run stored under 2 is rebuilt under 2 (cap counted in contracts).
+CONVENTION_VERSION = 3
 DECISIONS_FILE = "decisions.jsonl"
 
 # A practice account has no rules to be judged by; the engine still needs a tracker,
@@ -267,7 +268,8 @@ def news_events_for(data: dict) -> Optional[List[pd.Timestamp]]:
 
 def convention_for(ap: Optional[dict]) -> EngineConvention:
     """The engine convention a run was started under (absent = 1, the legacy close-marked one)."""
-    return V2 if ap and int(ap.get("convention", 1)) >= 2 else V1
+    version = int(ap.get("convention", 1)) if ap else 1
+    return V3 if version >= 3 else V2 if version >= 2 else V1
 
 
 def is_coupled(ap: Optional[dict]) -> bool:
@@ -276,7 +278,8 @@ def is_coupled(ap: Optional[dict]) -> bool:
 
 def _book_for(session_id: str, data: dict) -> account_book.ManualBook:
     """The session's manual book as of what is journaled and saved right now."""
-    return account_book.ManualBook(_contracts(), data["instrument"]).refresh(
+    micro_weight = float(((data["account"].get("prop_rules") or {}).get("micro_weight")) or 1.0)
+    return account_book.ManualBook(_contracts(), data["instrument"], micro_weight).refresh(
         bts._read_trades(session_id), data.get("positions") or [])
 
 
@@ -630,12 +633,16 @@ def _refresh_block(data: dict, live: _Live, cursor_ts: Optional[pd.Timestamp] = 
                 ap["segments"][-1]["off_time"] = ap["processed_to"]
     elif ap["status"] not in TERMINAL:
         ap["status"] = "running" if ap["enabled"] else "off"
+    micro_weight = float(((data["account"].get("prop_rules") or {}).get("micro_weight")) or 1.0)
     ap["reserved_contracts"] = _reserved(ap) if is_coupled(ap) else 0
+    # R2: the same hold-back in the cap's unit (mini-equivalents), which is what the server checks a placement against
+    ap["reserved_weight"] = ap["reserved_contracts"] * contract_weight(_contracts()[ap["symbol"]], micro_weight)
 
 
 def _reserved(ap: dict) -> int:
-    """What the manual book may not use (plan B1): the largest position an enabled leg can place
-    while the run is on; the open bot position's size until it closes once it is off."""
+    """What the manual book may not use (plan B1), in contracts of the bot's instrument: the largest
+    position an enabled leg can place while the run is on; the open bot position's size until it closes
+    once it is off."""
     if ap["status"] in TERMINAL:
         return 0
     if ap["enabled"]:
@@ -853,7 +860,7 @@ def _enable(
             "position": None, "pending": [], "trades": 0, "rejections": 0,
             "slippage_ticks": int(load_execution().slippage_ticks),
             "commission_per_contract": float((data["account"].get("commissions") or {}).get(snap["symbol"], 0.0)),
-            "coupling": COUPLING_VERSION, "convention": CONVENTION_VERSION, "reserved_contracts": 0,
+            "coupling": COUPLING_VERSION, "convention": CONVENTION_VERSION, "reserved_contracts": 0, "reserved_weight": 0.0,
         }
         data["autopilot"] = ap
         try:

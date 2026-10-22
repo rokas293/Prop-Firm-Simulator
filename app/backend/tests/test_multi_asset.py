@@ -3,10 +3,10 @@ calendar -- the server side.
 
 One account, one cursor, two instruments. What these pin down:
 
-  * the Topstep position cap counts contracts ACROSS instruments (a flat count:
-    propbt/config/prop_rules.yaml, position_limit.max_open_contracts, whose comment
-    says "5 MES, 5 MNQ, or 5 ZN (or any mix) all max this out"; docs/DATA_AND_RULES.md
-    section 3), and is enforced where a session saves its broker state;
+  * the Topstep position cap sums ACROSS instruments, in mini-equivalents (R2:
+    propbt/config/prop_rules.yaml, position_limit: 5.0, a micro weighing 0.1, i.e. "5 minis
+    or 50 micros"; docs/DATA_AND_RULES.md section 3; a session saved before R2 still counts a
+    micro as a full contract), and is enforced where a session saves its broker state;
   * the prop rules (daily loss, trailing MLL, consistency) are judged on the one
     account: realized trades in the two instruments add up, and positions open at
     the same time add their open P&L, minute by minute, on the real 1m bars;
@@ -101,25 +101,44 @@ def _save(client, session, positions=(), orders=(), cursor_offset=600):
     )
 
 
-def test_the_topstep_cap_counts_contracts_across_instruments(bt_client):
+def test_the_topstep_cap_counts_micros_across_instruments_in_mini_equivalents(bt_client):
+    """R2: Topstep's $50K Combine is 5 minis OR 50 micros (10:1), summed over every instrument."""
     s = _create(bt_client, prop_ruleset="topstep_50k").json()
-    assert s["account"]["max_contracts"] == 5
+    assert s["account"]["max_contracts"] == 5 and s["account"]["prop_rules"]["micro_weight"] == 0.1
     t = s["start_time"] + 300
-    # 3 MNQ + 2 MES = 5: at the cap, allowed.
-    ok = _save(bt_client, s, [_pos("MNQ", 3, t), _pos("MES", 2, t)])
+    # 30 MNQ + 20 MES = 50 micros = 5.0 mini-equivalents: at the cap, allowed.
+    ok = _save(bt_client, s, [_pos("MNQ", 30, t), _pos("MES", 20, t)])
     assert ok.status_code == 200, ok.text
-    assert sorted((p["instrument"], p["contracts"]) for p in ok.json()["positions"]) == [("MES", 2), ("MNQ", 3)]
-    # 3 MNQ + 3 MES = 6: neither position is over the cap on its own, the account is.
-    over = _save(bt_client, s, [_pos("MNQ", 3, t), _pos("MES", 3, t)])
+    assert sorted((p["instrument"], p["contracts"]) for p in ok.json()["positions"]) == [("MES", 20), ("MNQ", 30)]
+    # 30 MNQ + 21 MES = 51: neither position is over the cap on its own, the account is.
+    over = _save(bt_client, s, [_pos("MNQ", 30, t), _pos("MES", 21, t)])
     assert over.status_code == 400
-    assert "6 contracts" in over.json()["detail"] and "limit of 5" in over.json()["detail"]
+    assert "51 contracts" in over.json()["detail"] and "limit of 5 minis or 50 micros" in over.json()["detail"]
     # ... and it was not saved.
-    assert sorted(p["contracts"] for p in bt_client.get(f"/api/bt-sessions/{s['id']}").json()["positions"]) == [2, 3]
+    assert sorted(p["contracts"] for p in bt_client.get(f"/api/bt-sessions/{s['id']}").json()["positions"]) == [20, 30]
+
+
+def test_a_session_saved_before_r2_still_counts_a_micro_as_a_full_contract(bt_client):
+    """The pre-R2 rules are data on the session (5 contracts, micro weight 1): they keep judging it."""
+    from app.backend.services import prop_presets
+
+    s = _create(bt_client, prop_ruleset="topstep_50k").json()
+    data = bts._read(s["id"])
+    old = prop_presets.r1_topstep_rules()
+    data["account"]["prop_rules"], data["account"]["max_contracts"] = old.model_dump(), old.max_contracts
+    data["engine_convention"] = 2
+    bts._write(s["id"], data)
+    t = s["start_time"] + 300
+    assert _save(bt_client, s, [_pos("MNQ", 3, t), _pos("MES", 2, t)]).status_code == 200     # 5 contracts
+    over = _save(bt_client, s, [_pos("MNQ", 3, t), _pos("MES", 3, t)])                         # 6
+    assert over.status_code == 400 and "6 contracts" in over.json()["detail"] and "limit of 5" in over.json()["detail"]
+    assert prop_presets.label_for(old, 50000.0) == "topstep_50k"       # and it is still labelled the preset
 
 
 def test_a_single_position_over_the_cap_is_still_refused(bt_client):
     s = _create(bt_client, assets=["MES"], prop_ruleset="topstep_50k").json()
-    assert _save(bt_client, s, [_pos("MES", 6, s["start_time"])]).status_code == 400
+    assert _save(bt_client, s, [_pos("MES", 51, s["start_time"])]).status_code == 400
+    assert _save(bt_client, s, [_pos("MES", 50, s["start_time"])]).status_code == 200
 
 
 def test_a_practice_session_has_no_cap_across_instruments(bt_client):

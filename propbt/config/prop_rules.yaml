@@ -1,6 +1,11 @@
-# Topstep $50k Combine rules -- verified 2026, see CLAUDE.md section 3.
-# Re-verify against Topstep's official Combine Parameters page before
-# trusting these for real money; rules change periodically.
+# Topstep $50k Trading Combine rules -- rules_version 3 (R2), checked 2026-10-22 against Topstep's
+# own help center (see docs/DATA_AND_RULES.md section 3 for the quoted wording):
+#   - Trading Combine Parameters   https://help.topstep.com/en/articles/8284197-trading-combine-parameters
+#   - Consistency at Topstep       https://help.topstep.com/en/articles/8284208-consistency-at-topstep
+#   - Daily Loss Limit             https://help.topstep.com/en/articles/10490293-daily-loss-limit-in-the-trading-combine-and-express-funded-account
+# Rules change; re-verify on those pages before trusting these for real money. The previous
+# values (rules_version 2) are frozen in prop_rules_r1.yaml.
+rules_version: 3
 
 account:
   start_balance: 50000
@@ -17,11 +22,23 @@ max_loss_limit:                # trailing drawdown ("MLL")
   breach_check: bar_adverse_extreme
 
 daily_loss_limit:
-  amount: 1000                  # day locked (not a Combine fail) if breached
+  # R2: the Daily Loss Limit is OPTIONAL at purchase in the Combine ("The Daily Loss Limit (DLL) is
+  # optional in the Trading Combine"). `enabled: false` turns the rule off (no daily lock at all);
+  # the research default is the stricter, with it on.
+  enabled: true
+  amount: 1000                  # day locked (not a Combine fail) if breached: positions closed,
+                                # no entries until the next session, account stays eligible
   resets_at: trading_day_boundary  # see sessions.yaml
 
+# R2: Topstep's wording is "Your single best day of profit must stay at or below 55% of your Profit
+# Target", and its formula is "Best Day / 0.55 = Total Profit Needed" -- so the test is
+# best_day <= 0.55 x total profit, with NO rounding and NO buffer ("It is not rounded, and there is
+# no buffer"). A $1,800 best day therefore needs $3,273 (1800 / 0.55), which is above the $3,000
+# target: the target moves up with the best day. The best day locks at 3:10 PM CT (= 16:10 ET, the
+# `holding.flat_by_et` below); with every position flat by then, a day's realized P&L cannot change
+# after that moment, so the tracker's per-trading-day best day is the same number.
 consistency_rule:
-  max_single_day_pct_of_profit: 0.50   # best day must be <=50% of total profit when target is hit
+  max_single_day_pct_of_profit: 0.55
 
 # Holding restriction (FXR_V2_SPEC.md section 8, G10c). Topstep requires every position to be
 # closed before 3:10:00 PM Central = 4:10 PM ET each weekday (no overnight, hence no weekend
@@ -37,10 +54,14 @@ consistency_rule:
 holding:
   flat_by_et: "16:10"
 
-# Flat count across ALL instruments -- Topstep does NOT give micros a 10:1
-# discount (unlike Apex). 5 MES, 5 MNQ, or 5 ZN (or any mix) all max this out.
+# R2: the $50K Combine's maximum position size is "5 minis or 50 micros" and "Micros and minis count
+# at a 10:1 ratio" (Trading Combine Parameters). So the cap is modelled in MINI-EQUIVALENTS: a
+# full-size contract (a mini, or ZN) weighs 1.0 and a micro weighs `micro_weight` = 0.1; the open
+# weights of ALL instruments sum (3 MNQ + 2 MES = 0.5; 50 micros = 5.0 = the cap). This replaces
+# the R1 rule "5 contracts, micros get no discount", which was wrong.
 position_limit:
-  max_open_contracts: 5
+  max_mini_equivalents: 5.0
+  micro_weight: 0.1
 
 # Round-turn commissions, per instrument. ZN is full-size and must NOT reuse
 # the micro number. Placeholder values -- confirm real broker/Topstep

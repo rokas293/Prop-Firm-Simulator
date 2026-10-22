@@ -430,13 +430,14 @@ def test_create_topstep_session_sets_the_cap_and_rejects_quick_quantity_over_it(
     if "MES" not in paths or not paths["MES"].exists():
         pytest.skip("MES data file not present")
     body = {"instrument": "MES", "base_timeframe": "5min", "start_time": _ts("14:30", "2025-03-10"),
-            "starting_balance": 50000.0, "risk_per_trade_percent": 1.0, "quick_quantity": 6,
+            "starting_balance": 50000.0, "risk_per_trade_percent": 1.0, "quick_quantity": 51,
             "commission_per_contract": 1.3, "prop_ruleset": "topstep_50k"}
     r = bt_client.post("/api/bt-sessions", json=body)
-    assert r.status_code == 400 and "limit of 5" in r.json()["detail"]
-    body["quick_quantity"] = 5
+    assert r.status_code == 400 and "limit of 5 minis or 50 micros" in r.json()["detail"]     # R2: 10:1
+    body["quick_quantity"] = 50
     ok = bt_client.post("/api/bt-sessions", json=body)
     assert ok.status_code == 200 and ok.json()["account"]["max_contracts"] == 5
+    assert ok.json()["account"]["prop_rules"]["micro_weight"] == 0.1 and ok.json()["engine_convention"] == 3
     body["prop_ruleset"], body["quick_quantity"] = None, 6
     free = bt_client.post("/api/bt-sessions", json=body)
     assert free.status_code == 200 and free.json()["account"]["max_contracts"] is None

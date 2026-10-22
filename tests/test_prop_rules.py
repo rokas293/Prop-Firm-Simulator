@@ -1,7 +1,8 @@
 """Mandatory prop-rule edge-case tests (CLAUDE.md section 3, exactly):
 MLL trails then freezes at exactly 52k; intraday breach fails even if EOD
 would've been fine; daily loss lock stops trading and resumes next day;
-consistency rule blocks a pass where one day is >50% of profit.
+consistency rule blocks a pass where one day is over the line (55% since R2; 50% in R1 --
+the boundary itself is pinned in tests/test_rules_r2.py).
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from propbt.engine.prop_rules import PropRulesTracker
 
 @pytest.fixture
 def cfg():
-    return load_prop_rules()  # real CLAUDE.md-verified config: 50k/target 3000/mll 2000/daily 1000/consistency 0.5
+    return load_prop_rules()  # the live config: 50k/target 3000/mll 2000/daily 1000/consistency 0.55
 
 
 def ts(d: dt.date) -> pd.Timestamp:

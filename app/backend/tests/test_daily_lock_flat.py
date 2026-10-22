@@ -48,7 +48,7 @@ def test_a_session_from_before_r1_keeps_its_rules(api, mnq):
     sid, window, i0, price = _setup(api, mnq)
     path = bts._session_dir(sid) / "session.json"
     raw = json.loads(path.read_text(encoding="utf-8"))
-    assert raw["engine_convention"] == 2
+    assert raw["engine_convention"] == 3
     del raw["engine_convention"]                                              # what an older file looks like
     path.write_text(json.dumps(raw), encoding="utf-8")
     held = [_position(window, i0, price + 120.0, "p1", contracts=5)]

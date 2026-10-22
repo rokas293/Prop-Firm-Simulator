@@ -17,7 +17,7 @@ import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
 from propbt.engine.broker import Rejection
-from propbt.engine.convention import V2, EngineConvention
+from propbt.engine.convention import V3, EngineConvention
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill
 from propbt.engine.prop_rules import CombineResult
@@ -33,7 +33,7 @@ class BacktestResult:
     rejections: List[Rejection]
     equity_log: List[EquityLogRow]
     # The account-judging convention the run followed (propbt/engine/convention.py): 1 close-marked, 2 R1.
-    engine_convention: int = 2
+    engine_convention: int = 3
 
 
 ON_BARS_EVERY = 500
@@ -50,7 +50,7 @@ def run_backtest(
     trading_start_ts: Optional[pd.Timestamp] = None,
     decisions: Optional[DecisionLog] = None,
     news_events: Optional[Sequence[pd.Timestamp]] = None,
-    convention: EngineConvention = V2,
+    convention: EngineConvention = V3,
     on_bars: Optional[Callable[[int], None]] = None,
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading

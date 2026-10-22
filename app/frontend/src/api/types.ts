@@ -217,7 +217,10 @@ export interface PropRules {
   daily_loss_limit: number | null
   // The best single day may be at most this percent of total profit.
   consistency_pct: number | null
+  // The position cap in mini-equivalents: Topstep's "5 minis or 50 micros" is 5 with micro_weight 0.1,
+  // so 50 micro contracts. A custom rule set's micro_weight is 1 (the cap is a plain count of contracts).
   max_contracts: number | null
+  micro_weight?: number
   no_overnight: boolean
   no_weekend: boolean
   // G7: no entry within `news_window_minutes` either side of a high-impact event.
@@ -287,7 +290,7 @@ export interface SimAccount {
   commission_per_contract: number
   // F6: "topstep_50k" = the Topstep Combine ruleset; null/absent = practice account.
   prop_ruleset?: string | null
-  // Position limit in contracts (Topstep: 5); null/absent = uncapped.
+  // Position limit in mini-equivalents (Topstep: 5 = 50 micros; see PropRules); null/absent = uncapped.
   max_contracts?: number | null
   // G6: the concrete rules (null for a practice account); `prop_ruleset` is the
   // label: "topstep_50k" when they are that preset's, else "custom".
@@ -437,7 +440,8 @@ export interface AutopilotState {
   // R1: 2 = judged at each bar's worst point; 1 = a run from before, rebuilt under the close-marked rule.
   convention?: number
   // Contracts the run holds back from your orders (the largest size an enabled leg can place,
-  // or the open bot position until it closes). Your cap is account.max_contracts minus this.
+  // or the open bot position until it closes), in contracts of the bot's instrument. Your cap is the
+  // account's cap in contracts (accountCapContracts) minus this.
   reserved_contracts: number
 }
 

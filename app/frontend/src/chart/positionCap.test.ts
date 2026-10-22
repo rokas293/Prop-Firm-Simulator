@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { manualCap, positionCapMessage } from './positionCap'
+import { accountCapContracts, manualCap, positionCapMessage } from './positionCap'
 
 describe('positionCapMessage', () => {
   it('allows anything up to and including the cap', () => {
@@ -38,5 +38,32 @@ describe('manualCap (FXR_V2_SPEC.md section 8, G10c)', () => {
       "Order of 3 would make 5 open is over your 4-contract limit. Autopilot reserves 1 of the account's 5 contracts for the bot. Reduce the size and try again.",
     )
     expect(positionCapMessage(4, manualCap(5, 1), 'Market order', 0, '', 1)).toBeNull()
+  })
+})
+
+describe('accountCapContracts (R2: the server sends the cap in mini-equivalents)', () => {
+  it("turns Topstep's 5 minis into 50 micro contracts", () => {
+    expect(accountCapContracts(5, 0.1)).toBe(50)
+    expect(accountCapContracts(2.5, 0.1)).toBe(25)
+    expect(accountCapContracts(0.3, 0.1)).toBe(3) // 0.3 / 0.1 is 2.9999999999999996 in floats
+  })
+
+  it('leaves a plain count of contracts alone (micro weight 1, absent, or a session saved before R2)', () => {
+    expect(accountCapContracts(5, 1)).toBe(5)
+    expect(accountCapContracts(5, undefined)).toBe(5)
+    expect(accountCapContracts(3, null)).toBe(3)
+  })
+
+  it('is null for an uncapped account', () => {
+    expect(accountCapContracts(null, 0.1)).toBeNull()
+    expect(accountCapContracts(undefined, 1)).toBeNull()
+  })
+
+  it('then behaves as a cap of 50 contracts, summed across instruments', () => {
+    const cap = accountCapContracts(5, 0.1)
+    expect(positionCapMessage(50, cap, 'Order')).toBeNull()
+    expect(positionCapMessage(51, cap, 'Order')).toContain('50-contract')
+    expect(positionCapMessage(20, cap, 'Order', 30, 'MNQ')).toBeNull() // 30 MNQ + 20 MES = 50 micros
+    expect(positionCapMessage(21, cap, 'Order', 30, 'MNQ')).not.toBeNull()
   })
 })

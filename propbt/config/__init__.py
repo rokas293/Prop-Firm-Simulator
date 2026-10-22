@@ -3,7 +3,7 @@ edit the .yaml files in this directory, not this module.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -93,6 +93,10 @@ class PropRulesConfig:
       - daily_loss_limit None: no daily lock,
       - consistency_max_pct None: no consistency rule (target alone passes),
       - max_open_contracts None: no position cap (enforced by the caller, not the tracker),
+        else the cap in "mini-equivalents": each open contract counts `contract_weight(spec)`
+        (a micro = `micro_weight`, anything else 1.0), summed over every instrument. A custom rule
+        set keeps `micro_weight` 1.0, which is the plain "N contracts" count; Topstep's 5 minis OR
+        50 micros (10:1) is 5.0 with `micro_weight` 0.1 (R2, rules_version 3),
       - mll_freeze_trigger_balance / mll_freeze_floor None: the trailing floor never freezes.
     mll_type picks how the floor moves: "static" never, "eod_trailing" on the end-of-day
     balance (Topstep), "intraday_trailing" on the live equity high-water mark.
@@ -104,9 +108,13 @@ class PropRulesConfig:
     mll_freeze_floor: Optional[float]
     daily_loss_limit: Optional[float]
     consistency_max_pct: Optional[float]
-    max_open_contracts: Optional[int]
+    max_open_contracts: Optional[float]
     commissions: Dict[str, float]
     mll_type: str = "eod_trailing"
+    micro_weight: float = 1.0
+    # Which vintage of Topstep's published parameters the numbers are (prop_rules_r1.yaml = 2, the
+    # R1 rule set; prop_rules.yaml = 3). Informational: the behaviour is in the fields above.
+    rules_version: int = field(default=2, compare=False)
     # Holding / news restrictions (FXR_V2_SPEC.md section 8, G10c). Off unless a rule set
     # turns them on, so `load_prop_rules()` and every config the offline research runs
     # keep the loop they always had. `close_time` is ET "HH:MM"; the news calendar itself
@@ -119,6 +127,14 @@ class PropRulesConfig:
 
 
 BREACH_CHECK_VALUES = ("bar_adverse_extreme",)
+
+# Comparisons of summed cap weights are made to this tolerance: 50 x 0.1 is 5.000000000000003 in floats.
+CAP_EPSILON = 1e-9
+
+
+def contract_weight(spec: ContractSpec, micro_weight: float) -> float:
+    """What one contract of `spec` counts for against the position cap (mini-equivalents)."""
+    return micro_weight if spec.is_micro else 1.0
 
 
 def load_prop_rules(path: str = "prop_rules.yaml") -> PropRulesConfig:
@@ -135,16 +151,25 @@ def load_prop_rules(path: str = "prop_rules.yaml") -> PropRulesConfig:
         )
     flat_by = (raw.get("holding") or {}).get("flat_by_et")
     holding = {"no_overnight": True, "close_time": str(flat_by)} if flat_by is not None else {}
+    limit = raw["position_limit"]
+    if "max_mini_equivalents" in limit:        # R2: 5.0 mini-equivalents, a micro weighing `micro_weight`
+        max_open, micro_weight = float(limit["max_mini_equivalents"]), float(limit["micro_weight"])
+    else:                                      # the R1 file: a flat count of contracts, micros at full weight
+        max_open, micro_weight = float(limit["max_open_contracts"]), 1.0
+    dll = raw["daily_loss_limit"]
+    dll_on = bool(dll.get("enabled", True))
     return PropRulesConfig(
         start_balance=float(raw["account"]["start_balance"]),
         profit_target=float(raw["account"]["profit_target"]),
         mll_initial_offset=float(raw["max_loss_limit"]["initial_offset"]),
         mll_freeze_trigger_balance=float(raw["max_loss_limit"]["freeze_trigger_balance"]),
         mll_freeze_floor=float(raw["max_loss_limit"]["freeze_floor"]),
-        daily_loss_limit=float(raw["daily_loss_limit"]["amount"]),
+        daily_loss_limit=float(dll["amount"]) if dll_on else None,
         consistency_max_pct=float(raw["consistency_rule"]["max_single_day_pct_of_profit"]),
-        max_open_contracts=int(raw["position_limit"]["max_open_contracts"]),
+        max_open_contracts=max_open,
         commissions={k: float(v) for k, v in raw["commissions"].items()},
+        micro_weight=micro_weight,
+        rules_version=int(raw.get("rules_version", 2)),
         **holding,
     )
 

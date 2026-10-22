@@ -36,7 +36,7 @@ import numpy as np
 import pandas as pd
 
 from app.backend.services import bar_service
-from propbt.config import ContractSpec, SessionsConfig
+from propbt.config import ContractSpec, SessionsConfig, contract_weight
 from propbt.data.sessions import trading_day as trading_day_of
 from propbt.engine.overlay import OverlayView
 
@@ -91,9 +91,10 @@ def _unix_ns(t: int) -> int:
 class ManualBook:
     """The session's manual trades and open positions, as an `AccountOverlay`."""
 
-    def __init__(self, contracts: Dict[str, ContractSpec], primary: str):
+    def __init__(self, contracts: Dict[str, ContractSpec], primary: str, micro_weight: float = 1.0):
         self._specs = contracts
         self._primary = primary
+        self._micro_weight = micro_weight       # what a micro counts for against the cap (1.0 = a plain count)
         self._trades: List[_Trade] = []
         self._exit_ns: List[int] = []
         self._cum: List[float] = [0.0]
@@ -155,7 +156,7 @@ class ManualBook:
         t = int(ts.value)
         realized = self._cum[bisect.bisect_left(self._exit_ns, t)]
         worst = best = 0.0
-        contracts = 0
+        contracts = 0.0
         for x in self._trades:
             if x.entry_ns >= t:
                 break                                  # sorted by entry: the rest are not alive yet
@@ -164,12 +165,12 @@ class ManualBook:
             n = x.size - sum(c for tn, c, _ in x.exits if tn < t)
             if n <= 0:
                 continue
-            contracts += n
             spec = self._specs[x.instrument]
+            contracts += n * contract_weight(spec, self._micro_weight)
             w, b = self._extremes(x, t, n, spec.point_value)
             worst += w
             best += b
-        if realized == 0.0 and worst == 0.0 and best == 0.0 and contracts == 0:
+        if realized == 0.0 and worst == 0.0 and best == 0.0 and contracts == 0.0:
             return OverlayView()
         return OverlayView(realized=realized, open_pnl=worst, open_pnl_best=best, contracts=contracts)
 
