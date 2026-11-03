@@ -1,0 +1,49 @@
+{
+ "base_commit": "ee139fa8bc4431a6361085bba053369bbc65e3b2",
+ "data": {
+  "MES_1m.parquet": "a8c5b90263afbae282fbb06516d77b4573a60c12d1d45210d520cacee3f830a3",
+  "MNQ_1m.parquet": "14e35ebc6a94cb3aa7f4924b551568ff1669ab5d3bd544d28caad659f8f96319"
+ },
+ "files": {
+  "propbt/config/__init__.py": "f2bb73374d6a67be02677517f0e3493602c552d798e9a14350d410fe22362c51",
+  "propbt/config/contracts.yaml": "9ad886f5bebfd5fa1e7e39ac299b9576bffed9876d25c141a9bdec736ae873c6",
+  "propbt/config/execution.yaml": "a571b2617af481609086c1bce2292711c260f14882dab9d3e60101c3dc70ae72",
+  "propbt/config/prop_rules.yaml": "b115ec42ac340286eb99fe07250053be9a01bc5cce2d4dda8a056e4aea111030",
+  "propbt/config/sessions.yaml": "4f2da94c71b6a143393f36357b6c01c2f7055ed4bf7c11adeba560dfc0c06805",
+  "propbt/config/strategy_session_open.yaml": "bf471ceb789d71f9cdf499466022bdb417435c5d3cc8ef1e82be5f48e90ae89c",
+  "propbt/data/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "propbt/data/indicators.py": "cd54e555a30d65ed6147e279360fa636b38f65b45261e1c80ac02cc64e9f4b9e",
+  "propbt/data/loader.py": "ef4092e2f91c5f097b95287fc57b9b1dd880ea262f9255a6e7e0e3ad9a88d1c5",
+  "propbt/data/news.py": "e42b0c58bb20729c9ac03d6b1f3f21abbcab5e9a58c47ebf5de024a12459c200",
+  "propbt/data/resample.py": "dd07ed5ddce0f28fa4063a3a3918d6d9c480f747c226a62b6e41eed36e3c9cec",
+  "propbt/data/sessions.py": "a360a660efc758bad00dc0248ce655a19aa76c29131fcd1616da3962a4d14855",
+  "propbt/engine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "propbt/engine/backtester.py": "6d8c23c36fbd7c29b75efe67a0fc358c00dcdbd7f6b133787aca5de0c234d757",
+  "propbt/engine/broker.py": "5912c4187aa4eb49e405e3deff37bf09ae90ff7171a576f0d157410958cfee7f",
+  "propbt/engine/convention.py": "bcea4725b93dd244fcea2e0e8859a69e0d5c1d608ae155ae7e6cc9da84fa7046",
+  "propbt/engine/decisions.py": "9badb5745bc6b4796a6012f735e5ef237e34b20f989097de4e2713f54debeca1",
+  "propbt/engine/events.py": "6a6e7807ea4ac9b2a467e03d463f83759718365f109103370cc21269d355afa2",
+  "propbt/engine/overlay.py": "2525023eb6f8797b9956eae1f70cee1f7775e01e29eb157f53b17ffb5b071eaa",
+  "propbt/engine/portfolio.py": "1373d7463d22dde58f19fdc7502e7687dcc4c5f8bb161bf03e52afb0faffbf58",
+  "propbt/engine/prop_rules.py": "f471e15f76059da4e2f0c28602397ddd5a2f717571d4c15c17f86d3f634ae57a",
+  "propbt/engine/restrictions.py": "b24e58b0b6fe43822cb8f76e6b24ed092cbd84e25ff832652a23a4b1ebc5b8bc",
+  "propbt/engine/stepper.py": "4dbdce1b518e193649fe6f2424461e2417acb24d72aea885903ff64ad1fb1ba3",
+  "propbt/research/pass_lab/grid.py": "db57aaec8de87b53a8ab128c3e2012e5e91f4ca978e9bf85f00691933ffde191",
+  "propbt/research/pass_lab/guard.py": "b3610075d1da5f2e39568b8cd1e7658ae0ca63088bb3385af02e38ab8cfe8d40",
+  "propbt/research/pass_lab/policy.py": "397832113ad961ef4b5ba0aa50350937a9bfbaec426c3a2a4f7d451791a75ace",
+  "propbt/sim/combine.py": "8b8e17c7172df03d8c783d80a1ffb89fe58d167321b182f09d29cbe3289113c3",
+  "propbt/strategy/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "propbt/strategy/base.py": "b2e9b3f18b3e0b422377bb002608041a9a03ce805a625dd5994eadc54610bc00",
+  "propbt/strategy/combined.py": "efc147a0eed1cf15e56608aeb1c5f9ac42088277c7f288706afa6319622946f4",
+  "propbt/strategy/news_spike.py": "8ce0b89eca9b4c1498324446ea9c232d498b9152b4aa38d91d32fd8a5c043ef0",
+  "propbt/strategy/placeholder.py": "10bb9139528a36de3a1ea21121db42cf03d96ad6d4ffc5283d36893833b871b1",
+  "propbt/strategy/session_open.py": "5684ac1b22a4486325eff6296aec8ff3eca1e4b7d602ca53ad43c75337c236a0"
+ },
+ "versions": {
+  "numba": "0.65.1",
+  "numpy": "2.1.1",
+  "pandas": "2.2.2",
+  "pyarrow": "23.0.0",
+  "python": "3.11.3"
+ }
+}
