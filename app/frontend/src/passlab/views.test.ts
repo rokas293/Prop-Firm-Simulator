@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PassLabConfigDetail, PassLabGridRow, PassLabInstrumentSummary } from '../api/types'
 import {
   accountsRows, barPath, daysRows, dedupLabel, describeConfig, evenTicks, evidenceLabel, failParts, fmtAccounts, fmtCi, fmtDays,
-  fmtCiR, fmtGap, fmtGapRange, fmtGapShort, fmtPeriods, fmtR, fmtRank, fmtRate, fmtT, fmtUsdWhole, gapScale, gapTextClass, heatFill, heatGrid, linePath, linear, niceMax, niceTicks, parseCost,
+  fmtCiR, fmtGap, fmtGapRange, fmtGapShort, fmtR, fmtRank, fmtRate, fmtT, gapScale, gapSentence, headlineGapClass, gapTextClass, heatFill, heatGrid, linePath, linear, niceMax, niceTicks,
   signalSetLabel, stressNote,
   sampleButtons, sentence, settingsOf, swarm, withSettings, SYNTHETIC_BANNER,
 } from './views'
@@ -51,8 +51,6 @@ describe('number formats', () => {
   it('shows undefined values as undefined, never as zero or infinity', () => {
     expect(fmtAccounts(null)).toBe('undefined')
     expect(fmtAccounts(4)).toBe('4.0')
-    expect(fmtUsdWhole(null)).toBe('undefined')
-    expect(fmtUsdWhole(1234.4)).toBe('$1,234')
     expect(fmtRate(null)).toBe('n/a')
     expect(fmtRate(0)).toBe('0.0%')
     expect(fmtDays(null)).toBe('n/a')
@@ -108,6 +106,12 @@ describe('the risk-by-target grid', () => {
   it('returns nothing for a setting that does not exist', () => {
     expect(withSettings(rows, rows[0], { max_trades: 9 })).toBeNull()
   })
+
+  it('moves to another risk or target, keeping the settings', () => {
+    expect(withSettings(rows, rows[0], { risk_usd: 500 })?.id).toBe('500-1-true')
+    expect(withSettings(rows, rows[0], { target_r: 3, dll_on: false })?.id).toBe('250-3-false')
+    expect(withSettings(rows, rows[0], { risk_usd: 999 })).toBeNull()
+  })
 })
 
 describe('the gap colour scale', () => {
@@ -159,8 +163,6 @@ describe('report-only values', () => {
   it('never shows an undefined t or period count as a number', () => {
     expect(fmtT(null)).toBe('undefined')
     expect(fmtT(2.345)).toBe('2.35')
-    expect(fmtPeriods(null)).toBe('undefined')
-    expect(fmtPeriods(3.26)).toBe('3.3')
     expect(fmtRank(null)).toBe('undefined')
     expect(fmtRank(2)).toBe('2 of 21')
   })
@@ -290,13 +292,42 @@ describe('sample replay buttons', () => {
   })
 })
 
-describe('the account price', () => {
-  it('accepts only a positive number, and assumes nothing when empty', () => {
-    expect(parseCost('')).toBeUndefined()
-    expect(parseCost('  ')).toBeUndefined()
-    expect(parseCost('abc')).toBeUndefined()
-    expect(parseCost('0')).toBeUndefined()
-    expect(parseCost('-5')).toBeUndefined()
-    expect(parseCost(' 49.5 ')).toBe(49.5)
+describe('the headline gap colour', () => {
+  const ci = (lo: number, hi: number) => ({ L60: [lo, hi] })
+
+  it('stays neutral while the interval covers zero and the rule is not met', () => {
+    expect(headlineGapClass({ gap: 0.06, gap_ci: ci(-0.04, 0.15), evidence: false })).toBe('text-text')
+    expect(headlineGapClass({ gap: -0.06, gap_ci: ci(-0.15, 0.04), evidence: false })).toBe('text-text')
+  })
+
+  it('takes the number colour once the interval excludes zero or the rule is met', () => {
+    expect(headlineGapClass({ gap: 0.1, gap_ci: ci(0.02, 0.18), evidence: false })).toBe('text-positive-fg')
+    expect(headlineGapClass({ gap: -0.1, gap_ci: ci(-0.18, -0.02), evidence: false })).toBe('text-negative-fg')
+    expect(headlineGapClass({ gap: 0.2, gap_ci: ci(-0.01, 0.3), evidence: true })).toBe('text-positive-fg')
+  })
+})
+
+describe('the plain line under the gap', () => {
+  const ci = (lo: number, hi: number) => ({ L60: [lo, hi] })
+
+  it('says not distinguishable when the interval covers zero and the rule is not met', () => {
+    expect(gapSentence({ gap: 0.06, gap_ci: ci(-0.04, 0.15), evidence: false }, 320)).toBe('6 pts better than random — not distinguishable')
+  })
+
+  it('does not call an interval above zero a result, since the best of many random configs reaches as far', () => {
+    expect(gapSentence({ gap: 0.1, gap_ci: ci(0.02, 0.18), evidence: false }, 320)).toBe(
+      '10 pts better than random — above zero, but not past the best-of-320 benchmark',
+    )
+  })
+
+  it('states the evidence rule only when the server says it is met', () => {
+    expect(gapSentence({ gap: 0.2, gap_ci: ci(0.1, 0.3), evidence: true }, 320)).toBe('20 pts better than random — meets the evidence rule')
+    expect(gapSentence({ gap: 0.2, gap_ci: ci(0.1, 0.3), evidence: true }, 320, true)).toContain('on one instrument only')
+  })
+
+  it('reads a negative gap as worse, and a zero as the same', () => {
+    expect(gapSentence({ gap: -0.034, gap_ci: ci(-0.08, 0.01), evidence: false }, 320)).toBe('3.4 pts worse than random — not distinguishable')
+    expect(gapSentence({ gap: -0.05, gap_ci: ci(-0.09, -0.01), evidence: false }, 320)).toContain('behind random beyond the noise')
+    expect(gapSentence({ gap: 0.0004, gap_ci: ci(-0.01, 0.01), evidence: false }, 320)).toBe('Same as random entries, to the decimal shown')
   })
 })

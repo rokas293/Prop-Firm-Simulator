@@ -1,9 +1,9 @@
 """E2 Pass Lab dashboard (docs/experiments/E2_prereg.md section 7). Read-only over one results file."""
 from __future__ import annotations
 
-from typing import List, Literal, Optional
+from typing import List, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 
 from app.backend import models
 from app.backend.services import pass_lab_service as service
@@ -47,9 +47,9 @@ def get_top10(symbol: str) -> dict:
 
 
 @router.get("/instruments/{symbol}/configs/{config_id}", response_model=models.PassLabConfigDetail)
-def get_config(symbol: str, config_id: str, period_price: Optional[float] = Query(default=None, gt=0)) -> dict:
+def get_config(symbol: str, config_id: str) -> dict:
     try:
-        return service.config_detail(symbol, config_id, period_price)
+        return service.config_detail(symbol, config_id)
     except _NOT_FOUND as e:
         raise _translate(e)
 

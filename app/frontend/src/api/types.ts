@@ -149,11 +149,6 @@ export interface PassLabConfigDetail extends PassLabGridRow {
   cap_bind_rate: number | null
   floor_overshoot_rate: number | null
   sample_start: Record<string, string | null>
-  billing_periods_per_pass: number | null
-  null_billing_periods_per_pass: number | null
-  period_price: number | null
-  cost_per_pass: number | null
-  null_cost_per_pass: number | null
 }
 
 export interface PassLabSampleJob {

@@ -184,22 +184,14 @@ def _config(symbol: str, config_id: str) -> dict:
     return row
 
 
-def _cost_per_pass(periods_per_pass: Optional[float], period_price: Optional[float]) -> Optional[float]:
-    if period_price is None or periods_per_pass is None:
-        return None
-    return period_price * periods_per_pass
+# Computed and kept in the results file (docs/experiments/E2_prereg.md Amendment 2), but not served: the dashboard shows no
+# billing or cost-per-pass figure.
+HIDDEN_FIELDS = ("billing_periods_per_pass", "null_billing_periods_per_pass")
 
 
-def config_detail(symbol: str, config_id: str, period_price: Optional[float] = None) -> dict:
-    """One config in full. No price is hard-coded: `period_price` is what the user typed, per billing period
-    (docs/experiments/E2_prereg.md Amendment 2 item 3)."""
-    row = _config(symbol, config_id)
-    return {
-        **row,
-        "period_price": period_price,
-        "cost_per_pass": _cost_per_pass(row["billing_periods_per_pass"], period_price),
-        "null_cost_per_pass": _cost_per_pass(row["null_billing_periods_per_pass"], period_price),
-    }
+def config_detail(symbol: str, config_id: str) -> dict:
+    """One config in full, without the fields in HIDDEN_FIELDS."""
+    return {name: value for name, value in _config(symbol, config_id).items() if name not in HIDDEN_FIELDS}
 
 
 def request_sample(symbol: str, config_id: str, outcome: str) -> dict:

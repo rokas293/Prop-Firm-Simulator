@@ -1,5 +1,5 @@
 // The Pass Lab panel as rendered: the banner follows the server's flag alone, the caveat is always there, the gap is
-// the largest number, and replay stays off.
+// the largest number, the main view is four numbers and three charts, and everything else waits behind a closed Details.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,7 +28,6 @@ function detail(row: PassLabGridRow): PassLabConfigDetail {
   return {
     ...row,
     pass_rate_ci: [0.2, 0.4], null_pass_rate_ci: [0.2, 0.4], null_seed_range: [0.25, 0.35], null_accounts_per_pass: 3.3,
-    billing_periods_per_pass: 4.2, null_billing_periods_per_pass: 5.1,
     to_pass: { median_days: 11, p90_days: 27, median_trades: 5, p90_trades: 9 },
     null_to_pass: { median_days: 12, p90_days: 28, median_trades: 5, p90_trades: 9 },
     days_to_pass_hist: Array(60).fill(1), null_days_to_pass_hist: Array(60).fill(1.5),
@@ -38,7 +37,6 @@ function detail(row: PassLabGridRow): PassLabConfigDetail {
     null_accounts_curve: curve, null_accounts_curve_fixed_set: curve, null_accounts_curve_independent: curve,
     gap_by_year: { 2022: 0.1 }, long_fraction: 0.5, session_share: { asia: 1, london: 0, ny: 0 }, null_session_share: null,
     cap_bind_rate: 0, floor_overshoot_rate: 0, sample_start: { passed: '2022-01-03', failed: '2022-01-04' },
-    period_price: state.price, cost_per_pass: state.price === null ? null : state.price * 4.2, null_cost_per_pass: state.price === null ? null : state.price * 5.1,
   }
 }
 
@@ -77,7 +75,6 @@ const state = vi.hoisted(() => ({
   status: null as unknown,
   error: null as Error | null,
   mutate: vi.fn(),
-  price: null as number | null,
 }))
 
 vi.mock('../api/hooks', () => ({
@@ -96,7 +93,6 @@ beforeEach(() => {
   root = createRoot(host)
   state.status = status()
   state.error = null
-  state.price = null
   state.mutate.mockClear()
 })
 afterEach(() => {
@@ -108,6 +104,10 @@ function render() {
   act(() => root.render(<PassLabPanel />))
 }
 const q = (testId: string) => host.querySelector(`[data-testid=${testId}]`)
+const click = (el: Element | null | undefined) => act(() => el?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+const openDetails = () => click(q('details-toggle'))
+const choice = (group: string, label: string) =>
+  [...host.querySelectorAll(`[role=group][aria-label="${group}"] button`)].find((b) => b.textContent === label)
 
 describe('the synthetic banner', () => {
   it('shows the exact words when the server says synthetic', () => {
@@ -152,22 +152,100 @@ describe('the numbers', () => {
     expect(host.querySelectorAll('[class*="text-[28px]"]')).toHaveLength(1)
   })
 
+  it('shows exactly four numbers up top, in the order asked for, with no interval or cost among them', () => {
+    render()
+    const top = q('headline-numbers') as HTMLElement
+    const labels = [...top.querySelectorAll('div')].map((d) => d.textContent ?? '')
+    const order = ['Pass rate', 'Random-entry pass rate', 'Gap to random', 'Median days to pass']
+    const at = order.map((label) => labels.findIndex((l) => l.startsWith(label)))
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(top.textContent).toContain('44.0%')
+    expect(top.textContent).toContain('30.0%')
+    expect(top.textContent).toContain('11 days')
+    expect(top.textContent).not.toMatch(/CI|billing|cost|\$/i)
+  })
+
+  it('puts the gap in one plain line, from the server\'s own flags', () => {
+    render()
+    expect(q('gap-sentence')?.textContent).toBe('14 pts better than random — above zero, but not past the best-of-480 benchmark')
+    click([...host.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes('$500')))
+    expect(q('gap-sentence')?.textContent).toBe('5 pts better than random — not distinguishable')
+  })
+
   it('collapses duplicates in the table', () => {
     render()
-    expect(host.querySelector('table')?.textContent).toContain('≡ 4 configs')
+    expect(q('top10-caveat')?.closest('table')?.textContent).toContain('≡ 4 configs')
   })
 
   it('opens the config whose Top-10 row is selected', () => {
     render()
     const second = [...host.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes('$500'))
-    act(() => second?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    click(second)
     expect(q('hero-gap')?.textContent).toBe('+5.0 pts')
+  })
+
+  it('keeps the Top 10 to the gap, the two pass rates and what it duplicates', () => {
+    render()
+    const heads = [...(q('top10-caveat')?.closest('table')?.querySelectorAll('th') ?? [])].map((h) => h.textContent)
+    expect(heads).toEqual(['#', 'Config', 'Gap', 'Pass rate', 'Random', 'Same as'])
+  })
+})
+
+describe('the controls', () => {
+  it('list the eight choices in order, with the instrument first', () => {
+    render()
+    const groups = [...(q('controls')?.querySelectorAll('[role=group]') ?? [])].map((g) => g.getAttribute('aria-label'))
+    expect(groups).toEqual(['Instrument', 'Session', 'Risk per trade', 'Target', 'Max trades per day', 'Daily loss limit', 'Daily profit stop', 'Consistency'])
+  })
+
+  it('show the selected config, and moving one opens the matching config', () => {
+    render()
+    expect(choice('Risk per trade', '$1,000')?.getAttribute('aria-pressed')).toBe('true')
+    click(choice('Risk per trade', '$500'))
+    expect(q('hero-gap')?.textContent).toBe('+5.0 pts')
+    expect(choice('Risk per trade', '$500')?.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('stay put when no config has that combination', () => {
+    render()
+    click(choice('Daily loss limit', 'Off'))
+    expect(q('hero-gap')?.textContent).toBe('+14.0 pts')
+    expect(choice('Daily loss limit', 'On')?.getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('the details toggle', () => {
+  it('is closed at first, and keeps every secondary figure out of the page', () => {
+    render()
+    const toggle = q('details-toggle')
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
+    expect(q('details')).toBeNull()
+    expect(q('report-only')).toBeNull()
+    expect(q('sample-passed')).toBeNull()
+    const text = (host.textContent ?? '').replace(q('details-toggle')?.textContent ?? '', '')
+    for (const hidden of ['placebo', 'max-T', 'Gross R', 'Selection benchmark', 'Seed spread', 'Stressed gap', 'CI']) {
+      expect(text).not.toContain(hidden)
+    }
+  })
+
+  it('opens to the intervals, seed spread, placebo, gross R, stress and max-T, and closes again', () => {
+    render()
+    openDetails()
+    expect(q('details-toggle')?.getAttribute('aria-expanded')).toBe('true')
+    const text = q('details')?.textContent ?? ''
+    for (const shown of ['Intervals and spread', 'Seed spread', 'Selection benchmark', 'Direction-structure placebo', 'Studentized max-T', 'Gross R, strategy against null', 'Stressed gap']) {
+      expect(text).toContain(shown)
+    }
+    openDetails()
+    expect(q('details')).toBeNull()
   })
 })
 
 describe('sample replay', () => {
   it('has both buttons disabled, with the reason on screen, and sends nothing', () => {
     render()
+    openDetails()
     const passed = q('sample-passed') as HTMLButtonElement
     const failed = q('sample-failed') as HTMLButtonElement
     expect(passed.disabled && failed.disabled).toBe(true)
@@ -179,6 +257,7 @@ describe('sample replay', () => {
   it('is wired through to the API for when it is switched on', () => {
     state.status = status({ synthetic: false, source: 'results', sample_rerun: { enabled: true, reason: null } })
     render()
+    openDetails()
     act(() => (q('sample-failed') as HTMLButtonElement).click())
     expect(state.mutate).toHaveBeenCalledWith({ symbol: 'MES', configId: 'best', outcome: 'failed' })
   })
@@ -186,44 +265,48 @@ describe('sample replay', () => {
 
 describe('the report-only checks', () => {
   const section = () => q('report-only') as HTMLElement
+  const renderOpen = () => {
+    render()
+    openDetails()
+  }
 
   it('says they cannot promote or demote a config', () => {
-    render()
+    renderOpen()
     expect(host.textContent).toContain("None of these can promote or demote a config. The evidence rule's verdict stands whatever they say.")
   })
 
   it('shows the label as written, on both sides of it', () => {
-    render()
+    renderOpen()
     expect(q('placebo-label')?.textContent).toBe("Not distinguishable from A's own direction structure (does not exceed its 20 within-class rotation placebos)")
     act(() => root.unmount())
     root = createRoot(host)
     const placebo = { ...instrument().placebo, above_rotations: true, a_rank: 1, label: 'above its 20 within-class rotation placebos; report-only, not evidence' }
     state.status = status({ instruments: [instrument({ placebo })] })
-    render()
+    renderOpen()
     expect(q('placebo-label')?.textContent).toBe('Above its 20 within-class rotation placebos; report-only, not evidence')
   })
 
   it('drops the stressed-terms sentence rather than leaving a hole when the terms are absent', () => {
     state.status = status({ meta: { null_seeds: 20 } })
-    render()
+    renderOpen()
     expect(section().textContent).toContain('Top 10 as ranked at base costs, not re-ranked.')
     expect(section().textContent).not.toContain('Stressed at')
   })
 
   it('prints the strategy line and the largest rotation as numbers, since the strip only draws them', () => {
-    render()
+    renderOpen()
     expect(section().textContent).toContain('Strategy\'s largest gap, the line+14.0 pts')
     expect(section().textContent).toContain('Largest of the rotations+16.0 pts')
   })
 
   it('keeps anti-A out of the label, on a line of its own', () => {
-    render()
+    renderOpen()
     expect(section().textContent).toContain('Anti-A\'s largest gap, a sign check outside the label')
     expect(section().textContent).toContain('+20.0 pts')
   })
 
   it('gives every Top-10 row its stressed gap, rotation range, anti-A gap and t, under the terms used', () => {
-    render()
+    renderOpen()
     expect(section().textContent).toContain('2 ticks of slippage, commission +$0.50 per round turn')
     const table = section().querySelector('table[aria-label^="Top 10 as ranked"]')
     expect(table?.querySelectorAll('tbody tr')).toHaveLength(2)
@@ -236,7 +319,7 @@ describe('the report-only checks', () => {
   })
 
   it('reports max-T with what it excluded, and treats an undefined seed as nothing', () => {
-    render()
+    renderOpen()
     const text = section().textContent ?? ''
     expect(text).toContain('Strategy\'s largest t3.25')
     expect(text).toContain('Largest of the seeds\' largest t4.50')
@@ -245,7 +328,7 @@ describe('the report-only checks', () => {
   })
 
   it('leads the gross-R table with the per-signal numbers and no decision', () => {
-    render()
+    renderOpen()
     const text = section().textContent ?? ''
     expect(text).toContain('with no decision attached')
     expect(text).toContain('Per signal, primary')
@@ -256,27 +339,26 @@ describe('the report-only checks', () => {
   })
 
   it('keeps per-taken-trade and the other block lengths one step away, with the count they used', () => {
-    render()
+    renderOpen()
     const trade = section().querySelector('details table[aria-label^="Per taken trade"]')
     expect(trade?.textContent).toContain('1,700')
     expect(trade?.textContent).toContain('L = 60')
   })
 })
 
-describe('cost per pass', () => {
-  it('shows periods per pass without a price, and no money', () => {
+describe('billing and cost per pass', () => {
+  it('appear nowhere, closed or open', () => {
     render()
-    expect(q('periods-per-pass')?.textContent).toContain('4.2')
-    expect(q('cost-per-pass')).toBeNull()
-    expect(host.textContent).toContain('Price per billing period')
-    expect(host.textContent).toContain('without the activation fee')
-  })
-
-  it('shows the server\'s cost once a price exists', () => {
-    state.price = 49
-    render()
-    expect(q('cost-per-pass')?.textContent).toContain('$206')
-    expect(q('cost-per-pass')?.textContent).toContain('$250')
+    for (const phase of ['closed', 'open']) {
+      const words = (host.textContent ?? '').toLowerCase()
+      for (const hidden of ['billing', 'cost per pass', 'price per', 'activation fee', 'periods per pass']) {
+        expect(words, `${phase}: ${hidden}`).not.toContain(hidden)
+      }
+      expect(q('periods-per-pass')).toBeNull()
+      expect(q('cost-per-pass')).toBeNull()
+      expect(host.querySelector('input')).toBeNull()
+      if (phase === 'closed') openDetails()
+    }
   })
 })
 

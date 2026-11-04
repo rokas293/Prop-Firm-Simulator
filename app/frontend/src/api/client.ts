@@ -137,8 +137,8 @@ export const api = {
   getPassLabStatus: () => request<PassLabStatus>('/pass-lab/status'),
   getPassLabGrid: (symbol: string) => request<PassLabGridRow[]>(`/pass-lab/instruments/${symbol}/grid`),
   getPassLabTop10: (symbol: string) => request<PassLabTop10>(`/pass-lab/instruments/${symbol}/top10`),
-  getPassLabConfig: (symbol: string, configId: string, periodPrice?: number) =>
-    request<PassLabConfigDetail>(`/pass-lab/instruments/${symbol}/configs/${encodeURIComponent(configId)}`, { period_price: periodPrice }),
+  getPassLabConfig: (symbol: string, configId: string) =>
+    request<PassLabConfigDetail>(`/pass-lab/instruments/${symbol}/configs/${encodeURIComponent(configId)}`),
   requestPassLabSample: (symbol: string, configId: string, outcome: 'passed' | 'failed') =>
     postRequest<PassLabSampleJob>(`/pass-lab/instruments/${symbol}/configs/${encodeURIComponent(configId)}/samples/${outcome}`),
   listRuns: () => request<RunSummary[]>('/runs'),

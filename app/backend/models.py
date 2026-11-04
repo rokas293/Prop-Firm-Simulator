@@ -1453,8 +1453,6 @@ class PassLabConfigDetail(PassLabGridRow):
     null_pass_rate_ci: List[float]
     null_seed_range: List[float]
     null_accounts_per_pass: Optional[float] = None
-    billing_periods_per_pass: Optional[float] = None
-    null_billing_periods_per_pass: Optional[float] = None
     to_pass: PassLabToPass
     null_to_pass: PassLabToPass
     days_to_pass_hist: List[int]
@@ -1474,9 +1472,6 @@ class PassLabConfigDetail(PassLabGridRow):
     cap_bind_rate: Optional[float] = None
     floor_overshoot_rate: Optional[float] = None
     sample_start: Dict[str, Optional[str]]
-    period_price: Optional[float] = None
-    cost_per_pass: Optional[float] = None
-    null_cost_per_pass: Optional[float] = None
 
 
 class PassLabSampleJob(BaseModel):

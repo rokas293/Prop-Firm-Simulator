@@ -1,5 +1,5 @@
 // Pure helpers for the Pass Lab panel. They format, select and position server values. They never compute a result:
-// gaps, evidence, de-duplication and cost per pass all come from the backend (engine-truth, CLAUDE.md).
+// gaps, evidence and de-duplication all come from the backend (engine-truth, CLAUDE.md).
 import type { PassLabConfigDetail, PassLabGridRow, PassLabStatus } from '../api/types'
 
 export const SYNTHETIC_BANNER = 'SYNTHETIC DATA — not results'
@@ -61,16 +61,8 @@ export function fmtT(value: number | null | undefined): string {
   return value === null || value === undefined ? 'undefined' : value.toFixed(2)
 }
 
-export function fmtPeriods(value: number | null | undefined): string {
-  return value === null || value === undefined ? 'undefined' : value.toFixed(1)
-}
-
 export function fmtGapRange(range: readonly number[]): string {
   return `${signed(range[0] * 100, 1)} to ${signed(range[1] * 100, 1)} pts`
-}
-
-export function fmtUsdWhole(value: number | null | undefined): string {
-  return value === null || value === undefined ? 'undefined' : `$${Math.round(value).toLocaleString('en-US')}`
 }
 
 export function sentence(text: string): string {
@@ -155,10 +147,13 @@ export function heatGrid(rows: readonly PassLabGridRow[], settings: Settings): H
   return { risks, targets, cells }
 }
 
-/** The config reached by changing settings and keeping the selected risk and target. */
-export function withSettings(rows: readonly PassLabGridRow[], selected: PassLabGridRow, change: Partial<Settings>): PassLabGridRow | null {
-  const settings = { ...settingsOf(selected), ...change }
-  return rows.find((r) => matches(r, settings) && r.risk_usd === selected.risk_usd && r.target_r === selected.target_r) ?? null
+export type Choice = Partial<Settings> & { risk_usd?: number; target_r?: number }
+
+/** The config reached by changing one or more choices and keeping the rest of the selected config. */
+export function withSettings(rows: readonly PassLabGridRow[], selected: PassLabGridRow, change: Choice): PassLabGridRow | null {
+  const { risk_usd = selected.risk_usd, target_r = selected.target_r, ...rest } = change
+  const settings = { ...settingsOf(selected), ...rest }
+  return rows.find((r) => matches(r, settings) && r.risk_usd === risk_usd && r.target_r === target_r) ?? null
 }
 
 /** One scale for the whole instrument, so changing a setting cannot repaint a cell by rescaling it. */
@@ -183,6 +178,14 @@ export function heatFill(gap: number, scale: number): string {
   if (mix === 0) return 'var(--color-surface-2)'
   const hue = gap > 0 ? 'var(--color-heat-positive)' : 'var(--color-heat-negative)'
   return `color-mix(in srgb, ${hue} ${mix}%, var(--color-surface-2))`
+}
+
+/** The headline gap is coloured only when the server's own verdict or interval decides it: a number that the sentence under it
+ * calls noise stays in the text colour. */
+export function headlineGapClass(row: Pick<PassLabGridRow, 'gap' | 'gap_ci' | 'evidence'>): string {
+  const ci = row.gap_ci.L60
+  const decided = row.evidence || (ci !== undefined && (ci[0] > 0 || ci[1] < 0))
+  return decided ? gapTextClass(row.gap) : 'text-text'
 }
 
 /** Colour goes on the number only, and never on a zero. */
@@ -314,11 +317,13 @@ export function daysRows(detail: Pick<PassLabConfigDetail, 'days_to_pass_hist' |
 // ---- states -----------------------------------------------------------------------------------------------------
 
 /** Section 9: both instruments are always reported, and agreement between them is not independent confirmation. */
+export function onlyInstrumentWithEvidence(symbol: string, instruments: PassLabStatus['instruments']): boolean {
+  return instruments.filter((i) => i.symbol !== symbol).every((i) => i.evidence_ids.length === 0)
+}
+
 export function evidenceLabel(row: Pick<PassLabGridRow, 'evidence'>, symbol: string, instruments: PassLabStatus['instruments']): string {
   if (!row.evidence) return 'Does not meet the evidence rule'
-  const others = instruments.filter((i) => i.symbol !== symbol)
-  const alone = others.every((i) => i.evidence_ids.length === 0)
-  return alone ? 'Meets the evidence rule on one instrument only' : 'Meets the evidence rule'
+  return onlyInstrumentWithEvidence(symbol, instruments) ? 'Meets the evidence rule on one instrument only' : 'Meets the evidence rule'
 }
 
 // ---- report-only, Amendment 2 ------------------------------------------------------------------------------------
@@ -359,8 +364,17 @@ export function sampleButtons(status: Pick<PassLabStatus, 'sample_rerun'>, detai
   })
 }
 
-/** What the user typed, as a positive price, or nothing. No account price is ever assumed. */
-export function parseCost(text: string): number | undefined {
-  const value = Number(text.trim())
-  return text.trim() !== '' && Number.isFinite(value) && value > 0 ? value : undefined
+/** One plain line under the gap. The wording follows the server's own flags and interval and recomputes nothing: a config
+ * that meets the evidence rule says so, and every other one says what its interval does and does not show. */
+export function gapSentence(
+  row: Pick<PassLabGridRow, 'gap' | 'gap_ci' | 'evidence'>, nDistinct: number, onlyOneInstrument = false,
+): string {
+  const shown = Number((Math.abs(row.gap) * 100).toFixed(1))
+  if (shown === 0) return 'Same as random entries, to the decimal shown'
+  const head = `${shown} pts ${row.gap > 0 ? 'better' : 'worse'} than random`
+  const ci = row.gap_ci.L60
+  if (row.evidence) return `${head} — meets the evidence rule${onlyOneInstrument ? ', on one instrument only' : ''}`
+  if (ci && ci[0] > 0) return `${head} — above zero, but not past the best-of-${nDistinct} benchmark`
+  if (ci && ci[1] < 0) return `${head} — behind random beyond the noise`
+  return `${head} — not distinguishable`
 }

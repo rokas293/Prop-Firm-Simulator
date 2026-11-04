@@ -157,23 +157,37 @@ def test_serving_changes_no_number(client, paths):
         assert body[name] == source[name]
 
 
-def test_cost_per_pass_is_the_typed_price_times_billing_periods_per_pass(client):
-    config = _top_id(client)
-    without = client.get(f"/api/pass-lab/instruments/MES/configs/{config}").json()
-    assert without["cost_per_pass"] is None and without["null_cost_per_pass"] is None
-    priced = client.get(f"/api/pass-lab/instruments/MES/configs/{config}", params={"period_price": 50}).json()
-    assert priced["cost_per_pass"] == pytest.approx(50 * priced["billing_periods_per_pass"])
-    assert priced["null_cost_per_pass"] == pytest.approx(50 * priced["null_billing_periods_per_pass"])
-    assert priced["billing_periods_per_pass"] != priced["accounts_per_pass"]
-    assert client.get(f"/api/pass-lab/instruments/MES/configs/{config}", params={"period_price": 0}).status_code == 422
+BILLING_WORDS = ("billing", "period_price", "cost_per_pass")
 
 
-def test_cost_per_pass_stays_undefined_when_a_config_never_passes(client, paths):
+def _keys(value, found=None):
+    found = set() if found is None else found
+    if isinstance(value, dict):
+        for key, item in value.items():
+            found.add(key)
+            _keys(item, found)
+    elif isinstance(value, list):
+        for item in value:
+            _keys(item, found)
+    return found
+
+
+def test_no_response_carries_a_billing_or_cost_per_pass_figure_though_the_results_file_keeps_them(client, paths):
     _, fake = paths
-    rows = json.loads(fake.read_text(encoding="utf-8"))["instruments"]["MES"]["configs"]
-    never = next(r for r in rows if r["accounts_per_pass"] is None)
-    body = client.get(f"/api/pass-lab/instruments/MES/configs/{never['id']}", params={"period_price": 50}).json()
-    assert body["billing_periods_per_pass"] is None and body["cost_per_pass"] is None
+    stored = json.loads(fake.read_text(encoding="utf-8"))["instruments"]["MES"]["configs"][0]
+    assert any(word in key for key in stored for word in BILLING_WORDS)       # computed and kept in the file
+    config = _top_id(client)
+    responses = [
+        client.get("/api/pass-lab/status"),
+        client.get("/api/pass-lab/instruments/MES/grid"),
+        client.get("/api/pass-lab/instruments/MES/top10"),
+        client.get(f"/api/pass-lab/instruments/MES/configs/{config}"),
+        client.get(f"/api/pass-lab/instruments/MES/configs/{config}", params={"period_price": 50}),   # an old client's query is ignored
+    ]
+    for response in responses:
+        assert response.status_code == 200, response.url
+        leaked = [key for key in _keys(response.json()) if any(word in key for word in BILLING_WORDS)]
+        assert leaked == [], (response.url, leaked)
 
 
 # ---- Amendment 2, report-only --------------------------------------------------------------------------------
