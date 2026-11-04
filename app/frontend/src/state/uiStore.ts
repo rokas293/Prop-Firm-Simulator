@@ -36,8 +36,8 @@ interface UiState {
   // shown when neither is selected.
   selectedSessionId: string | null
   selectSession: (sessionId: string | null) => void
-  landingTab: 'runs' | 'sessions'
-  setLandingTab: (tab: 'runs' | 'sessions') => void
+  landingTab: 'runs' | 'sessions' | 'passlab'
+  setLandingTab: (tab: 'runs' | 'sessions' | 'passlab') => void
   // FXR_SPEC.md phase F6: the analytics workspace's "Open in journal" hands
   // SessionWorkspace one trade to open selected (the journal's own trade id,
   // see TradeRecord.session_trade_id). One-shot, never persisted -- same

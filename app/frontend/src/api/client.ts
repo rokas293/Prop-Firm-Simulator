@@ -21,6 +21,11 @@ import type {
   ManualTrade,
   MonteCarloResponse,
   NewsEvent,
+  PassLabConfigDetail,
+  PassLabGridRow,
+  PassLabSampleJob,
+  PassLabStatus,
+  PassLabTop10,
   PersistedPosition,
   PersistedWorkingOrder,
   PropRulesStatus,
@@ -129,6 +134,13 @@ async function deleteRequest<T>(path: string): Promise<T> {
 }
 
 export const api = {
+  getPassLabStatus: () => request<PassLabStatus>('/pass-lab/status'),
+  getPassLabGrid: (symbol: string) => request<PassLabGridRow[]>(`/pass-lab/instruments/${symbol}/grid`),
+  getPassLabTop10: (symbol: string) => request<PassLabTop10>(`/pass-lab/instruments/${symbol}/top10`),
+  getPassLabConfig: (symbol: string, configId: string, accountCost?: number) =>
+    request<PassLabConfigDetail>(`/pass-lab/instruments/${symbol}/configs/${encodeURIComponent(configId)}`, { account_cost: accountCost }),
+  requestPassLabSample: (symbol: string, configId: string, outcome: 'passed' | 'failed') =>
+    postRequest<PassLabSampleJob>(`/pass-lab/instruments/${symbol}/configs/${encodeURIComponent(configId)}/samples/${outcome}`),
   listRuns: () => request<RunSummary[]>('/runs'),
   getRun: (runId: string) => request<RunMeta>(`/runs/${runId}`),
   getTrades: <P extends QueryParams>(runId: string, params?: P) =>

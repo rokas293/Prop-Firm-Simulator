@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
 import { fetchBarsInWorker } from '../workers/barsWorkerClient'
 import type { StatsScope, TradeQueryParams } from '../state/tradeStore'
@@ -22,6 +22,36 @@ export type { StatsScope }
 
 export function useRuns() {
   return useQuery({ queryKey: ['runs'], queryFn: api.listRuns })
+}
+
+// ---- E2 Pass Lab ----
+
+export function usePassLabStatus() {
+  return useQuery({ queryKey: ['pass-lab', 'status'], queryFn: api.getPassLabStatus, retry: false })
+}
+
+export function usePassLabGrid(symbol: string) {
+  return useQuery({ queryKey: ['pass-lab', 'grid', symbol], queryFn: () => api.getPassLabGrid(symbol) })
+}
+
+export function usePassLabTop10(symbol: string) {
+  return useQuery({ queryKey: ['pass-lab', 'top10', symbol], queryFn: () => api.getPassLabTop10(symbol) })
+}
+
+export function usePassLabConfig(symbol: string, configId: string, accountCost?: number) {
+  return useQuery({
+    queryKey: ['pass-lab', 'config', symbol, configId, accountCost],
+    queryFn: () => api.getPassLabConfig(symbol, configId, accountCost),
+    // Holds the last render while the next config loads, with no skeleton flash or layout jump.
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useRequestPassLabSample() {
+  return useMutation({
+    mutationFn: ({ symbol, configId, outcome }: { symbol: string; configId: string; outcome: 'passed' | 'failed' }) =>
+      api.requestPassLabSample(symbol, configId, outcome),
+  })
 }
 
 // Prefetches a run's heaviest panel payloads on hover in the runs list

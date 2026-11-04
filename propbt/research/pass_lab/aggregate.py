@@ -238,6 +238,27 @@ def headline(instruments: Dict[str, dict]) -> str:
     return "In-sample evidence under the pre-registered rule, " + ", ".join(parts) + scope + ". Unproven until OOS confirms."
 
 
+def results_document(instruments: Dict[str, dict], pooled: dict, head: str, commit: str, created_utc: str) -> dict:
+    """The file the backend serves. `fixture.py` writes the same shape, plus `"synthetic": true`; a test pins the two."""
+    return {
+        "meta": {
+            "created_utc": created_utc,
+            "git_commit": commit,
+            "engine_convention": V3.version,
+            "rules_version": load_prop_rules().rules_version,
+            "inputs_sha256": hashlib.sha256(MANIFEST_PATH.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+            "in_sample_only": True,
+            "bootstrap": {"primary_block": BLOCK_PRIMARY, "sensitivity_blocks": list(BLOCK_SENSITIVITY), "resamples": 2000, "seed": 2},
+            "null_seeds": 20,
+            "max_accounts": MAX_ACCOUNTS,
+        },
+        "caveat": CAVEAT,
+        "headline": head,
+        "pooled": pooled,
+        "instruments": instruments,
+    }
+
+
 def main() -> None:
     require_frozen()
     configs = all_configs()
@@ -264,23 +285,7 @@ def main() -> None:
         for row in data["configs"]:
             row.pop("_null_rates")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    results = {
-        "meta": {
-            "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            "git_commit": commit,
-            "engine_convention": V3.version,
-            "rules_version": load_prop_rules().rules_version,
-            "inputs_sha256": hashlib.sha256(MANIFEST_PATH.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
-            "in_sample_only": True,
-            "bootstrap": {"primary_block": BLOCK_PRIMARY, "sensitivity_blocks": list(BLOCK_SENSITIVITY), "resamples": 2000, "seed": 2},
-            "null_seeds": 20,
-            "max_accounts": MAX_ACCOUNTS,
-        },
-        "caveat": CAVEAT,
-        "headline": head,
-        "pooled": pooled,
-        "instruments": instruments,
-    }
+    results = results_document(instruments, pooled, head, commit, dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = RESULTS_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(results, allow_nan=False), encoding="utf-8")

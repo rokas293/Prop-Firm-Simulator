@@ -10,6 +10,104 @@ export interface RunResult {
   days_to_fail: number | null
 }
 
+// ---- E2 Pass Lab (docs/experiments/E2_prereg.md section 7) ----
+
+export interface PassLabInstrumentSummary {
+  symbol: string
+  n_nominal: number
+  n_distinct: number
+  n_starts: number
+  largest_gap: number
+  largest_gap_id: string
+  evidence_ids: string[]
+  benchmark: number[]
+  touches: Record<string, number>
+  first_signal_session_share: Record<string, number> | null
+  floor_overshoot_max: number
+}
+
+export interface PassLabStatus {
+  available: boolean
+  synthetic: boolean
+  source: 'results' | 'fixture' | null
+  caveat: string | null
+  headline: string | null
+  meta: Record<string, unknown> | null
+  stale_reasons: string[]
+  pooled: Record<string, unknown> | null
+  sample_rerun: { enabled: boolean; reason: string | null }
+  instruments: PassLabInstrumentSummary[]
+}
+
+export interface PassLabGridRow {
+  id: string
+  risk_usd: number
+  target_r: number
+  max_trades: number
+  profit_stop: number | null
+  dll_on: boolean
+  consistency: number
+  session_arm: string
+  pass_rate: number
+  null_pass_rate: number
+  gap: number
+  gap_ci: Record<string, number[]>
+  accounts_per_pass: number | null
+  duplicate_of: string | null
+  duplicates: number
+  evidence: boolean
+}
+
+export interface PassLabTop10Row extends PassLabGridRow {
+  neighbours: { risk_usd: number; target_r: number; gap: number }[]
+}
+
+export interface PassLabTop10 {
+  caveat: string
+  rows: PassLabTop10Row[]
+}
+
+export interface PassLabToPass {
+  median_days: number | null
+  p90_days: number | null
+  median_trades: number | null
+  p90_trades: number | null
+}
+
+export interface PassLabConfigDetail extends PassLabGridRow {
+  pass_rate_ci: number[]
+  null_pass_rate_ci: number[]
+  null_seed_range: number[]
+  null_accounts_per_pass: number | null
+  to_pass: PassLabToPass
+  null_to_pass: PassLabToPass
+  days_to_pass_hist: number[]
+  null_days_to_pass_hist: number[]
+  fail_split: Record<string, number>
+  null_fail_split: Record<string, number>
+  accounts_curve: (number | null)[]
+  accounts_curve_fixed_set: (number | null)[]
+  accounts_curve_independent: number[]
+  null_accounts_curve: (number | null)[]
+  null_accounts_curve_fixed_set: (number | null)[]
+  null_accounts_curve_independent: number[]
+  gap_by_year: Record<string, number>
+  long_fraction: number | null
+  session_share: Record<string, number> | null
+  null_session_share: Record<string, number> | null
+  cap_bind_rate: number | null
+  floor_overshoot_rate: number | null
+  sample_start: Record<string, string | null>
+  account_cost: number | null
+  cost_per_pass: number | null
+  null_cost_per_pass: number | null
+}
+
+export interface PassLabSampleJob {
+  job_id: string
+  status: string
+}
+
 export interface RunSummary {
   run_id: string
   created_at: string
