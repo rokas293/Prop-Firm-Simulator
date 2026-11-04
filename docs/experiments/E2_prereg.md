@@ -472,3 +472,7 @@ appends "; not distinguishable from A's own direction structure".
    2026-11-04 with throwaway scripts. They printed counts per arm and per (leg, session), and nothing about direction or outcome.
    `require_frozen` hashed the raw bar files, which include OOS and lockbox rows, and parsed none of them (section 11). The dashboard work
    used only the synthetic fixture, which holds random numbers.
+
+### Amendment 3, 2026-11-04: before any grid run
+
+Corrects item 8 of Amendment 2, which said the dashboard work used only the synthetic fixture. It did not: a scratch run dated 2025-03-11 (OOS) made the backend load the whole MES file, OOS and lockbox rows included, into memory, and the requests returned a 500 before any bar was served; no OOS price reached the page or any E2 number. A replacement run dated 2023-03-07 (in-sample) did load in-sample bars in the browser. Full record: `E2_parity.md`, "A browser check loaded market data". No grid dimension, statistic or rule changed.
