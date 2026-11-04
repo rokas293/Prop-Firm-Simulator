@@ -280,4 +280,23 @@ say so.
 
 ## 14. Amendments
 
-None.
+### Amendment 1, 2026-11-03: before any grid run
+
+Made after the parity job and before the grid. No grid dimension, seed, start date, bootstrap setting, statistic or evidence
+rule changed. A one-config timing test was run, printing timings only, and its output was deleted unread.
+
+1. **Manifest extended.** `signals.py` and `fastsim.py` were added to `freeze.TEXT_FILES` once written, and `E2_inputs.json` was
+   regenerated. They did not exist at Commit A, so Commit A could not hash them. Commit B is the point from which they are
+   frozen.
+2. **Simulator changed once between parity runs.** `EV_TARGET_HIT` was added for the section 7 fail split. Stage 1 was re-run:
+   every outcome field was identical on all 120 attempts. Details are in `E2_parity.md`.
+3. **Parity outcomes were seen.** Totals of 136 passed, 892 failed and 232 unresolved of 1,260 parity attempts, by stage. These
+   mix strategy and null, come from cases chosen for coverage, and include 660 attempts of only 5 days, so they estimate no
+   pass rate. No gap was computed. Individual rows were also printed while debugging and diagnosing the crash.
+4. **The parity job crashed once and was resumed.** A machine-wide memory shortage killed stage 2 at 405 of 480 attempts, and the
+   runner script wrongly reported success. That was caught from the record counts and fixed, and the job resumed. Details are in
+   `E2_parity.md`.
+5. **Engine issues.** As section 10 says, neither is fixed. Parity replicated both.
+6. **Planning disclosure, adding to section 11.** The timestamp read there was done by a throwaway script in the session's scratch
+   directory, written during plan mode. The plan-mode rule allowed only the plan file to be written. The script read no prices
+   and is not part of E2.

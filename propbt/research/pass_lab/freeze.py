@@ -29,6 +29,8 @@ TEXT_FILES = (
     "propbt/research/pass_lab/guard.py",
     "propbt/research/pass_lab/grid.py",
     "propbt/research/pass_lab/policy.py",
+    "propbt/research/pass_lab/signals.py",
+    "propbt/research/pass_lab/fastsim.py",
 )
 DATA_FILES = ("MNQ_1m.parquet", "MES_1m.parquet")
 LIBRARIES = ("numpy", "pandas", "pyarrow", "numba")
