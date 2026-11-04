@@ -75,6 +75,23 @@ Asia signal can fire twice.
 `test_known_issue_phantom_sunday_splits_the_night_in_both` shows a max-1-trade config taking two trades on that night, on the
 engine and the simulator alike.
 
+## Stressed terms (`E2_prereg.md` Amendment 2 item 3)
+
+Run on 2026-11-04 from the tagged commit `e2-pre-grid`, so on exactly the code the grid uses: slippage of 2 ticks and commission of
+$1.80 per contract round turn, on `PARITY_CASES` 1, 2, 7 and 8 (A and null on each instrument).
+
+| Round | Starts per case | Horizon | Attempts so far | Mismatches | Not bit-identical |
+|---|---:|---:|---:|---:|---:|
+| 1 | 3 | 5 days | 12 | 0 | 0 |
+| 2 | 6 | 10 days | 36 | 0 | 0 |
+
+The first round reached no flat-by flatten, so the sample grew once; the cap is 3 growths. Fills over the 36 attempts: 114 entries,
+58 stops, 34 take-profits, 2 flat-by flattens and 20 MLL flattens. Every required type was reached.
+
+**Limits.** A daily-lock flatten was not reached here, though the amendment did not require it. That path differs from the others only
+in the cost values it subtracts. These 4 cases do not cover the Top-10 configs the stress runs will use, which are not known yet.
+Pass and fail counts for this stage were not printed or read; only fills and mismatches were.
+
 ## What was not tested
 
 - **Parity covers 12 of the 1,280 configs.** They were chosen to span the dimensions and every risk and target, but the other
@@ -108,8 +125,15 @@ it wrote "all stages clean". I caught this because the summary said 405 done, ag
   first. A stage now also exits non-zero if any attempt is missing. The summary's `planned` used to be a running total, so a job
   killed at a case boundary could show `done == planned`; it is now the whole stage from the start.
 - The finished evidence passes this recount: 120, 660 and 480 records, each exactly as expected, none missing, extra or
-  unreadable, and no mismatches. `done.txt` itself is still the one the old script wrote; the recount was run without
-  rewriting it.
+  unreadable, and no mismatches. On 2026-11-04 `mark_clean` rewrote `done.txt` from that recount, replacing the line the old script
+  wrote. No parity attempt was re-run to do it.
+
+**A browser check loaded market data, on 2026-11-04.** To open the dashboard's dock panel I made a scratch run from the backend tests'
+fixture, dated 2025-03-11, which is in the OOS period. Its chart asked the backend for MES bars on that date, so the backend loaded the
+whole MES file into memory, including OOS and lockbox rows. Those requests all failed with a 500 before returning a bar, because my
+script had set an invalid timeframe, so no OOS price reached the page or me. I replaced the run with one dated 2023-03-07, in-sample,
+and restarted the backend. That run's chart did load in-sample MES bars in the browser; none of them were read for any E2 number. This
+is the gap `E2_prereg.md` section 2 names: the app can still reach those dates until E1 builds the global guard.
 
 **Stage 1 ran twice.** After the first run I added one event bit to the simulator, `EV_TARGET_HIT`, for the fail-reason split
 in `E2_prereg.md` section 7. It does not affect a trade or a balance. I re-ran stage 1 because the code had changed. Compared
@@ -138,6 +162,7 @@ python -m propbt.research.pass_lab.run_parity --stage 1
 python -m propbt.research.pass_lab.run_parity --stage targeted
 python -m propbt.research.pass_lab.run_parity --stage 2
 python -m propbt.research.pass_lab.run_parity --stage mark_clean
+python -m propbt.research.pass_lab.run_parity --stage stress
 ```
 
 A smaller version runs in the gate (`tests/test_pass_lab_parity.py`): synthetic markets with forced rare events, one scripted
