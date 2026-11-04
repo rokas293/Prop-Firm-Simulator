@@ -47,9 +47,9 @@ def get_top10(symbol: str) -> dict:
 
 
 @router.get("/instruments/{symbol}/configs/{config_id}", response_model=models.PassLabConfigDetail)
-def get_config(symbol: str, config_id: str, account_cost: Optional[float] = Query(default=None, gt=0)) -> dict:
+def get_config(symbol: str, config_id: str, period_price: Optional[float] = Query(default=None, gt=0)) -> dict:
     try:
-        return service.config_detail(symbol, config_id, account_cost)
+        return service.config_detail(symbol, config_id, period_price)
     except _NOT_FOUND as e:
         raise _translate(e)
 

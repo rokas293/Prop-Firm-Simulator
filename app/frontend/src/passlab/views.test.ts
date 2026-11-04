@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { PassLabConfigDetail, PassLabGridRow, PassLabInstrumentSummary } from '../api/types'
 import {
   accountsRows, barPath, daysRows, dedupLabel, describeConfig, evenTicks, evidenceLabel, failParts, fmtAccounts, fmtCi, fmtDays,
-  fmtGap, fmtGapShort, fmtRate, fmtUsdWhole, gapScale, gapTextClass, heatFill, heatGrid, linePath, linear, niceMax, niceTicks, parseCost,
+  fmtCiR, fmtGap, fmtGapRange, fmtGapShort, fmtPeriods, fmtR, fmtRank, fmtRate, fmtT, fmtUsdWhole, gapScale, gapTextClass, heatFill, heatGrid, linePath, linear, niceMax, niceTicks, parseCost,
+  signalSetLabel, stressNote,
   sampleButtons, sentence, settingsOf, swarm, withSettings, SYNTHETIC_BANNER,
 } from './views'
 
@@ -10,7 +11,7 @@ function row(over: Partial<PassLabGridRow> = {}): PassLabGridRow {
   return {
     id: 'x', risk_usd: 1000, target_r: 3, max_trades: 2, profit_stop: null, dll_on: true, consistency: 0.55,
     session_arm: 'first_signal', pass_rate: 0.3, null_pass_rate: 0.2, gap: 0.1, gap_ci: { L60: [-0.02, 0.2] },
-    accounts_per_pass: 3.33, duplicate_of: null, duplicates: 1, evidence: false, ...over,
+    accounts_per_pass: 3.33, duplicate_of: null, duplicates: 1, evidence: false, t: 1, placebo_gap_range: [0, 0.1], anti_a_gap: -0.1, ...over,
   }
 }
 
@@ -18,6 +19,9 @@ function instrument(symbol: string, evidence_ids: string[]): PassLabInstrumentSu
   return {
     symbol, evidence_ids, n_nominal: 640, n_distinct: 480, n_starts: 779, largest_gap: 0.1, largest_gap_id: 'x', benchmark: [],
     touches: {}, first_signal_session_share: null, floor_overshoot_max: 0,
+    placebo: { rotation_values: [], largest_rotation: 0, a_largest_gap: 0, a_rank: 1, above_rotations: false, label: '', anti_a_largest: 0 },
+    max_t: { a_largest: null, seed_largest: [], a_rank: null, zero_spread_configs: 0, zero_spread_a_above: 0, seed_undefined_cells: 0 },
+    gross_r: [],
   }
 }
 
@@ -114,24 +118,65 @@ describe('the gap colour scale', () => {
   it('is neutral at zero and picks the hue by sign', () => {
     expect(heatFill(0, 0.1)).toBe('var(--color-surface-2)')
     expect(heatFill(0.05, 0)).toBe('var(--color-surface-2)')
-    expect(heatFill(0.1, 0.1)).toContain('--color-positive')
-    expect(heatFill(-0.1, 0.1)).toContain('--color-negative')
+    expect(heatFill(0.1, 0.1)).toContain('--color-heat-positive')
+    expect(heatFill(-0.1, 0.1)).toContain('--color-heat-negative')
   })
 
   it('caps the fill, so text stays readable on the strongest cell', () => {
-    expect(heatFill(0.5, 0.1)).toContain('40%')
+    expect(heatFill(0.5, 0.1)).toContain('48%')
   })
 
   it('keeps a modest gap visible beside one extreme config', () => {
     const mix = Number(heatFill(0.14, 0.37).match(/(\d+)%/)?.[1])
     expect(mix).toBeGreaterThanOrEqual(25)
-    expect(mix).toBeLessThan(40)
+    expect(mix).toBeLessThan(48)
+  })
+
+  it('keeps red and green away from the cells and on the numbers', () => {
+    for (const gap of [0.1, -0.1]) {
+      expect(heatFill(gap, 0.1)).not.toContain('--color-positive')
+      expect(heatFill(gap, 0.1)).not.toContain('--color-negative')
+    }
+    expect(gapTextClass(0.1)).toBe('text-positive-fg')
   })
 
   it('leaves a gap that rounds to zero uncoloured', () => {
     expect(gapTextClass(0.0001)).toBe('text-text')
     expect(gapTextClass(0.1)).toBe('text-positive-fg')
     expect(gapTextClass(-0.1)).toBe('text-negative-fg')
+  })
+})
+
+describe('report-only values', () => {
+  it('signs gross R to three places', () => {
+    expect(fmtR(0.0123)).toBe('+0.012')
+    expect(fmtR(-0.09)).toBe('−0.090')
+    expect(fmtR(0)).toBe('0.000')
+    expect(fmtCiR([-0.02, 0.05])).toBe('−0.020 to +0.050')
+    expect(fmtCiR(undefined)).toBe('n/a')
+  })
+
+  it('never shows an undefined t or period count as a number', () => {
+    expect(fmtT(null)).toBe('undefined')
+    expect(fmtT(2.345)).toBe('2.35')
+    expect(fmtPeriods(null)).toBe('undefined')
+    expect(fmtPeriods(3.26)).toBe('3.3')
+    expect(fmtRank(null)).toBe('undefined')
+    expect(fmtRank(2)).toBe('2 of 21')
+  })
+
+  it('reads a placebo range in points, signed', () => {
+    expect(fmtGapRange([-0.012, 0.05])).toBe('−1.2 to +5.0 pts')
+  })
+
+  it('states the stressed terms from the file, and nothing if they are absent', () => {
+    expect(stressNote({ slippage_ticks: 2, commission_add_usd: 0.5 })).toBe('2 ticks of slippage, commission +$0.50 per round turn')
+    expect(stressNote(undefined)).toBe('')
+  })
+
+  it('names the signal sets', () => {
+    expect(signalSetLabel('all')).toBe('All signals')
+    expect(signalSetLabel('ny')).toBe('NY only')
   })
 })
 

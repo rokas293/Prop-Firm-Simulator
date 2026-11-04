@@ -1327,6 +1327,50 @@ class PassLabSampleRerun(BaseModel):
     reason: Optional[str] = None
 
 
+class PassLabPlacebo(BaseModel):
+    rotation_values: List[float]
+    largest_rotation: float
+    a_largest_gap: float
+    a_rank: int
+    above_rotations: bool
+    label: str
+    anti_a_largest: float
+
+
+class PassLabMaxT(BaseModel):
+    a_largest: Optional[float] = None
+    seed_largest: List[Optional[float]]
+    a_rank: Optional[int] = None
+    zero_spread_configs: int
+    zero_spread_a_above: int
+    seed_undefined_cells: int
+
+
+class PassLabGrossInterval(BaseModel):
+    n_a: int
+    n_null_mean: float
+    a_mean_r: float
+    null_mean_r: float
+    diff: float
+    ci: Dict[str, List[float]]
+    primary_block: int
+    seed_mean_range: List[float]
+
+
+class PassLabGrossRow(BaseModel):
+    signal_set: Literal["all", "ny"]
+    target_r: float
+    per_signal: PassLabGrossInterval
+    per_trade: PassLabGrossInterval
+
+
+class PassLabStress(BaseModel):
+    pass_rate: float
+    null_pass_rate: float
+    gap: float
+    gap_ci: List[float]
+
+
 class PassLabInstrumentSummary(BaseModel):
     symbol: str
     n_nominal: int
@@ -1339,6 +1383,9 @@ class PassLabInstrumentSummary(BaseModel):
     touches: Dict[str, int]
     first_signal_session_share: Optional[Dict[str, float]] = None
     floor_overshoot_max: float
+    placebo: PassLabPlacebo
+    max_t: PassLabMaxT
+    gross_r: List[PassLabGrossRow]
 
 
 class PassLabStatus(BaseModel):
@@ -1372,6 +1419,9 @@ class PassLabGridRow(BaseModel):
     duplicate_of: Optional[str] = None
     duplicates: int
     evidence: bool
+    t: Optional[float] = None
+    placebo_gap_range: List[float]
+    anti_a_gap: float
 
 
 class PassLabNeighbour(BaseModel):
@@ -1382,6 +1432,7 @@ class PassLabNeighbour(BaseModel):
 
 class PassLabTop10Row(PassLabGridRow):
     neighbours: List[PassLabNeighbour]
+    stress: PassLabStress
 
 
 class PassLabTop10(BaseModel):
@@ -1402,6 +1453,8 @@ class PassLabConfigDetail(PassLabGridRow):
     null_pass_rate_ci: List[float]
     null_seed_range: List[float]
     null_accounts_per_pass: Optional[float] = None
+    billing_periods_per_pass: Optional[float] = None
+    null_billing_periods_per_pass: Optional[float] = None
     to_pass: PassLabToPass
     null_to_pass: PassLabToPass
     days_to_pass_hist: List[int]
@@ -1421,7 +1474,7 @@ class PassLabConfigDetail(PassLabGridRow):
     cap_bind_rate: Optional[float] = None
     floor_overshoot_rate: Optional[float] = None
     sample_start: Dict[str, Optional[str]]
-    account_cost: Optional[float] = None
+    period_price: Optional[float] = None
     cost_per_pass: Optional[float] = None
     null_cost_per_pass: Optional[float] = None
 

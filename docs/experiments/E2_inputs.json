@@ -1,5 +1,11 @@
 {
  "base_commit": "ee139fa8bc4431a6361085bba053369bbc65e3b2",
+ "cache": {
+  "reports/E2/cache/MES_bars.npz": "bfdd65ef10cec6261438108a78f53c09fbaa02cfd9290ba07c26832aa1c8a249",
+  "reports/E2/cache/MES_signals.npz": "a3a1bcb29af7e3f97b6589709cb7e6cad07d0a7376800b1088f1e94c49bc2a27",
+  "reports/E2/cache/MNQ_bars.npz": "8c799c6808065f70eaedae66d6dbd1da1b09792072216ce9006fdddc84aba1ec",
+  "reports/E2/cache/MNQ_signals.npz": "bcef9019fbd68cfba801b41a57e0efa118e78348e460baf0e8cc3bcb4c363583"
+ },
  "data": {
   "MES_1m.parquet": "a8c5b90263afbae282fbb06516d77b4573a60c12d1d45210d520cacee3f830a3",
   "MNQ_1m.parquet": "14e35ebc6a94cb3aa7f4924b551568ff1669ab5d3bd544d28caad659f8f96319"
@@ -7,6 +13,7 @@
  "files": {
   "propbt/config/__init__.py": "f2bb73374d6a67be02677517f0e3493602c552d798e9a14350d410fe22362c51",
   "propbt/config/contracts.yaml": "9ad886f5bebfd5fa1e7e39ac299b9576bffed9876d25c141a9bdec736ae873c6",
+  "propbt/config/data.yaml": "fd745de81512a0af4bd1016f3fb729ebc5200ad9f34ac67b54e2d242f8b5b9ad",
   "propbt/config/execution.yaml": "a571b2617af481609086c1bce2292711c260f14882dab9d3e60101c3dc70ae72",
   "propbt/config/prop_rules.yaml": "b115ec42ac340286eb99fe07250053be9a01bc5cce2d4dda8a056e4aea111030",
   "propbt/config/sessions.yaml": "4f2da94c71b6a143393f36357b6c01c2f7055ed4bf7c11adeba560dfc0c06805",
@@ -28,11 +35,18 @@
   "propbt/engine/prop_rules.py": "f471e15f76059da4e2f0c28602397ddd5a2f717571d4c15c17f86d3f634ae57a",
   "propbt/engine/restrictions.py": "b24e58b0b6fe43822cb8f76e6b24ed092cbd84e25ff832652a23a4b1ebc5b8bc",
   "propbt/engine/stepper.py": "4dbdce1b518e193649fe6f2424461e2417acb24d72aea885903ff64ad1fb1ba3",
+  "propbt/research/pass_lab/aggregate.py": "173887c3d9b85e7172cfae54a7a97e55939ecc4dc95609afae410d5994136a27",
+  "propbt/research/pass_lab/cache.py": "caf7d90c076f7349d907419330b4d19ecf1bea39711a8859a77664657b19cbea",
   "propbt/research/pass_lab/fastsim.py": "fd636edfffb84a8cf31a74e532833af3cbda4b9ed2b2c3bc794de8512f5b0881",
+  "propbt/research/pass_lab/freeze.py": "b2f65636c8a5b26766d9a1daf1a5c5e7882470cfddda9606dc73ac198f7ebf92",
   "propbt/research/pass_lab/grid.py": "db57aaec8de87b53a8ab128c3e2012e5e91f4ca978e9bf85f00691933ffde191",
   "propbt/research/pass_lab/guard.py": "b3610075d1da5f2e39568b8cd1e7658ae0ca63088bb3385af02e38ab8cfe8d40",
   "propbt/research/pass_lab/policy.py": "397832113ad961ef4b5ba0aa50350937a9bfbaec426c3a2a4f7d451791a75ace",
+  "propbt/research/pass_lab/report_only.py": "52cebca147cc8aec7a9f05742aeaa2ea90577b7bbc77b92bbaedc620f02831a1",
+  "propbt/research/pass_lab/run_grid.py": "a74cc94d62789a5aaf394cc24a264a56343657945c0caa3ba33e3d524cd96e5e",
+  "propbt/research/pass_lab/run_signals.py": "92e2d0534c82318d54302125ee3657bf77e832347dd0485e976cda3214852bd9",
   "propbt/research/pass_lab/signals.py": "1144a88a829b19e3b1d59a76fd239212699ce30bd383eb06bf225c6e2cb2dbeb",
+  "propbt/research/pass_lab/stats.py": "beee8aeae372dd8faf802e74b41de20fa74b4a97df1053bbf164d9d33c726b11",
   "propbt/sim/combine.py": "8b8e17c7172df03d8c783d80a1ffb89fe58d167321b182f09d29cbe3289113c3",
   "propbt/strategy/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "propbt/strategy/base.py": "b2e9b3f18b3e0b422377bb002608041a9a03ce805a625dd5994eadc54610bc00",

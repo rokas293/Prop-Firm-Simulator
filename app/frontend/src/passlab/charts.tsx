@@ -81,7 +81,7 @@ export function Legend({ items }: { items: { label: string; color: string; dashe
 function ValuesTable({ head, rows, label }: { head: string[]; rows: (string | number)[][]; label: string }) {
   return (
     <details className="mt-2">
-      <summary className={`w-fit cursor-pointer rounded py-1 text-[11px] text-text-muted hover:text-text active:text-text ${FOCUS}`}>Show values</summary>
+      <summary className={`w-fit cursor-pointer rounded py-1 text-xs text-text-muted hover:text-text active:text-text ${FOCUS}`}>Show values</summary>
       <div className="mt-1 max-h-48 overflow-auto">
         <table className="w-full text-xs" aria-label={label}>
           <thead>
@@ -175,15 +175,15 @@ export function GapHeatmap({ grid, scale, selectedId, onSelect }: {
                   height={cellHeight - gap}
                   rx={4}
                   fill={heatFill(row.gap, scale)}
-                  stroke={selected ? 'var(--color-accent)' : 'transparent'}
+                  stroke={selected ? 'var(--color-text)' : 'transparent'}
                   strokeWidth={2}
                   className={`transition-[stroke] duration-150 ${selected ? '' : 'group-hover:stroke-[var(--color-border-hover)] group-active:stroke-[var(--color-text-muted)]'}`}
                 />
                 <rect
-                  x={x + 5}
-                  y={y + 5}
-                  width={cellWidth - 10}
-                  height={cellHeight - 10}
+                  x={x + 4}
+                  y={y + 4}
+                  width={cellWidth - 8}
+                  height={cellHeight - 8}
                   rx={2}
                   fill="none"
                   stroke="var(--color-text)"
@@ -224,7 +224,7 @@ export function HeatLegend({ scale }: { scale: number }) {
         <span className="flex gap-0.5" aria-hidden="true">
           {steps.map((s) => <span key={s} className="inline-block h-2 w-4 rounded-sm" style={{ background: heatFill(s * scale, scale) }} />)}
         </span>
-        {fmtGapShort(scale)} pts, every number signed
+        {fmtGapShort(scale)} pts, square-root scale, every number signed
       </span>
       <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-text" />meets the evidence rule</span>
       <span className="tabular-nums">≡ n: n configs with identical outcomes</span>
@@ -273,7 +273,14 @@ export function GapCiChart({ gap, ci }: { gap: number; ci: Record<string, number
 
 // ---- selection benchmark strip ----------------------------------------------------------------------------------
 
-export function BenchmarkStrip({ benchmark, gap, largestGap }: { benchmark: number[]; gap: number; largestGap: number }) {
+export function BenchmarkStrip({ benchmark, gap, largestGap, itemName = 'Seed', ariaLabel, tableLabel }: {
+  benchmark: number[]
+  gap: number
+  largestGap: number
+  itemName?: string
+  ariaLabel?: string
+  tableLabel?: string
+}) {
   const [ref, width] = useWidth(320)
   const [hover, setHover] = useState<{ seed: number; value: number; x: number } | null>(null)
   const high = Math.max(...benchmark, gap, largestGap, 0.01) * 1.05
@@ -294,7 +301,7 @@ export function BenchmarkStrip({ benchmark, gap, largestGap }: { benchmark: numb
 
   return (
     <div ref={ref} className="relative">
-      <svg width={width} height={height} role="img" aria-label={`Each of ${benchmark.length} null seeds' best gap across all configs, largest ${fmtGap(Math.max(...benchmark))}. Selected config ${fmtGap(gap)}.`}>
+      <svg width={width} height={height} role="img" aria-label={ariaLabel ?? `Each of ${benchmark.length} null seeds' best gap across all configs, largest ${fmtGap(Math.max(...benchmark))}. Selected config ${fmtGap(gap)}.`}>
         <line x1={0} x2={width} y1={dotsBase + 6} y2={dotsBase + 6} stroke="var(--color-grid)" strokeWidth={1} />
         {placed.map((p) => (
           <circle key={p.index} cx={p.x} cy={dotsBase - p.level * 10} r={4} fill={NULL_COLOR} stroke="var(--color-bg)" strokeWidth={2} />
@@ -306,12 +313,12 @@ export function BenchmarkStrip({ benchmark, gap, largestGap }: { benchmark: numb
       </svg>
       {hover && (
         <Tooltip x={hover.x} y={dotsBase + 16} width={width}>
-          <TooltipRow label={`Seed ${hover.seed}`} value={fmtGap(hover.value)} />
+          <TooltipRow label={`${itemName} ${hover.seed}`} value={fmtGap(hover.value)} />
         </Tooltip>
       )}
       <ValuesTable
-        label="Each null seed's best gap across all configs"
-        head={['Seed', 'Best gap']}
+        label={tableLabel ?? "Each null seed's best gap across all configs"}
+        head={[itemName, 'Best gap']}
         rows={benchmark.map((b, seed) => [seed, fmtGap(b)])}
       />
     </div>

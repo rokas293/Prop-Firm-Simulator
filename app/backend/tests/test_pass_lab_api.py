@@ -157,22 +157,56 @@ def test_serving_changes_no_number(client, paths):
         assert body[name] == source[name]
 
 
-def test_cost_per_pass_uses_only_the_price_the_user_typed(client):
+def test_cost_per_pass_is_the_typed_price_times_billing_periods_per_pass(client):
     config = _top_id(client)
     without = client.get(f"/api/pass-lab/instruments/MES/configs/{config}").json()
     assert without["cost_per_pass"] is None and without["null_cost_per_pass"] is None
-    priced = client.get(f"/api/pass-lab/instruments/MES/configs/{config}", params={"account_cost": 50}).json()
-    assert priced["cost_per_pass"] == pytest.approx(50 * priced["accounts_per_pass"])
-    assert priced["null_cost_per_pass"] == pytest.approx(50 * priced["null_accounts_per_pass"])
-    assert client.get(f"/api/pass-lab/instruments/MES/configs/{config}", params={"account_cost": 0}).status_code == 422
+    priced = client.get(f"/api/pass-lab/instruments/MES/configs/{config}", params={"period_price": 50}).json()
+    assert priced["cost_per_pass"] == pytest.approx(50 * priced["billing_periods_per_pass"])
+    assert priced["null_cost_per_pass"] == pytest.approx(50 * priced["null_billing_periods_per_pass"])
+    assert priced["billing_periods_per_pass"] != priced["accounts_per_pass"]
+    assert client.get(f"/api/pass-lab/instruments/MES/configs/{config}", params={"period_price": 0}).status_code == 422
 
 
 def test_cost_per_pass_stays_undefined_when_a_config_never_passes(client, paths):
     _, fake = paths
     rows = json.loads(fake.read_text(encoding="utf-8"))["instruments"]["MES"]["configs"]
     never = next(r for r in rows if r["accounts_per_pass"] is None)
-    body = client.get(f"/api/pass-lab/instruments/MES/configs/{never['id']}", params={"account_cost": 50}).json()
-    assert body["accounts_per_pass"] is None and body["cost_per_pass"] is None
+    body = client.get(f"/api/pass-lab/instruments/MES/configs/{never['id']}", params={"period_price": 50}).json()
+    assert body["billing_periods_per_pass"] is None and body["cost_per_pass"] is None
+
+
+# ---- Amendment 2, report-only --------------------------------------------------------------------------------
+
+def test_the_report_only_fields_are_served_as_written(client, paths):
+    _, fake = paths
+    source = json.loads(fake.read_text(encoding="utf-8"))["instruments"]
+    body = client.get("/api/pass-lab/status").json()
+    for summary in body["instruments"]:
+        written = source[summary["symbol"]]
+        assert summary["placebo"] == written["placebo"]
+        assert summary["max_t"] == written["max_t"]
+        assert summary["gross_r"] == written["gross_r"]
+        assert len(summary["gross_r"]) == 8 and len(summary["placebo"]["rotation_values"]) == 20
+
+
+def test_both_sides_of_the_placebo_label_are_exercised(client):
+    by_symbol = {i["symbol"]: i for i in client.get("/api/pass-lab/status").json()["instruments"]}
+    assert by_symbol["MES"]["placebo"]["above_rotations"] is False and by_symbol["MES"]["placebo"]["label"].startswith("not distinguishable")
+    assert by_symbol["MNQ"]["placebo"]["above_rotations"] is True and by_symbol["MNQ"]["placebo"]["label"].startswith("above its 20")
+
+
+def test_every_top_10_row_has_its_stressed_values_placebo_range_and_t(client):
+    for row in client.get("/api/pass-lab/instruments/MES/top10").json()["rows"]:
+        assert row["stress"]["gap"] == pytest.approx(row["stress"]["pass_rate"] - row["stress"]["null_pass_rate"])
+        assert row["placebo_gap_range"][0] <= row["placebo_gap_range"][1]
+        assert row["t"] is not None and "anti_a_gap" in row
+
+
+def test_the_oos_top_3_is_named_only_with_evidence(client, paths):
+    _, fake = paths
+    pooled = client.get("/api/pass-lab/status").json()["pooled"]
+    assert pooled["oos_eligible"] is True and len(pooled["top3"]) == 3
 
 
 @pytest.mark.parametrize("path", ["/api/pass-lab/instruments/ZZZ/grid", "/api/pass-lab/instruments/ZZZ/top10",

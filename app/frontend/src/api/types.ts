@@ -12,6 +12,50 @@ export interface RunResult {
 
 // ---- E2 Pass Lab (docs/experiments/E2_prereg.md section 7) ----
 
+export interface PassLabPlacebo {
+  rotation_values: number[]
+  largest_rotation: number
+  a_largest_gap: number
+  a_rank: number
+  above_rotations: boolean
+  label: string
+  anti_a_largest: number
+}
+
+export interface PassLabMaxT {
+  a_largest: number | null
+  seed_largest: (number | null)[]
+  a_rank: number | null
+  zero_spread_configs: number
+  zero_spread_a_above: number
+  seed_undefined_cells: number
+}
+
+export interface PassLabGrossInterval {
+  n_a: number
+  n_null_mean: number
+  a_mean_r: number
+  null_mean_r: number
+  diff: number
+  ci: Record<string, number[]>
+  primary_block: number
+  seed_mean_range: number[]
+}
+
+export interface PassLabGrossRow {
+  signal_set: 'all' | 'ny'
+  target_r: number
+  per_signal: PassLabGrossInterval
+  per_trade: PassLabGrossInterval
+}
+
+export interface PassLabStress {
+  pass_rate: number
+  null_pass_rate: number
+  gap: number
+  gap_ci: number[]
+}
+
 export interface PassLabInstrumentSummary {
   symbol: string
   n_nominal: number
@@ -23,6 +67,9 @@ export interface PassLabInstrumentSummary {
   benchmark: number[]
   touches: Record<string, number>
   first_signal_session_share: Record<string, number> | null
+  placebo: PassLabPlacebo
+  max_t: PassLabMaxT
+  gross_r: PassLabGrossRow[]
   floor_overshoot_max: number
 }
 
@@ -56,10 +103,14 @@ export interface PassLabGridRow {
   duplicate_of: string | null
   duplicates: number
   evidence: boolean
+  t: number | null
+  placebo_gap_range: number[]
+  anti_a_gap: number
 }
 
 export interface PassLabTop10Row extends PassLabGridRow {
   neighbours: { risk_usd: number; target_r: number; gap: number }[]
+  stress: PassLabStress
 }
 
 export interface PassLabTop10 {
@@ -98,7 +149,9 @@ export interface PassLabConfigDetail extends PassLabGridRow {
   cap_bind_rate: number | null
   floor_overshoot_rate: number | null
   sample_start: Record<string, string | null>
-  account_cost: number | null
+  billing_periods_per_pass: number | null
+  null_billing_periods_per_pass: number | null
+  period_price: number | null
   cost_per_pass: number | null
   null_cost_per_pass: number | null
 }

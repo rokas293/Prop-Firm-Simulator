@@ -2,16 +2,16 @@ import { useMemo, useState, type ReactNode } from 'react'
 import {
   usePassLabConfig, usePassLabGrid, usePassLabStatus, usePassLabTop10, useRequestPassLabSample,
 } from '../api/hooks'
-import type { PassLabConfigDetail, PassLabGridRow, PassLabInstrumentSummary, PassLabStatus, PassLabTop10Row } from '../api/types'
+import type { PassLabConfigDetail, PassLabGridRow, PassLabGrossInterval, PassLabGrossRow, PassLabInstrumentSummary, PassLabStatus, PassLabTop10Row } from '../api/types'
 import EmptyState from '../components/EmptyState'
 import Skeleton from '../components/Skeleton'
 import {
   AccountsCurve, BenchmarkStrip, DaysToPass, FailSplit, GapCiChart, GapHeatmap, HeatLegend,
 } from '../passlab/charts'
 import {
-  SYNTHETIC_BANNER, SYNTHETIC_DETAIL, armLabel, dedupLabel, describeConfig, evidenceLabel, fmtAccounts, fmtCi, fmtDays, fmtGap,
-  fmtRate, fmtRisk, fmtTarget, fmtUsdWhole, gapScale, gapTextClass, heatGrid, parseCost, sampleButtons, sentence, settingsOf, withSettings,
-  type Settings,
+  SYNTHETIC_BANNER, SYNTHETIC_DETAIL, armLabel, dedupLabel, describeConfig, evidenceLabel, fmtAccounts, fmtCi, fmtCiR, fmtDays, fmtGap,
+  fmtGapRange, fmtPeriods, fmtR, fmtRank, fmtRate, fmtRisk, fmtT, fmtTarget, fmtUsdWhole, gapScale, gapTextClass, heatGrid, parseCost,
+  sampleButtons, sentence, settingsOf, signalSetLabel, stressNote, withSettings, type Settings,
 } from '../passlab/views'
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
@@ -181,17 +181,21 @@ function SettingsRow({ selected, rows, onSelect }: { selected: PassLabGridRow; r
   )
 }
 
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-1 text-xs">
+      <span className="text-text-muted">{label}</span>
+      <span className="tabular-nums text-text">{value}</span>
+    </div>
+  )
+}
+
 function DescriptiveBlock({ detail, instrument, neighbours }: {
   detail: PassLabConfigDetail
   instrument: PassLabInstrumentSummary
   neighbours: PassLabTop10Row['neighbours'] | null
 }) {
-  const line = (label: string, value: string) => (
-    <div className="flex items-baseline justify-between gap-4 py-1 text-xs" key={label}>
-      <span className="text-text-muted">{label}</span>
-      <span className="tabular-nums text-text">{value}</span>
-    </div>
-  )
+  const line = (label: string, value: string) => <Line key={label} label={label} value={value} />
   const share = detail.session_share
   return (
     <div className="grid gap-x-8 gap-y-6 md:grid-cols-3">
@@ -229,6 +233,163 @@ function DescriptiveBlock({ detail, instrument, neighbours }: {
   )
 }
 
+function TableHead({ label, align = 'text-right' }: { label: string; align?: string }) {
+  return <th scope="col" className={`whitespace-nowrap px-2 py-1 ${MICRO} ${align}`}>{label}</th>
+}
+
+// One row of the Top 10 per config: the base gap beside what Amendment 2 reports about it.
+function ReportOnlyTop10({ rows, note }: { rows: PassLabTop10Row[]; note: string }) {
+  const caption = `Top 10 as ranked at base costs, not re-ranked.${note ? ` Stressed at ${note}.` : ''}`
+  return (
+    <div>
+      <p className="pb-2 text-xs text-text-muted">{caption}</p>
+      <div className="overflow-x-auto">
+      <table className="w-full max-w-5xl text-xs" aria-label={caption}>
+        <thead>
+          <tr>
+            <TableHead label="#" align="text-left" />
+            <TableHead label="Config" align="text-left" />
+            <TableHead label="Gap" />
+            <TableHead label="Stressed gap" />
+            <TableHead label="Stressed 95% CI, L = 60" />
+            <TableHead label="Rotations, gap" />
+            <TableHead label="Anti-A" />
+            <TableHead label="t" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={row.id} className="h-8 transition-colors duration-150 hover:bg-surface-2/50">
+              <td className="px-2 text-left tabular-nums text-text-muted">{i + 1}</td>
+              <td className="whitespace-nowrap px-2 text-text">{describeConfig(row)}</td>
+              <td className={`num whitespace-nowrap px-2 ${gapTextClass(row.gap)}`}>{fmtGap(row.gap)}</td>
+              <td className={`num whitespace-nowrap px-2 ${gapTextClass(row.stress.gap)}`}>{fmtGap(row.stress.gap)}</td>
+              <td className="num whitespace-nowrap px-2 text-text-muted">{fmtCi(row.stress.gap_ci)}</td>
+              <td className="num whitespace-nowrap px-2 text-text-muted">{fmtGapRange(row.placebo_gap_range)}</td>
+              <td className="num whitespace-nowrap px-2 text-text-muted">{fmtGap(row.anti_a_gap)}</td>
+              <td className="num px-2 text-text">{fmtT(row.t)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  )
+}
+
+function GrossTable({ rows, pick, caption, extraBlocks }: {
+  rows: PassLabGrossRow[]
+  pick: (row: PassLabGrossRow) => PassLabGrossInterval
+  caption: string
+  extraBlocks?: boolean
+}) {
+  return (
+    <div>
+      <p className="pb-2 text-xs text-text-muted">{caption}</p>
+      <div className="overflow-x-auto">
+      <table className="w-full max-w-5xl text-xs" aria-label={caption}>
+        <thead>
+          <tr>
+            <TableHead label="Signals" align="text-left" />
+            <TableHead label="Target" align="text-left" />
+            <TableHead label="Count" />
+            <TableHead label="Strategy, R" />
+            <TableHead label="Null, R" />
+            <TableHead label="Difference, R" />
+            <TableHead label="95% CI, L = 20" />
+            {extraBlocks && <TableHead label="L = 5" />}
+            {extraBlocks && <TableHead label="L = 60" />}
+            <TableHead label="Seeds, R" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const part = pick(row)
+            return (
+              <tr key={`${row.signal_set}-${row.target_r}`} className="h-8 transition-colors duration-150 hover:bg-surface-2/50">
+                <td className="whitespace-nowrap px-2 text-text-muted">{signalSetLabel(row.signal_set)}</td>
+                <td className="px-2 tabular-nums text-text">{fmtTarget(row.target_r)}</td>
+                <td className="num px-2 text-text-muted">{part.n_a.toLocaleString('en-US')}</td>
+                <td className="num px-2 text-text">{fmtR(part.a_mean_r)}</td>
+                <td className="num px-2 text-text">{fmtR(part.null_mean_r)}</td>
+                <td className="num px-2 font-medium text-text">{fmtR(part.diff)}</td>
+                <td className="num whitespace-nowrap px-2 text-text-muted">{fmtCiR(part.ci.L20)}</td>
+                {extraBlocks && <td className="num whitespace-nowrap px-2 text-text-muted">{fmtCiR(part.ci.L5)}</td>}
+                {extraBlocks && <td className="num whitespace-nowrap px-2 text-text-muted">{fmtCiR(part.ci.L60)}</td>}
+                <td className="num whitespace-nowrap px-2 text-text-muted">{fmtCiR(part.seed_mean_range)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  )
+}
+
+// Docs/experiments/E2_prereg.md Amendment 2, items 1 to 4. Nothing here can promote or demote a config.
+function ReportOnlyBlock({ instrument, top10, status }: { instrument: PassLabInstrumentSummary; top10: PassLabTop10Row[]; status: PassLabStatus }) {
+  const { placebo, max_t: maxT, gross_r: gross } = instrument
+  const seeds = maxT.seed_largest.filter((v): v is number => v !== null)
+  return (
+    <Section title="Report-only checks" note="None of these can promote or demote a config. The evidence rule's verdict stands whatever they say.">
+      <div className="flex flex-col gap-6" data-testid="report-only">
+        <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+          <div className="min-w-0">
+            <div className={MICRO}>Direction-structure placebo</div>
+            <p className="mt-2 text-[13px] font-medium text-text" data-testid="placebo-label">{sentence(placebo.label)}</p>
+            <p className="mt-1 text-xs text-text-muted">
+              A's directions rotated within each leg and session, so its long bias and persistence stay and the link to that day's market goes. One dot per rotation: its largest gap on any config. The line is the strategy's largest gap. Not a p-value.
+            </p>
+            <div className="mt-3">
+              <BenchmarkStrip
+                benchmark={placebo.rotation_values}
+                gap={placebo.a_largest_gap}
+                largestGap={placebo.a_largest_gap}
+                itemName="Rotation"
+                ariaLabel={`Each of ${placebo.rotation_values.length} rotations' largest gap across all configs, largest ${fmtGap(placebo.largest_rotation)}. Strategy's largest gap ${fmtGap(placebo.a_largest_gap)}.`}
+                tableLabel="Each rotation's largest gap across all configs"
+              />
+            </div>
+            <Line label="Strategy's largest gap, the line" value={fmtGap(placebo.a_largest_gap)} />
+            <Line label="Largest of the rotations" value={fmtGap(placebo.largest_rotation)} />
+            <Line label="Anti-A's largest gap, a sign check outside the label" value={fmtGap(placebo.anti_a_largest)} />
+          </div>
+          <div className="min-w-0">
+            <div className={MICRO}>Studentized max-T, descriptive</div>
+            <p className="mt-2 text-xs text-text-muted">Gap divided by the spread of the null seeds in that config. Outside the evidence rule: 20 seeds give a noisy spread, and a very small one gives a very large t.</p>
+            <div className="mt-2">
+              <Line label="Strategy's largest t" value={fmtT(maxT.a_largest)} />
+              <Line label="Largest of the seeds' largest t" value={seeds.length ? fmtT(Math.max(...seeds)) : 'undefined'} />
+              <Line label="Strategy's rank" value={fmtRank(maxT.a_rank, maxT.seed_largest.length + 1)} />
+              <Line label="Configs with no seed spread, excluded" value={maxT.zero_spread_configs.toLocaleString('en-US')} />
+              <Line label="Of those, strategy above the seeds" value={maxT.zero_spread_a_above.toLocaleString('en-US')} />
+              <Line label="Seed values undefined in other configs" value={maxT.seed_undefined_cells.toLocaleString('en-US')} />
+            </div>
+          </div>
+        </div>
+        <ReportOnlyTop10 rows={top10} note={stressNote(status.meta?.stress)} />
+        <div>
+          <div className={MICRO}>Gross R, strategy against null</div>
+          <p className="mt-2 text-xs text-text-muted">
+            One contract, no account rules and no costs. 16 intervals across both instruments, heavily correlated and not corrected, with no decision attached. Not blind: R1 and R2 reported about −0.09 R per trade net.
+          </p>
+          <div className="mt-3">
+            <GrossTable rows={gross} pick={(r) => r.per_signal} caption="Per signal, primary: each signal traded on its own, so strategy and null differ only in direction." />
+          </div>
+          <details className="mt-3">
+            <summary className={`w-fit cursor-pointer rounded py-1 text-xs text-text-muted hover:text-text active:text-text ${FOCUS}`}>Show per taken trade and other block lengths</summary>
+            <div className="mt-2 flex flex-col gap-4">
+              <GrossTable rows={gross} pick={(r) => r.per_signal} extraBlocks caption="Per signal, with L = 5 and L = 60." />
+              <GrossTable rows={gross} pick={(r) => r.per_trade} extraBlocks caption="Per taken trade: the open-position rule applies, so strategy and null take different trades. The count is the strategy's." />
+            </div>
+          </details>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
 function ReplayAndCost({ symbol, detail, status, costText, onCostText }: {
   symbol: string
   detail: PassLabConfigDetail
@@ -257,10 +418,10 @@ function ReplayAndCost({ symbol, detail, status, costText, onCostText }: {
         </div>
         {request.isError && <p className="mt-2 text-xs text-text-muted">{(request.error as Error).message}</p>}
       </Section>
-      <Section title="Cost per pass" note="Enter your own account price. None is assumed, and passing the Combine is not money earned.">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <label className="flex items-center gap-2 text-xs text-text-muted">
-            Price per account, $
+      <Section title="Cost per pass" note="Enter your own price per billing period; none is assumed. Each attempt is billed every 30 days from its start. An approximation that can sit above or below real billing, without the activation fee. Passing the Combine is not money earned.">
+        <div className="max-w-sm">
+          <label className="flex items-center justify-between gap-2 pb-1 text-xs text-text-muted">
+            Price per billing period, $
             <input
               value={costText}
               onChange={(e) => onCostText(e.target.value)}
@@ -270,10 +431,14 @@ function ReplayAndCost({ symbol, detail, status, costText, onCostText }: {
               className={`h-7 w-20 rounded bg-surface-2 px-2 text-right text-xs tabular-nums text-text transition-colors duration-150 placeholder:text-text-muted hover:bg-surface-2-hover ${FOCUS}`}
             />
           </label>
-          {detail.account_cost !== null && detail.account_cost !== undefined && (
-            <div className="flex gap-6 text-xs">
-              <span className="text-text-muted">Strategy <span className="tabular-nums text-text">{fmtUsdWhole(detail.cost_per_pass)}</span></span>
-              <span className="text-text-muted">Null <span className="tabular-nums text-text">{fmtUsdWhole(detail.null_cost_per_pass)}</span></span>
+          <div data-testid="periods-per-pass">
+            <Line label="Billing periods per pass, strategy" value={fmtPeriods(detail.billing_periods_per_pass)} />
+            <Line label="Billing periods per pass, null" value={fmtPeriods(detail.null_billing_periods_per_pass)} />
+          </div>
+          {detail.period_price !== null && detail.period_price !== undefined && (
+            <div data-testid="cost-per-pass">
+              <Line label="Cost per pass, strategy" value={fmtUsdWhole(detail.cost_per_pass)} />
+              <Line label="Cost per pass, null" value={fmtUsdWhole(detail.null_cost_per_pass)} />
             </div>
           )}
         </div>
@@ -344,6 +509,8 @@ function InstrumentView({ symbol, status, instrument }: { symbol: string; status
       <Section title="Descriptive only" note="None of this can promote a config.">
         <DescriptiveBlock detail={detail} instrument={instrument} neighbours={neighbours} />
       </Section>
+
+      <ReportOnlyBlock instrument={instrument} top10={top10.rows} status={status} />
 
       <ReplayAndCost symbol={symbol} detail={detail} status={status} costText={costText} onCostText={setCostText} />
 

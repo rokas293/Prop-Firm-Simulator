@@ -135,6 +135,8 @@ def status() -> dict:
                 "evidence_ids": data["evidence_ids"], "benchmark": data["benchmark"], "touches": data["touches"],
                 "first_signal_session_share": data["first_signal_session_share"],
                 "floor_overshoot_max": data["floor_overshoot_max"], "n_starts": len(data["start_dates"]),
+                # Amendment 2, report-only: placebo label, max-T and the gross-R table.
+                "placebo": data["placebo"], "max_t": data["max_t"], "gross_r": data["gross_r"],
             }
             for symbol, data in doc["instruments"].items()
         ],
@@ -150,7 +152,8 @@ def _instrument(symbol: str) -> Tuple[dict, dict]:
 
 
 GRID_FIELDS = ("id", "risk_usd", "target_r", "max_trades", "profit_stop", "dll_on", "consistency", "session_arm",
-               "pass_rate", "null_pass_rate", "gap", "gap_ci", "accounts_per_pass", "duplicate_of", "duplicates", "evidence")
+               "pass_rate", "null_pass_rate", "gap", "gap_ci", "accounts_per_pass", "duplicate_of", "duplicates", "evidence",
+               "t", "placebo_gap_range", "anti_a_gap")
 
 
 def grid(symbol: str) -> List[dict]:
@@ -165,7 +168,7 @@ def top10(symbol: str) -> dict:
     rows = []
     for entry in data["top10"]:
         row = by_id[entry["id"]]
-        rows.append({**{name: row[name] for name in GRID_FIELDS}, "neighbours": entry["neighbours"]})
+        rows.append({**{name: row[name] for name in GRID_FIELDS}, "neighbours": entry["neighbours"], "stress": entry["stress"]})
     return {"caveat": doc["caveat"], "rows": rows}
 
 
@@ -181,20 +184,21 @@ def _config(symbol: str, config_id: str) -> dict:
     return row
 
 
-def _cost_per_pass(accounts_per_pass: Optional[float], account_cost: Optional[float]) -> Optional[float]:
-    if account_cost is None or accounts_per_pass is None:
+def _cost_per_pass(periods_per_pass: Optional[float], period_price: Optional[float]) -> Optional[float]:
+    if period_price is None or periods_per_pass is None:
         return None
-    return account_cost * accounts_per_pass
+    return period_price * periods_per_pass
 
 
-def config_detail(symbol: str, config_id: str, account_cost: Optional[float] = None) -> dict:
-    """One config in full. No account price is hard-coded: `account_cost` is what the user typed."""
+def config_detail(symbol: str, config_id: str, period_price: Optional[float] = None) -> dict:
+    """One config in full. No price is hard-coded: `period_price` is what the user typed, per billing period
+    (docs/experiments/E2_prereg.md Amendment 2 item 3)."""
     row = _config(symbol, config_id)
     return {
         **row,
-        "account_cost": account_cost,
-        "cost_per_pass": _cost_per_pass(row["accounts_per_pass"], account_cost),
-        "null_cost_per_pass": _cost_per_pass(row["null_accounts_per_pass"], account_cost),
+        "period_price": period_price,
+        "cost_per_pass": _cost_per_pass(row["billing_periods_per_pass"], period_price),
+        "null_cost_per_pass": _cost_per_pass(row["null_billing_periods_per_pass"], period_price),
     }
 
 

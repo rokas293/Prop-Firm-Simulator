@@ -31,6 +31,11 @@ CAVEAT = "best of 640 configs, in-sample: optimistic until OOS confirms."
 HEADLINE = "Synthetic fixture: random numbers. No experiment has run, and nothing here is evidence."
 SESSION_NAMES = ("globex_reopen", "asia", "london", "ny")
 FIRST_DAY = dt.date(2021, 7, 19)
+N_ROTATIONS = 20
+GROSS_BLOCKS = (20, 5, 60)
+# The same words the real aggregator writes; a test pins them to report_only.py, which this file may not import.
+LABEL_NOT_ABOVE = "not distinguishable from A's own direction structure (does not exceed its 20 within-class rotation placebos)"
+LABEL_ABOVE = "above its 20 within-class rotation placebos; report-only, not evidence"
 
 ClassKey = Tuple[int, float, int, Optional[float], bool, float, str]
 
@@ -182,6 +187,66 @@ def _benchmark(null_rates: np.ndarray) -> np.ndarray:
     return (null_rates - others).max(axis=0)
 
 
+def _attach_report_only(reps: List[dict], rng: np.random.Generator, placebo_scale: float) -> Tuple[dict, dict]:
+    """Amendment 2's fields, per class of identical configs. `placebo_scale` sets the largest rotation against the largest
+    gap, so one instrument lands on each side of the label and the panel shows both states."""
+    null_rates = np.array([r["_null_rates"] for r in reps])
+    rates = np.array([r["pass_rate"] for r in reps])
+    spread = null_rates.std(axis=1, ddof=1)
+    t_a = (rates - null_rates.mean(axis=1)) / spread
+    others_mean = (null_rates.sum(axis=1, keepdims=True) - null_rates) / (null_rates.shape[1] - 1)
+    t_seed = np.array([(null_rates[:, s] - others_mean[:, s]) / np.delete(null_rates, s, axis=1).std(axis=1, ddof=1) for s in range(null_rates.shape[1])]).T
+
+    largest = max(r["gap"] for r in reps)
+    rotations = rng.normal(0.0, 1.0, (len(reps), N_ROTATIONS))
+    rotations *= largest * placebo_scale / rotations.max()
+    anti = -np.array([r["gap"] for r in reps]) + rng.normal(-0.01, 0.01, len(reps))
+    for i, row in enumerate(reps):
+        row["t"] = float(t_a[i])
+        row["placebo_gap_range"] = [float(rotations[i].min()), float(rotations[i].max())]
+        row["anti_a_gap"] = float(anti[i])
+        row["billing_periods_per_pass"] = None if row["accounts_per_pass"] is None else row["accounts_per_pass"] * float(rng.uniform(1.0, 2.0))
+        row["null_billing_periods_per_pass"] = None if row["null_accounts_per_pass"] is None else row["null_accounts_per_pass"] * float(rng.uniform(1.0, 2.0))
+
+    values = rotations.max(axis=0)
+    above = bool(largest > values.max())
+    seed_largest = t_seed.max(axis=0)
+    placebo = {
+        "rotation_values": values.tolist(), "largest_rotation": float(values.max()), "a_largest_gap": float(largest),
+        "a_rank": int((values > largest).sum()) + 1, "above_rotations": above, "label": LABEL_ABOVE if above else LABEL_NOT_ABOVE,
+        "anti_a_largest": float(anti.max()),
+    }
+    max_t = {
+        "a_largest": float(t_a.max()), "seed_largest": seed_largest.tolist(), "a_rank": 1 + int((seed_largest > t_a.max()).sum()),
+        "zero_spread_configs": 0, "zero_spread_a_above": 0, "seed_undefined_cells": 0,
+    }
+    return placebo, max_t
+
+
+def _stress_row(row: dict, rng: np.random.Generator) -> dict:
+    null_rate = max(row["null_pass_rate"] - float(rng.uniform(0.0, 0.02)), 0.0)
+    rate = max(row["pass_rate"] - float(rng.uniform(0.005, 0.05)), 0.0)
+    gap = rate - null_rate
+    return {"pass_rate": rate, "null_pass_rate": null_rate, "gap": gap, "gap_ci": _ci(rng, gap, 0.06)}
+
+
+def _gross_interval(rng: np.random.Generator) -> dict:
+    a, null = float(rng.normal(0.0, 0.05)), float(rng.normal(0.0, 0.02))
+    n = int(rng.integers(800, 5000))
+    return {
+        "n_a": n, "n_null_mean": float(n + rng.normal(0.0, 20.0)), "a_mean_r": a, "null_mean_r": null, "diff": a - null,
+        "ci": {f"L{b}": _ci(rng, a - null, 0.05 * {20: 1.0, 5: 0.8, 60: 1.2}[b]) for b in GROSS_BLOCKS},
+        "primary_block": GROSS_BLOCKS[0], "seed_mean_range": [null - 0.03, null + 0.03],
+    }
+
+
+def _gross_rows(rng: np.random.Generator) -> List[dict]:
+    return [
+        {"signal_set": signal_set, "target_r": float(target), "per_signal": _gross_interval(rng), "per_trade": _gross_interval(rng)}
+        for signal_set in ("all", "ny") for target in TARGET_R
+    ]
+
+
 def _neighbours(by_key: Dict[tuple, dict], config: PassLabConfig) -> List[dict]:
     out = []
     r, t = RISK_USD.index(config.risk_usd), TARGET_R.index(config.target_r)
@@ -193,7 +258,7 @@ def _neighbours(by_key: Dict[tuple, dict], config: PassLabConfig) -> List[dict]:
     return out
 
 
-def _instrument(symbol: str, rng: np.random.Generator, starts: List[dt.date], force_qualifier: bool) -> dict:
+def _instrument(symbol: str, rng: np.random.Generator, extra: np.random.Generator, starts: List[dt.date], force_qualifier: bool) -> dict:
     configs = all_configs()
     classes: Dict[ClassKey, dict] = {}
     first_of_class: Dict[ClassKey, int] = {}
@@ -206,6 +271,9 @@ def _instrument(symbol: str, rng: np.random.Generator, starts: List[dt.date], fo
         sizes[key] = sizes.get(key, 0) + 1
     if force_qualifier:
         _force_one_qualifier(max(classes.values(), key=lambda r: r["gap"]), rng)
+
+    # MES qualifies and sits under its placebos, so the evidence-against-label case is on screen; MNQ sits above them.
+    placebo, max_t = _attach_report_only(list(classes.values()), extra, 1.15 if force_qualifier else 0.85)
 
     distinct = sorted(first_of_class.values())
     benchmark = _benchmark(np.array([classes[_class_key(symbol, configs[i])]["_null_rates"] for i in distinct]))
@@ -232,7 +300,10 @@ def _instrument(symbol: str, rng: np.random.Generator, starts: List[dt.date], fo
         "largest_gap": rows[ranked[0]]["gap"],
         "largest_gap_id": rows[ranked[0]]["id"],
         "evidence_ids": [rows[i]["id"] for i in distinct if rows[i]["evidence"]],
-        "top10": [{"id": rows[i]["id"], "neighbours": _neighbours(by_key, configs[i])} for i in ranked[:10]],
+        "top10": [{"id": rows[i]["id"], "neighbours": _neighbours(by_key, configs[i]), "stress": _stress_row(rows[i], extra)} for i in ranked[:10]],
+        "placebo": placebo,
+        "max_t": max_t,
+        "gross_r": _gross_rows(extra),
         "touches": {name: int(rng.integers(0, 50_000)) for name in ("stale_eod", "phantom_crossed", "phantom_trade")}
         | {"attempts": len(configs) * (len(NULL_SEEDS) + 1) * N_STARTS},
         "first_signal_session_share": {name: float(np.mean([r["session_share"][name] for r in first_signal])) for name in SESSION_NAMES},
@@ -245,8 +316,9 @@ def _instrument(symbol: str, rng: np.random.Generator, starts: List[dt.date], fo
 
 def build_fixture(seed: int = SEED) -> dict:
     rng = np.random.default_rng(seed)
+    extra = np.random.default_rng(seed + 1)       # Amendment 2's fields draw from their own stream
     starts = _weekdays(N_STARTS)
-    instruments = {symbol: _instrument(symbol, rng, starts, force_qualifier=symbol == "MES") for symbol in INSTRUMENTS}
+    instruments = {symbol: _instrument(symbol, rng, extra, starts, force_qualifier=symbol == "MES") for symbol in INSTRUMENTS}
 
     per_seed, candidates = [], []
     for symbol, data in instruments.items():
@@ -260,6 +332,7 @@ def build_fixture(seed: int = SEED) -> dict:
         "meta": {
             "created_utc": "2026-11-04T00:00:00+00:00",     # fixed, so the same seed gives the same file
             "git_commit": "synthetic",
+            "pre_grid_commit": "synthetic",
             "engine_convention": 3,
             "rules_version": 3,
             "inputs_sha256": "synthetic",
@@ -267,13 +340,18 @@ def build_fixture(seed: int = SEED) -> dict:
             "bootstrap": {"primary_block": 60, "sensitivity_blocks": [20, 120], "resamples": 2000, "seed": 2},
             "null_seeds": len(NULL_SEEDS),
             "max_accounts": MAX_ACCOUNTS,
+            "stress": {"slippage_ticks": 2, "commission_add_usd": 0.5},
+            "gross_r_primary_block": GROSS_BLOCKS[0],
         },
         "caveat": CAVEAT,
         "headline": HEADLINE,
         "pooled": {
             "benchmark": np.max(np.vstack(per_seed), axis=0).tolist(),
             "largest_gap": ranked[0][1]["gap"],
-            "top3": [{"symbol": s, "id": r["id"], "gap": r["gap"], "gap_ci": r["gap_ci"]["L60"]} for s, r in ranked[:3]],
+            "oos_eligible": any(r["evidence"] for _, r in candidates),
+            "top3": [
+                {"symbol": s, "id": r["id"], "gap": r["gap"], "gap_ci": r["gap_ci"]["L60"], "evidence": r["evidence"]} for s, r in ranked[:3]
+            ] if any(r["evidence"] for _, r in candidates) else [],
         },
         "instruments": instruments,
     }

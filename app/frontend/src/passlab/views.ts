@@ -47,6 +47,28 @@ export function fmtDays(value: number | null | undefined): string {
   return `${Number.isInteger(value) ? value : value.toFixed(1)} days`
 }
 
+/** Gross R per trade: small numbers, so three decimals, always signed. */
+export function fmtR(value: number): string {
+  return signed(value, 3)
+}
+
+export function fmtCiR(ci: readonly number[] | undefined): string {
+  return ci ? `${signed(ci[0], 3)} to ${signed(ci[1], 3)}` : 'n/a'
+}
+
+/** A studentized gap is undefined where the seeds have no spread: never a zero. */
+export function fmtT(value: number | null | undefined): string {
+  return value === null || value === undefined ? 'undefined' : value.toFixed(2)
+}
+
+export function fmtPeriods(value: number | null | undefined): string {
+  return value === null || value === undefined ? 'undefined' : value.toFixed(1)
+}
+
+export function fmtGapRange(range: readonly number[]): string {
+  return `${signed(range[0] * 100, 1)} to ${signed(range[1] * 100, 1)} pts`
+}
+
 export function fmtUsdWhole(value: number | null | undefined): string {
   return value === null || value === undefined ? 'undefined' : `$${Math.round(value).toLocaleString('en-US')}`
 }
@@ -144,15 +166,22 @@ export function gapScale(rows: readonly PassLabGridRow[]): number {
   return rows.reduce((largest, r) => Math.max(largest, Math.abs(r.gap)), 0)
 }
 
-const MAX_MIX = 40 // text-token numbers stay above 4.5:1 on the strongest cell, in both themes
+// The strongest cell is a 48% tint. Text tokens stay at 4.5:1 or better on it in both themes (4.53 at worst, on dark
+// blue), and it clears the validator's separation checks there: colour-blind ΔE 15.5 dark, 14.8 light; normal vision
+// 17.3, 17.2. At 40% normal vision falls under its floor of 15. Passing the lightness and chroma bands too would need
+// about 60%, where text falls to 3.7:1; those bands are written for solid marks, and every cell prints its number.
+const MAX_MIX = 48
 
+/** Blue for a positive gap and orange for a negative one, here only: the positive/negative tokens stay on every number
+ * and elsewhere. They fall below the colour-blind floor against each other (dataviz validator: ΔE 2.2 dark, 5.5 light),
+ * and this pair passes every check at full strength (ΔE 28.5 dark, 28.8 light). */
 export function heatFill(gap: number, scale: number): string {
   // Square root, so one extreme config cannot wash out every other cell. Every cell prints its number, and the
   // numbers carry the exact values.
   const share = scale > 0 ? Math.sqrt(Math.min(Math.abs(gap) / scale, 1)) : 0
   const mix = Math.round(share * MAX_MIX)
   if (mix === 0) return 'var(--color-surface-2)'
-  const hue = gap > 0 ? 'var(--color-positive)' : 'var(--color-negative)'
+  const hue = gap > 0 ? 'var(--color-heat-positive)' : 'var(--color-heat-negative)'
   return `color-mix(in srgb, ${hue} ${mix}%, var(--color-surface-2))`
 }
 
@@ -290,6 +319,25 @@ export function evidenceLabel(row: Pick<PassLabGridRow, 'evidence'>, symbol: str
   const others = instruments.filter((i) => i.symbol !== symbol)
   const alone = others.every((i) => i.evidence_ids.length === 0)
   return alone ? 'Meets the evidence rule on one instrument only' : 'Meets the evidence rule'
+}
+
+// ---- report-only, Amendment 2 ------------------------------------------------------------------------------------
+
+const SIGNAL_SET_LABEL: Record<string, string> = { all: 'All signals', ny: 'NY only' }
+
+export function signalSetLabel(set: string): string {
+  return SIGNAL_SET_LABEL[set] ?? set
+}
+
+/** Rank among A and the 20 others it is compared with, in plain words. */
+export function fmtRank(rank: number | null | undefined, of = 21): string {
+  return rank === null || rank === undefined ? 'undefined' : `${rank} of ${of}`
+}
+
+export function stressNote(stress: unknown): string {
+  const terms = stress as { slippage_ticks?: number; commission_add_usd?: number } | undefined
+  if (!terms?.slippage_ticks || terms.commission_add_usd === undefined) return ''
+  return `${terms.slippage_ticks} ticks of slippage, commission +$${terms.commission_add_usd.toFixed(2)} per round turn`
 }
 
 export interface SampleButton {

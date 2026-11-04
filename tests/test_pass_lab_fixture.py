@@ -12,12 +12,15 @@ import pytest
 from propbt.config import PROJECT_ROOT
 from propbt.research.pass_lab import fixture
 from propbt.research.pass_lab.aggregate import (
-    CAVEAT, RESULTS_PATH, pooled_summary, results_document, summarize_config, summarize_instrument,
+    CAVEAT, RESULTS_PATH, pooled_summary, results_document, summarize_config, summarize_instrument, summarize_stress,
 )
 from propbt.research.pass_lab.fixture import FIXTURE_PATH, build_fixture, write_fixture
 from propbt.research.pass_lab.grid import PassLabConfig, RISK_USD, TARGET_R
+from propbt.research.pass_lab.fastsim import first_per_bar
+from propbt.research.pass_lab.report_only import ANTI_A_ROW, GROSS_BLOCKS, LABEL_ABOVE, LABEL_NOT_ABOVE, gross_r_summary, placebo_fields
 from propbt.research.pass_lab.stats import evidence
-from tests.test_pass_lab_aggregate import STARTS, WEIGHTS, fake_arrays
+from tests.test_pass_lab_aggregate import DAYS, N, STARTS, WEIGHTS, fake_arrays
+from tests.test_pass_lab_report_only import small_market
 
 
 @pytest.fixture(scope="module")
@@ -41,9 +44,19 @@ def shape(value):
 def real_document() -> dict:
     """The real aggregator, on fake per-start outcomes: one full risk-by-target block, so neighbours resolve."""
     configs = [PassLabConfig(r, t, 2, None, True, 0.55, "first_signal") for r in RISK_USD for t in TARGET_R]
-    rows = [summarize_config(fake_arrays(0.2, 0.1, seed=i, joint=str(i)), STARTS, WEIGHTS) for i in range(len(configs))]
+    rows = [summarize_config(fake_arrays(0.2, 0.1, seed=i, joint=str(i)), STARTS, WEIGHTS, DAYS) for i in range(len(configs))]
+    rng = np.random.default_rng(0)
+    for row in rows:
+        row.update(placebo_fields(rng.integers(0, 3, (ANTI_A_ROW + 1, N)).astype(np.int8), row["null_pass_rate"]))
     data = summarize_instrument("MNQ", configs, rows)
     data["start_dates"] = [d.isoformat() for d in STARTS]
+    for entry in data["top10"]:
+        entry["stress"] = summarize_stress(fake_arrays(0.2, 0.1)["status"], WEIGHTS[60])
+    market, bars, signals = small_market()
+    data["gross_r"] = gross_r_summary(market, bars["wall_day"], first_per_bar(signals), np.unique(bars["wall_day"]), blocks=(2, 1), resamples=20)
+    for row in data["gross_r"]:      # this market has a few days, so its blocks are short; the real keys are these
+        for version in ("per_signal", "per_trade"):
+            row[version]["ci"] = {f"L{block}": row[version]["ci"]["L2"] for block in GROSS_BLOCKS}
     pooled = pooled_summary({"MNQ": data})
     data.pop("_distinct")
     for row in data["configs"]:
@@ -154,6 +167,18 @@ def test_the_top_10_is_ranked_by_gap_and_never_lists_a_duplicate(doc):
         assert all(r["duplicate_of"] is None for r in rows)
         assert [r["gap"] for r in rows] == sorted((r["gap"] for r in rows), reverse=True)
         assert data["largest_gap_id"] == rows[0]["id"]
+
+
+def test_its_labels_are_the_real_aggregators_words():
+    assert fixture.LABEL_ABOVE == LABEL_ABOVE and fixture.LABEL_NOT_ABOVE == LABEL_NOT_ABOVE
+
+
+def test_each_rotation_value_is_that_rotations_largest_gap_so_the_ranges_stay_inside_it(doc):
+    for data in doc["instruments"].values():
+        largest = data["placebo"]["largest_rotation"]
+        assert largest == max(data["placebo"]["rotation_values"])
+        assert all(r["placebo_gap_range"][1] <= largest for r in data["configs"])
+        assert data["placebo"]["above_rotations"] == (data["largest_gap"] > largest)
 
 
 def test_it_exercises_the_one_instrument_only_state(doc):

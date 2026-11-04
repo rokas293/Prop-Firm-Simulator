@@ -21,6 +21,8 @@ from tests.test_pass_lab_parity import walk
 N = 120
 STARTS = [dt.date(2023, 1, 2) + dt.timedelta(days=i) for i in range(N)]
 WEIGHTS = {block: block_weights(N, block, resamples=200) for block in (60, 20, 120)}
+# The trading-day list `end_pos` indexes: position p is day p + 1, and attempts end after the last start.
+DAYS = [STARTS[0] - dt.timedelta(days=1), *STARTS, *(STARTS[-1] + dt.timedelta(days=i) for i in range(1, 61))]
 
 
 def fake_arrays(a_rate: float, null_rate: float, seed: int = 0, joint: str = "x", runs: int = 5) -> dict:
@@ -43,7 +45,7 @@ def test_summary_rates_and_gap_by_hand():
     arrays = fake_arrays(0.0, 0.0)
     arrays["status"][0][:30] = STATUS_PASSED            # A: 25%
     arrays["status"][1:, :12] = STATUS_PASSED           # each null seed: 10%
-    row = summarize_config(arrays, STARTS, WEIGHTS)
+    row = summarize_config(arrays, STARTS, WEIGHTS, DAYS)
     assert row["pass_rate"] == 0.25 and row["null_pass_rate"] == 0.10
     assert abs(row["gap"] - 0.15) < 1e-12
     assert row["accounts_per_pass"] == 4.0
@@ -54,7 +56,7 @@ def test_summary_rates_and_gap_by_hand():
 
 
 def test_zero_passes_are_undefined_not_zero_or_infinite():
-    row = summarize_config(fake_arrays(0.0, 0.0), STARTS, WEIGHTS)
+    row = summarize_config(fake_arrays(0.0, 0.0), STARTS, WEIGHTS, DAYS)
     assert row["accounts_per_pass"] is None
     assert row["to_pass"]["median_days"] is None
     assert row["sample_start"]["passed"] is None
@@ -65,7 +67,7 @@ def test_samples_are_the_median_duration_attempts():
     arrays = fake_arrays(0.0, 0.0)
     arrays["status"][0][[3, 7, 9]] = STATUS_PASSED
     arrays["end_pos"][0][3], arrays["end_pos"][0][7], arrays["end_pos"][0][9] = 3 + 1, 7 + 9, 9 + 19
-    row = summarize_config(arrays, STARTS, WEIGHTS)
+    row = summarize_config(arrays, STARTS, WEIGHTS, DAYS)
     assert row["sample_start"]["passed"] == STARTS[7].isoformat()
 
 
@@ -73,7 +75,7 @@ def test_touches_count_every_run_of_a_config():
     arrays = fake_arrays(0.1, 0.1)
     arrays["events"][0][:2] = EV_STALE_EOD
     arrays["events"][3][:1] = EV_STALE_EOD | EV_DLL_LOCK
-    row = summarize_config(arrays, STARTS, WEIGHTS)
+    row = summarize_config(arrays, STARTS, WEIGHTS, DAYS)
     assert row["_touches"]["stale_eod"] == 3
     assert row["_touches"]["attempts"] == 5 * N
 
@@ -92,8 +94,8 @@ def _full_key_grid():
 
 def test_duplicates_are_collapsed_in_the_ranking_and_counted():
     configs = _full_key_grid()
-    rows = [summarize_config(fake_arrays(0.1, 0.1, seed=i, joint=str(i)), STARTS, WEIGHTS) for i in range(len(configs))]
-    rows[5] = summarize_config(fake_arrays(0.1, 0.1, seed=0, joint="0"), STARTS, WEIGHTS)     # the same as config 0
+    rows = [summarize_config(fake_arrays(0.1, 0.1, seed=i, joint=str(i)), STARTS, WEIGHTS, DAYS) for i in range(len(configs))]
+    rows[5] = summarize_config(fake_arrays(0.1, 0.1, seed=0, joint="0"), STARTS, WEIGHTS, DAYS)     # the same as config 0
     data = summarize_instrument("MNQ", configs, rows)
     assert data["n_nominal"] == 20 and data["n_distinct"] == 19
     assert data["configs"][5]["duplicate_of"] == configs[0].id
@@ -104,7 +106,7 @@ def test_duplicates_are_collapsed_in_the_ranking_and_counted():
 
 def test_a_strategy_equal_to_the_null_has_no_evidence_and_the_headline_says_so():
     configs = _full_key_grid()
-    rows = [summarize_config(fake_arrays(0.2, 0.2, seed=i, joint=str(i)), STARTS, WEIGHTS) for i in range(len(configs))]
+    rows = [summarize_config(fake_arrays(0.2, 0.2, seed=i, joint=str(i)), STARTS, WEIGHTS, DAYS) for i in range(len(configs))]
     for row in rows:
         row["gap_ci"]["L60"] = (-0.1, 0.1)
     data = summarize_instrument("MES", configs, rows)
@@ -114,7 +116,7 @@ def test_a_strategy_equal_to_the_null_has_no_evidence_and_the_headline_says_so()
 
 def test_evidence_needs_the_gap_above_every_benchmark_value():
     configs = _full_key_grid()
-    rows = [summarize_config(fake_arrays(0.2, 0.2, seed=i, joint=str(i)), STARTS, WEIGHTS) for i in range(len(configs))]
+    rows = [summarize_config(fake_arrays(0.2, 0.2, seed=i, joint=str(i)), STARTS, WEIGHTS, DAYS) for i in range(len(configs))]
     rows[3]["gap"], rows[3]["gap_ci"]["L60"] = 0.9, (0.5, 1.0)
     data = summarize_instrument("MNQ", configs, rows)
     assert data["evidence_ids"] == [configs[3].id]

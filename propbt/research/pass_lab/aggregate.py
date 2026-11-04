@@ -1,5 +1,6 @@
 """Turn the grid's per-config files into the one results file the backend serves (reports/E2/results/pass_lab.json).
-Everything a reader sees is computed here, by the rules in docs/experiments/E2_prereg.md sections 7 and 9.
+Everything a reader sees is computed here, by the rules in docs/experiments/E2_prereg.md sections 7 and 9 and Amendment 2.
+It refuses to run until the grid's files match the committed digest.
 
 Usage (repo root):  python -m propbt.research.pass_lab.aggregate
 """
@@ -20,13 +21,16 @@ from propbt.research.pass_lab.cache import E2_DIR, load_arrays, load_merged
 from propbt.research.pass_lab.fastsim import (
     EV_PHANTOM_CROSSED, EV_PHANTOM_TRADE, EV_STALE_EOD, STATUS_FAILED, STATUS_PASSED,
 )
-from propbt.research.pass_lab.freeze import MANIFEST_PATH, require_frozen
+from propbt.research.pass_lab.freeze import MANIFEST_PATH, require_grid_digest, require_runner_ready, tag_commit
 from propbt.research.pass_lab.grid import INSTRUMENTS, RISK_USD, TARGET_R, PassLabConfig, all_configs
-from propbt.research.pass_lab.run_grid import config_path
+from propbt.research.pass_lab.report_only import (
+    GROSS_PRIMARY_BLOCK, HEADLINE_NOT_ABOVE, STRESS_COMMISSION_ADD, STRESS_SLIPPAGE_TICKS, placebo_fields, placebo_summary,
+)
+from propbt.research.pass_lab.run_grid import GRID_DIR, config_path, gross_r_path, placebo_path, stress_path
 from propbt.research.pass_lab.stats import (
-    BLOCK_PRIMARY, BLOCK_SENSITIVITY, MAX_ACCOUNTS, accounts_per_pass, block_weights, chained_accounts, ci, evidence,
-    fail_split, gap_samples, independent_curve, neighbour_keys, pass_rate_samples, percentile_or_none,
-    selection_benchmark,
+    BLOCK_PRIMARY, BLOCK_SENSITIVITY, MAX_ACCOUNTS, accounts_per_pass, billing_periods, block_weights, chained_accounts, ci,
+    evidence, fail_split, gap_samples, independent_curve, max_t_summary, neighbour_keys, pass_rate_samples, percentile_or_none,
+    periods_per_pass, selection_benchmark, studentized_gaps,
 )
 
 RESULTS_PATH = E2_DIR / "results" / "pass_lab.json"
@@ -51,14 +55,19 @@ def _median_attempt(positions: np.ndarray, days: np.ndarray) -> Optional[int]:
     return int(positions[np.flatnonzero(days == middle)[0]])
 
 
-def summarize_config(arrays: Dict[str, np.ndarray], start_dates: Sequence[dt.date], weights: Dict[int, np.ndarray]) -> dict:
-    """One config on one instrument. Row 0 of `arrays` is strategy A, the rest are the null seeds."""
+def summarize_config(
+    arrays: Dict[str, np.ndarray], start_dates: Sequence[dt.date], weights: Dict[int, np.ndarray], all_days: Sequence[dt.date],
+) -> dict:
+    """One config on one instrument. Row 0 of `arrays` is strategy A, the rest are the null seeds. `all_days` is the
+    trading-day list that `end_pos` indexes: position p is trading day p + 1, as in `run_grid.run_config`."""
     status, end_pos, entries, events = arrays["status"], arrays["end_pos"], arrays["n_entries"], arrays["events"]
     n = status.shape[1]
     positions = np.arange(n)
     passes = status == STATUS_PASSED
     a, nulls = passes[0], passes[1:]
     days = end_pos - positions + 1
+    ordinals = np.array([d.toordinal() for d in all_days], dtype=np.int64)
+    periods = billing_periods(ordinals[positions + 1], ordinals[end_pos.astype(np.int64) + 1])
 
     rate_a = float(a.mean())
     null_rates = nulls.mean(axis=1)
@@ -105,6 +114,8 @@ def summarize_config(arrays: Dict[str, np.ndarray], start_dates: Sequence[dt.dat
         "gap_ci": gap_cis,
         "accounts_per_pass": accounts_per_pass(rate_a),
         "null_accounts_per_pass": accounts_per_pass(rate_null),
+        "billing_periods_per_pass": periods_per_pass(periods[0], a),
+        "null_billing_periods_per_pass": periods_per_pass(periods[1:], nulls),
         "to_pass": duration_stats(a, days[0], entries[0]),
         "null_to_pass": duration_stats(nulls, days[1:], entries[1:]),
         "days_to_pass_hist": days_hist_a,
@@ -183,12 +194,27 @@ def summarize_instrument(symbol: str, configs: Sequence[PassLabConfig], rows: Li
         row["duplicates"] = size
         row["evidence"] = evidence(row["gap"], row["gap_ci"][f"L{BLOCK_PRIMARY}"][0], benchmark)
 
+    # Amendment 2 items 1 and 4, report-only. Both read rows already de-duplicated above, and neither feeds anything there.
+    distinct_rates = np.array([rows[i]["pass_rate"] for i in distinct])
+    t_all, _ = studentized_gaps(np.array([r["pass_rate"] for r in rows]), np.array([r["_null_rates"] for r in rows]))
+    for row, t in zip(rows, t_all):
+        row["t"] = None if np.isnan(t) else float(t)
+    max_t = max_t_summary(distinct_rates, null_rates)
+
     keyed = {(c.risk_usd, c.target_r, c.max_trades, c.profit_stop, c.dll_on, c.consistency, c.session_arm): r
              for c, r in zip(configs, rows)}
     ranked = sorted(distinct, key=lambda i: (-rows[i]["gap"], -rows[i]["gap_ci"][f"L{BLOCK_PRIMARY}"][0], i))
     top10 = []
     for i in ranked[:10]:
         top10.append({"id": rows[i]["id"], "neighbours": _neighbours(keyed, configs[i])})
+
+    placebo = None
+    if "_rotation_gaps" in rows[0]:
+        placebo = placebo_summary(
+            rows[ranked[0]]["gap"], np.array([rows[i]["_rotation_gaps"] for i in distinct]), np.array([rows[i]["anti_a_gap"] for i in distinct]),
+        )
+        for row in rows:
+            row.pop("_rotation_gaps")
 
     first_signal = [r for r in rows if r["session_arm"] == "first_signal" and r["session_share"] is not None]
     return {
@@ -200,6 +226,8 @@ def summarize_instrument(symbol: str, configs: Sequence[PassLabConfig], rows: Li
         "largest_gap_id": rows[ranked[0]]["id"],
         "evidence_ids": [rows[i]["id"] for i in distinct if rows[i]["evidence"]],
         "top10": top10,
+        "placebo": placebo,
+        "max_t": max_t,
         "touches": dict(touches),
         "first_signal_session_share": {
             name: float(np.mean([r["session_share"][name] for r in first_signal])) for name in SESSION_NAMES
@@ -211,7 +239,8 @@ def summarize_instrument(symbol: str, configs: Sequence[PassLabConfig], rows: Li
 
 
 def pooled_summary(instruments: Dict[str, dict]) -> dict:
-    """Section 9's pooled benchmark and the top-3 rule, across both instruments."""
+    """Section 9's pooled benchmark and the top-3 rule, across both instruments. Amendment 2 item 5: a top 3 is named only
+    if at least one config meets the evidence rule. If none does, there is no OOS run and the in-sample result is final."""
     per_seed = []
     candidates = []
     for symbol, data in instruments.items():
@@ -222,10 +251,15 @@ def pooled_summary(instruments: Dict[str, dict]) -> dict:
         candidates += [(symbol, rows[i]) for i in distinct]
     pooled = np.max(np.vstack(per_seed), axis=0)
     ranked = sorted(candidates, key=lambda c: (-c[1]["gap"], -c[1]["gap_ci"][f"L{BLOCK_PRIMARY}"][0]))
+    oos_eligible = any(r["evidence"] for _, r in candidates)
     return {
         "benchmark": pooled.tolist(),
         "largest_gap": ranked[0][1]["gap"],
-        "top3": [{"symbol": s, "id": r["id"], "gap": r["gap"], "gap_ci": r["gap_ci"][f"L{BLOCK_PRIMARY}"]} for s, r in ranked[:3]],
+        "oos_eligible": oos_eligible,
+        "top3": [
+            {"symbol": s, "id": r["id"], "gap": r["gap"], "gap_ci": r["gap_ci"][f"L{BLOCK_PRIMARY}"], "evidence": r["evidence"]}
+            for s, r in ranked[:3]
+        ] if oos_eligible else [],
     }
 
 
@@ -233,17 +267,35 @@ def headline(instruments: Dict[str, dict]) -> str:
     qualifying = {s: d["evidence_ids"] for s, d in instruments.items() if d["evidence_ids"]}
     if not qualifying:
         return "No in-sample evidence that the strategy beats random entries at any tested sizing."
-    parts = [f"{s}: {len(ids)} config(s)" for s, ids in qualifying.items()]
+    def part(symbol: str, ids: List[str]) -> str:
+        placebo = instruments[symbol].get("placebo")
+        return f"{symbol}: {len(ids)} config(s)" + (HEADLINE_NOT_ABOVE if placebo and not placebo["above_rotations"] else "")
+
+    parts = [part(s, ids) for s, ids in qualifying.items()]
     scope = "" if len(qualifying) == len(instruments) else " (one instrument only)"
     return "In-sample evidence under the pre-registered rule, " + ", ".join(parts) + scope + ". Unproven until OOS confirms."
 
 
-def results_document(instruments: Dict[str, dict], pooled: dict, head: str, commit: str, created_utc: str) -> dict:
+def summarize_stress(status: np.ndarray, primary_weights: np.ndarray) -> dict:
+    """One Top-10 config at the stressed terms. No ranking, benchmark or evidence verdict comes from this."""
+    passes = status == STATUS_PASSED
+    a, nulls = passes[0], passes[1:]
+    rate_a, rate_null = float(a.mean()), float(nulls.mean(axis=1).mean())
+    return {
+        "pass_rate": rate_a, "null_pass_rate": rate_null, "gap": rate_a - rate_null,
+        "gap_ci": list(ci(gap_samples(a, nulls, primary_weights))),
+    }
+
+
+def results_document(
+    instruments: Dict[str, dict], pooled: dict, head: str, commit: str, created_utc: str, pre_grid_commit: Optional[str] = None,
+) -> dict:
     """The file the backend serves. `fixture.py` writes the same shape, plus `"synthetic": true`; a test pins the two."""
     return {
         "meta": {
             "created_utc": created_utc,
             "git_commit": commit,
+            "pre_grid_commit": pre_grid_commit,
             "engine_convention": V3.version,
             "rules_version": load_prop_rules().rules_version,
             "inputs_sha256": hashlib.sha256(MANIFEST_PATH.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
@@ -251,6 +303,8 @@ def results_document(instruments: Dict[str, dict], pooled: dict, head: str, comm
             "bootstrap": {"primary_block": BLOCK_PRIMARY, "sensitivity_blocks": list(BLOCK_SENSITIVITY), "resamples": 2000, "seed": 2},
             "null_seeds": 20,
             "max_accounts": MAX_ACCOUNTS,
+            "stress": {"slippage_ticks": STRESS_SLIPPAGE_TICKS, "commission_add_usd": STRESS_COMMISSION_ADD},
+            "gross_r_primary_block": GROSS_PRIMARY_BLOCK,
         },
         "caveat": CAVEAT,
         "headline": head,
@@ -259,24 +313,45 @@ def results_document(instruments: Dict[str, dict], pooled: dict, head: str, comm
     }
 
 
-def main() -> None:
-    require_frozen()
+def _instrument_rows(symbol: str, configs: Sequence[PassLabConfig], with_placebo: bool) -> Tuple[List[dict], List[dt.date], Dict[int, np.ndarray]]:
+    bars, _ = load_merged(symbol)
+    days = [dt.date.fromordinal(int(d)) for d in np.unique(bars["wall_day"])]
+    del bars
+    start_dates = days[1: len(days) - 59]
+    n = len(start_dates)
+    weights = {block: block_weights(n, block) for block in (BLOCK_PRIMARY, *BLOCK_SENSITIVITY)}
+    rows = []
+    for i, config in enumerate(configs):
+        row = summarize_config(load_arrays(config_path(symbol, config)), start_dates, weights, days)
+        if with_placebo:
+            row.update(placebo_fields(load_arrays(placebo_path(symbol, config))["status"], row["null_pass_rate"]))
+        rows.append(row)
+        if (i + 1) % 100 == 0:
+            print(symbol, i + 1, flush=True)
+    return rows, start_dates, weights
+
+
+def top10_ids(symbol: str) -> List[str]:
+    """The base-cost ranking, for the stress runs. It prints no result and writes nothing."""
     configs = all_configs()
+    rows, _, _ = _instrument_rows(symbol, configs, with_placebo=False)
+    return [entry["id"] for entry in summarize_instrument(symbol, configs, rows)["top10"]]
+
+
+def main() -> None:
+    require_runner_ready()
+    require_grid_digest(GRID_DIR)
+    configs = all_configs()
+    by_id = {config.id: config for config in configs}
     instruments: Dict[str, dict] = {}
     for symbol in INSTRUMENTS:
-        bars, _ = load_merged(symbol)
-        days = [dt.date.fromordinal(int(d)) for d in np.unique(bars["wall_day"])]
-        del bars
-        start_dates = days[1: len(days) - 59]
-        n = len(start_dates)
-        weights = {block: block_weights(n, block) for block in (BLOCK_PRIMARY, *BLOCK_SENSITIVITY)}
-        rows = []
-        for i, config in enumerate(configs):
-            rows.append(summarize_config(load_arrays(config_path(symbol, config)), start_dates, weights))
-            if (i + 1) % 100 == 0:
-                print(symbol, i + 1, flush=True)
-        instruments[symbol] = summarize_instrument(symbol, configs, rows)
-        instruments[symbol]["start_dates"] = [d.isoformat() for d in start_dates]
+        rows, start_dates, weights = _instrument_rows(symbol, configs, with_placebo=True)
+        data = summarize_instrument(symbol, configs, rows)
+        data["start_dates"] = [d.isoformat() for d in start_dates]
+        for entry in data["top10"]:
+            entry["stress"] = summarize_stress(load_arrays(stress_path(symbol, by_id[entry["id"]]))["status"], weights[BLOCK_PRIMARY])
+        data["gross_r"] = json.loads(gross_r_path(symbol).read_text(encoding="utf-8"))
+        instruments[symbol] = data
         del weights
     pooled = pooled_summary(instruments)
     head = headline(instruments)
@@ -285,7 +360,7 @@ def main() -> None:
         for row in data["configs"]:
             row.pop("_null_rates")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    results = results_document(instruments, pooled, head, commit, dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+    results = results_document(instruments, pooled, head, commit, dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), tag_commit())
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = RESULTS_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(results, allow_nan=False), encoding="utf-8")

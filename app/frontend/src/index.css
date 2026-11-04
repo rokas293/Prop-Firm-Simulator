@@ -68,6 +68,10 @@
   --color-chart-2: #79c0ff;
   --color-chart-3: #d2a8ff;
   --color-compare-b: #e3b341;
+  /* The Pass Lab heatmap only: blue/orange stays apart under colour blindness where the positive/negative pair does not
+     (dataviz validator, against surface-2 and at the 48% mix the strongest cells use). Not user-tunable, so nothing can undo that. */
+  --color-heat-positive: #4493f8;
+  --color-heat-negative: #db6d28;
 
   --radius-panel: 0.375rem; /* 6px -- matches the existing `rounded` scale used on cards/buttons */
   --radius-sm: 0.25rem; /* 4px -- small chrome (badges, kbd, inline pills) */
@@ -96,6 +100,8 @@
   --color-grid: #eaeef2;
   /* white barely moves a near-white surface: step toward the text colour instead */
   --color-surface-2-hover: color-mix(in srgb, var(--color-surface-2), var(--color-text) 8%);
+  --color-heat-positive: #0969da;
+  --color-heat-negative: #bc4c00;
 }
 
 /* Dark-theme polish (Phase V7): the app is dark-only, but native form

@@ -20,7 +20,7 @@ import numpy as np
 from propbt.config import load_contracts, load_prop_rules, load_sessions
 from propbt.data.sessions import session_anchor_utc
 from propbt.research.pass_lab.cache import E2_DIR, chunk_path, load_arrays, merged_path, save_arrays
-from propbt.research.pass_lab.freeze import require_frozen
+from propbt.research.pass_lab.freeze import cache_is_frozen, require_runner_ready
 from propbt.research.pass_lab.grid import INSTRUMENTS
 from propbt.research.pass_lab.guard import in_sample_cut, load_in_sample, trading_days
 from propbt.research.pass_lab.signals import bar_chunk, merge_chunks, record_signals
@@ -107,7 +107,9 @@ def main() -> None:
     parser.add_argument("--symbol", choices=INSTRUMENTS, default=None)
     parser.add_argument("--months", type=int, default=None, help="only the first N months, no merge (the timing test)")
     args = parser.parse_args()
-    require_frozen()
+    if cache_is_frozen():
+        raise SystemExit("The signal cache is frozen (E2_prereg.md Amendment 2 item 7): re-recording it would change its bytes and stop the grid.")
+    require_runner_ready()
     _take_lock()
     try:
         run((args.symbol,) if args.symbol else INSTRUMENTS, args.months)

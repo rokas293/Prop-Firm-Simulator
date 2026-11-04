@@ -6,6 +6,7 @@ Usage (repo root):
     python -m propbt.research.pass_lab.run_parity --stage targeted    # 5-day windows around the rare calendar events
     python -m propbt.research.pass_lab.run_parity --stage 2           # the remaining 40 starts per case
     python -m propbt.research.pass_lab.run_parity --stage mark_clean  # recount all three, then write done.txt
+    python -m propbt.research.pass_lab.run_parity --stage stress      # the Amendment 2 cost-stress terms, item 3
 Each attempt is appended to reports/E2/parity/<stage>.jsonl as it finishes, so a killed job resumes. The summary
 is reports/E2/parity/<stage>.summary.json. Only mark_clean may say the job is clean: see `write_marker`.
 """
@@ -29,7 +30,7 @@ from propbt.config import load_contracts, load_execution, load_prop_rules, load_
 from propbt.data.sessions import session_anchor_utc
 from propbt.research.pass_lab.cache import E2_DIR, load_merged
 from propbt.research.pass_lab.fastsim import make_market
-from propbt.research.pass_lab.freeze import require_frozen
+from propbt.research.pass_lab.freeze import require_runner_ready
 from propbt.research.pass_lab.grid import (
     INSTRUMENTS, PARITY_CASES, ParityCase, parity_stage_1_indices, parity_start_indices,
 )
@@ -38,6 +39,7 @@ from propbt.research.pass_lab.guard import (
 )
 from propbt.research.pass_lab.parity import Outcome, differences, engine_outcome, event_counts, fast_outcomes
 from propbt.research.pass_lab.policy import build_policy
+from propbt.research.pass_lab.report_only import STRESS_SLIPPAGE_TICKS, stressed_rules
 from propbt.research.pass_lab.signals import record_signals
 
 PARITY_DIR = E2_DIR / "parity"
@@ -46,6 +48,11 @@ CLEAN_STAGES = ("1", "targeted", "2")
 TARGETED_HORIZON = 5
 SIGNAL_CHECK_DAYS = 2
 SIGNAL_CHECK_STRIDE = 5
+
+# Amendment 2 item 3: A and null on each instrument, at sizes that reach the MLL. The first round, then at most 3 growths.
+STRESS_CASES = (1, 2, 8, 7)
+STRESS_ROUNDS = ((3, 5), (6, 10), (9, 20), (12, 60))     # (starts per case, horizon in trading days)
+STRESS_REQUIRED_FILLS = ("n_entries", "n_sl", "n_tp", "n_close", "n_mll")
 
 
 def targeted_starts(days: List[dt.date], market) -> Dict[str, List[dt.date]]:
@@ -229,6 +236,75 @@ def run_stage(stage: str) -> dict:
     return summary
 
 
+def stress_starts(n_starts: int, count: int) -> List[int]:
+    return [round(i * (n_starts - 1) / (count - 1)) for i in range(count)]
+
+
+def missing_fills(fills: Dict[str, int]) -> List[str]:
+    return [name for name in STRESS_REQUIRED_FILLS if not fills.get(name)]
+
+
+def stress_verdict(summary: dict) -> List[str]:
+    problems = [f"{summary['mismatches']} mismatches"] if summary["mismatches"] else []
+    return problems + [f"never reached {name}" for name in missing_fills(summary["fills"])]
+
+
+def run_stress_stage() -> dict:
+    """Engine and fast simulator at the stressed terms. It grows only if a required fill type was not reached, stops on
+    any mismatch, and prints counts of fills and mismatches, not outcomes."""
+    contracts, base_rules, sessions = load_contracts(), load_prop_rules(), load_sessions()
+    rules = stressed_rules(base_rules)
+    PARITY_DIR.mkdir(parents=True, exist_ok=True)
+    out = PARITY_DIR / "stress.jsonl"
+    rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()] if out.exists() else []
+    done = {_key(r["case"], dt.date.fromisoformat(r["start"]), r["horizon"], r["why"]) for r in rows}
+    t0 = time.time()
+    summary: dict = {}
+    for round_i, (count, horizon) in enumerate(STRESS_ROUNDS):
+        why = f"stress_round_{round_i}"
+        for symbol in INSTRUMENTS:
+            df = load_in_sample(symbol)
+            days = trading_days(df, sessions)
+            bars, signals = load_merged(symbol)
+            market = make_market(bars)
+            starts = attempt_start_dates(days)
+            picked = [starts[i] for i in stress_starts(len(starts), count)]
+            ends = [attempt_window_end(days, s, sessions, horizon) for s in picked]
+            first_bars = np.array([np.searchsorted(market.ts_ns, session_anchor_utc(s, "globex_reopen", sessions).value) for s in picked])
+            end_bars = np.array([np.searchsorted(market.ts_ns, e.value) for e in ends])
+            for case_i in STRESS_CASES:
+                case = PARITY_CASES[case_i]
+                if case.symbol != symbol:
+                    continue
+                fast = fast_outcomes(market, signals, case, first_bars, end_bars, contracts, rules, STRESS_SLIPPAGE_TICKS)
+                for start, end, fast_row in zip(picked, ends, fast):
+                    if _key(case_i, start, horizon, why) in done:
+                        continue
+
+                    def factory():
+                        return build_policy(case.config, symbol, case.strategy, contracts, rules, sessions, case.null_seed)
+
+                    t1 = time.time()
+                    engine_row = engine_outcome(df, case, start, end, factory, contracts, rules, sessions, STRESS_SLIPPAGE_TICKS)
+                    row = {
+                        "case": case_i, "config": case.config.id, "symbol": symbol, "strategy": case.strategy,
+                        "seed": case.null_seed, "start": start.isoformat(), "horizon": horizon, "why": why,
+                        "engine": engine_row.__dict__, "fast": fast_row.__dict__, "diffs": differences(engine_row, fast_row),
+                        "engine_seconds": round(time.time() - t1, 2),
+                    }
+                    rows.append(row)
+                    with open(out, "a", encoding="utf-8") as f:
+                        f.write(json.dumps(row) + "\n")
+                    if row["diffs"]:
+                        print(f"MISMATCH {case.config.id} {start}", flush=True)
+            del df
+        summary = _write_summary("stress", PARITY_DIR / "stress.summary.json", rows, len(rows), t0)
+        print(json.dumps({"round": round_i, "attempts": len(rows), "mismatches": summary["mismatches"], "not_bit_identical": summary["not_bit_identical"], "fills": summary["fills"]}), flush=True)
+        if summary["mismatches"] or not missing_fills(summary["fills"]):
+            break
+    return summary
+
+
 def run_signal_check() -> dict:
     """The cache against the real legs alone: from every 5th start date, and one unchunked two-month run."""
     contracts, rules, sessions = load_contracts(), load_prop_rules(), load_sessions()
@@ -266,9 +342,9 @@ def run_signal_check() -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=["signals", "1", "targeted", "2", "mark_clean"], required=True)
+    parser.add_argument("--stage", choices=["signals", "1", "targeted", "2", "mark_clean", "stress"], required=True)
     args = parser.parse_args()
-    require_frozen()
+    require_runner_ready()
     assert in_sample_cut() == pd.Timestamp("2024-10-13 22:00:00", tz="UTC")
     if args.stage == "signals":
         report = run_signal_check()
@@ -277,6 +353,11 @@ def main() -> None:
         audits = [audit_stage(s, expected_records(s), PARITY_DIR / f"{s}.jsonl") for s in CLEAN_STAGES]
         problems = write_marker(audits, PARITY_DIR / MARKER_NAME)
         print(json.dumps({"audits": audits, "problems": problems}), flush=True)
+        sys.exit(1 if problems else 0)
+    if args.stage == "stress":
+        problems = stress_verdict(run_stress_stage())
+        if problems:
+            print("STRESS PARITY FAILED: " + "; ".join(problems), flush=True)
         sys.exit(1 if problems else 0)
     summary = run_stage(args.stage)
     sys.exit(0 if summary_ok(summary) else 1)

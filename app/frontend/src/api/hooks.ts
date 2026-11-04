@@ -38,10 +38,10 @@ export function usePassLabTop10(symbol: string) {
   return useQuery({ queryKey: ['pass-lab', 'top10', symbol], queryFn: () => api.getPassLabTop10(symbol) })
 }
 
-export function usePassLabConfig(symbol: string, configId: string, accountCost?: number) {
+export function usePassLabConfig(symbol: string, configId: string, periodPrice?: number) {
   return useQuery({
-    queryKey: ['pass-lab', 'config', symbol, configId, accountCost],
-    queryFn: () => api.getPassLabConfig(symbol, configId, accountCost),
+    queryKey: ['pass-lab', 'config', symbol, configId, periodPrice],
+    queryFn: () => api.getPassLabConfig(symbol, configId, periodPrice),
     // Holds the last render while the next config loads, with no skeleton flash or layout jump.
     placeholderData: keepPreviousData,
   })

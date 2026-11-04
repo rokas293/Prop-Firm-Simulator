@@ -145,6 +145,53 @@ def evidence(gap: float, gap_ci_low: float, benchmark: np.ndarray) -> bool:
     return gap_ci_low > 0 and gap > float(benchmark.max())
 
 
+BILLING_INTERVAL_DAYS = 30
+ZERO_SPREAD = 1e-12         # pass rates differ by at least 1/779, so anything this small is rounding on identical seeds
+
+
+def billing_periods(start_ordinals: np.ndarray, last_ordinals: np.ndarray) -> np.ndarray:
+    """Amendment 2 item 3: a subscription rebills every 30 days from sign-up, so a same-day failure is one period."""
+    return 1 + (last_ordinals - start_ordinals) // BILLING_INTERVAL_DAYS
+
+
+def periods_per_pass(periods: np.ndarray, passed: np.ndarray) -> Optional[float]:
+    passes = int(passed.sum())
+    return None if passes == 0 else float(periods.sum() / passes)
+
+
+def studentized_gaps(rate_a: np.ndarray, null_rates: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Amendment 2 item 4. (configs,) and (configs, seeds) of pass rates -> A's t and each seed's t, NaN where undefined.
+    A seed is left out of its own mean and spread, so that its t is not capped."""
+    n_seeds = null_rates.shape[1]
+    spread = null_rates.std(axis=1, ddof=1)
+    defined = spread > ZERO_SPREAD
+    t_a = np.full(len(rate_a), np.nan)
+    t_a[defined] = (rate_a[defined] - null_rates[defined].mean(axis=1)) / spread[defined]
+    t_seed = np.full(null_rates.shape, np.nan)
+    for s in range(n_seeds):
+        others = np.delete(null_rates, s, axis=1)
+        others_spread = others.std(axis=1, ddof=1)
+        ok = others_spread > ZERO_SPREAD
+        t_seed[ok, s] = (null_rates[ok, s] - others[ok].mean(axis=1)) / others_spread[ok]
+    return t_a, t_seed
+
+
+def max_t_summary(rate_a: np.ndarray, null_rates: np.ndarray) -> dict:
+    """Descriptive only, over one instrument's distinct configs. It is outside the evidence rule."""
+    t_a, t_seed = studentized_gaps(rate_a, null_rates)
+    zero_spread = null_rates.std(axis=1, ddof=1) <= ZERO_SPREAD
+    seed_largest = [None if np.isnan(t_seed[:, s]).all() else float(np.nanmax(t_seed[:, s])) for s in range(t_seed.shape[1])]
+    a_largest = None if np.isnan(t_a).all() else float(np.nanmax(t_a))
+    return {
+        "a_largest": a_largest,
+        "seed_largest": seed_largest,
+        "a_rank": None if a_largest is None else 1 + sum(v is not None and v > a_largest for v in seed_largest),
+        "zero_spread_configs": int(zero_spread.sum()),
+        "zero_spread_a_above": int((rate_a[zero_spread] > null_rates[zero_spread].mean(axis=1)).sum()),
+        "seed_undefined_cells": int(np.isnan(t_seed[~zero_spread]).sum()),
+    }
+
+
 def neighbour_keys(risks: Sequence[int], targets: Sequence[float], risk: int, target: float) -> List[Tuple[int, float]]:
     """The adjacent risk and target values of one config, all else equal."""
     out = []
