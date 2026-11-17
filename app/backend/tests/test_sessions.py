@@ -12,6 +12,7 @@ def _skip_if_no_mes_data():
         pytest.skip("MES data file not present")
 
 
+@pytest.mark.needs_data
 def test_sessions_shape_and_known_ny_anchor(client):
     """2025-03-10 is an EDT date: NY 09:30 ET = 13:30 UTC (matches the
     Phase 0 CLI audit of this exact date)."""

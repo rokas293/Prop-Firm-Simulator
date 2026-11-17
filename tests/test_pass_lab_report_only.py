@@ -337,6 +337,7 @@ def test_the_gross_loop_matches_the_real_engine_at_zero_cost_on_synthetic_market
     _compare_with_engine(market, first, _engine_trades(df, "MNQ", factory, rules, start), target)
 
 
+@pytest.mark.needs_data
 @pytest.mark.skipif(not merged_path("MNQ", "bars").exists(), reason="the E2 signal cache has not been recorded")
 @pytest.mark.parametrize("symbol", ["MNQ", "MES"])
 def test_the_gross_loop_matches_the_real_engine_with_real_legs_on_a_short_window(symbol):

@@ -31,11 +31,13 @@ def test_the_manifest_covers_the_engine_the_strategy_the_rules_and_the_policy():
         assert rel in files
 
 
+@pytest.mark.needs_data
 @pytest.mark.skipif(not (PROJECT_ROOT / "MNQ_1m.parquet").exists(), reason="market data is not in the repo")
 def test_the_repo_matches_the_committed_manifest():
     require_frozen()
 
 
+@pytest.mark.needs_data
 def test_require_frozen_refuses_a_changed_input(tmp_path):
     stale = {"files": {"propbt/engine/stepper.py": "not the real hash"}}
     path = tmp_path / "inputs.json"

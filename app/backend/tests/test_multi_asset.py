@@ -63,6 +63,7 @@ def _create(client, **overrides):
     return client.post("/api/bt-sessions", json=body)
 
 
+@pytest.mark.needs_data
 def test_a_session_can_hold_both_micros_with_one_cursor_and_one_account(bt_client):
     r = _create(bt_client, commissions={"MNQ": 1.1, "MES": 1.5})
     assert r.status_code == 200, r.text
@@ -101,6 +102,7 @@ def _save(client, session, positions=(), orders=(), cursor_offset=600):
     )
 
 
+@pytest.mark.needs_data
 def test_the_topstep_cap_counts_micros_across_instruments_in_mini_equivalents(bt_client):
     """R2: Topstep's $50K Combine is 5 minis OR 50 micros (10:1), summed over every instrument."""
     s = _create(bt_client, prop_ruleset="topstep_50k").json()
@@ -118,6 +120,7 @@ def test_the_topstep_cap_counts_micros_across_instruments_in_mini_equivalents(bt
     assert sorted(p["contracts"] for p in bt_client.get(f"/api/bt-sessions/{s['id']}").json()["positions"]) == [20, 30]
 
 
+@pytest.mark.needs_data
 def test_a_session_saved_before_r2_still_counts_a_micro_as_a_full_contract(bt_client):
     """The pre-R2 rules are data on the session (5 contracts, micro weight 1): they keep judging it."""
     from app.backend.services import prop_presets
@@ -135,18 +138,21 @@ def test_a_session_saved_before_r2_still_counts_a_micro_as_a_full_contract(bt_cl
     assert prop_presets.label_for(old, 50000.0) == "topstep_50k"       # and it is still labelled the preset
 
 
+@pytest.mark.needs_data
 def test_a_single_position_over_the_cap_is_still_refused(bt_client):
     s = _create(bt_client, assets=["MES"], prop_ruleset="topstep_50k").json()
     assert _save(bt_client, s, [_pos("MES", 51, s["start_time"])]).status_code == 400
     assert _save(bt_client, s, [_pos("MES", 50, s["start_time"])]).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_a_practice_session_has_no_cap_across_instruments(bt_client):
     s = _create(bt_client).json()
     assert s["account"]["max_contracts"] is None
     assert _save(bt_client, s, [_pos("MNQ", 30, s["start_time"]), _pos("MES", 30, s["start_time"])]).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_one_position_per_asset_and_only_the_sessions_assets(bt_client):
     s = _create(bt_client).json()
     t = s["start_time"]
@@ -156,6 +162,7 @@ def test_one_position_per_asset_and_only_the_sessions_assets(bt_client):
     assert _save(bt_client, other, [_pos("MNQ", 1, t)]).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_a_trade_in_either_asset_lands_on_the_one_balance(bt_client):
     s = _create(bt_client).json()
     for sym, pnl in (("MNQ", -300.0), ("MES", 120.0)):
@@ -172,6 +179,7 @@ def test_a_trade_in_either_asset_lands_on_the_one_balance(bt_client):
     assert bt_client.post(f"/api/bt-sessions/{s['id']}/trades", json=bad).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_a_v1_session_with_one_position_loads_as_positions(bt_client, tmp_path):
     """The single `position` of a session saved before multi-asset becomes the first of `positions`."""
     s = _create(bt_client, assets=["MES"]).json()
@@ -469,6 +477,7 @@ def _news_session(client, **rules):
     return r.json()
 
 
+@pytest.mark.needs_data
 def test_no_news_trading_refuses_a_position_entered_inside_the_window(bt_client, calendar):
     s = _news_session(bt_client, news_window_minutes=5)
     assert s["account"]["prop_rules"]["news_window_minutes"] == 5
@@ -481,6 +490,7 @@ def test_no_news_trading_refuses_a_position_entered_inside_the_window(bt_client,
     assert survives.status_code == 200
 
 
+@pytest.mark.needs_data
 def test_the_news_window_is_configurable_per_session(bt_client, calendar):
     wide = _news_session(bt_client, news_window_minutes=30)
     assert _save(bt_client, wide, [_pos("MES", 1, _ts("15:10"))], cursor_offset=3 * 3600).status_code == 400
@@ -488,6 +498,7 @@ def test_the_news_window_is_configurable_per_session(bt_client, calendar):
     assert _save(bt_client, narrow, [_pos("MES", 1, _ts("15:10"))], cursor_offset=3 * 3600).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_without_the_restriction_news_does_not_block_entries(bt_client, calendar):
     s = _news_session(bt_client, no_news=False)
     assert _save(bt_client, s, [_pos("MNQ", 1, _ts("15:30"))], cursor_offset=3 * 3600).status_code == 200

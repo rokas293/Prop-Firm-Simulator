@@ -97,6 +97,7 @@ def test_estimate_roll_days_near_third_friday_minus_8(one_day_1min):
         assert 3 <= r.day <= 17
 
 
+@pytest.mark.needs_data
 def test_load_ohlcv_real_files_match_schema_and_are_clean():
     paths = load_data_paths()
     for symbol in ("MES", "MNQ"):

@@ -58,6 +58,7 @@ def _stream(df, strategy, sizes, trading_start_ts=None):
     return s
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("sizes", [[1], [7], [60], [1000], [1, 59, 3, 600, 17], [4000]])
 def test_streaming_in_batches_equals_the_offline_run(mes_week, sizes):
     ref = _offline(mes_week, _random_strategy())
@@ -71,6 +72,7 @@ def test_streaming_in_batches_equals_the_offline_run(mes_week, sizes):
     assert s.finalize() == ref.combine
 
 
+@pytest.mark.needs_data
 def test_streaming_with_warmup_and_trading_start_in_the_middle_of_a_batch(mes_week):
     start = mes_week.index[1500]
     ref = _offline(mes_week, _random_strategy(), trading_start_ts=start)
@@ -82,6 +84,7 @@ def test_streaming_with_warmup_and_trading_start_in_the_middle_of_a_batch(mes_we
     assert s.finalize() == ref.combine
 
 
+@pytest.mark.needs_data
 def test_trading_start_after_everything_held_then_bars_arrive(mes_week):
     """Autopilot turned on: warm-up appended first, the activation bar arrives later."""
     start = mes_week.index[900]
@@ -94,6 +97,7 @@ def test_trading_start_after_everything_held_then_bars_arrive(mes_week):
     assert len(s.equity_log) == 300
 
 
+@pytest.mark.needs_data
 def test_strategy_none_manages_positions_but_decides_nothing(mes_week):
     s = _stepper(strategy=None)
     s.append(mes_week.iloc[:2000])
@@ -102,6 +106,7 @@ def test_strategy_none_manages_positions_but_decides_nothing(mes_week):
     assert all(r.equity == 50000.0 for r in s.equity_log)
 
 
+@pytest.mark.needs_data
 def test_strategy_attached_mid_run_only_decides_from_then_on(mes_week):
     s = _stepper(strategy=None)
     s.append(mes_week.iloc[:1000])
@@ -116,6 +121,7 @@ def test_strategy_attached_mid_run_only_decides_from_then_on(mes_week):
     assert all(f.ts > mes_week.index[1000] for f in entries)
 
 
+@pytest.mark.needs_data
 def test_detaching_strategy_keeps_managing_the_open_position(mes_week):
     class OneShot:
         done = False
@@ -137,6 +143,7 @@ def test_detaching_strategy_keeps_managing_the_open_position(mes_week):
     assert kinds[0] == "entry" and kinds[1] in ("stop_loss", "take_profit")  # exited by its own SL/TP
 
 
+@pytest.mark.needs_data
 def test_overlapping_or_out_of_order_bars_are_refused(mes_week):
     s = _stepper(AlwaysFlatStrategy())
     s.append(mes_week.iloc[:100])
@@ -146,6 +153,7 @@ def test_overlapping_or_out_of_order_bars_are_refused(mes_week):
         s.append(mes_week.iloc[:10])          # older bars than what is held
 
 
+@pytest.mark.needs_data
 def test_finished_run_stops_consuming(mes_week):
     cfg = dataclasses.replace(load_prop_rules(), mll_initial_offset=150.0)  # trips quickly
     s = _stepper(RandomStrategy(contracts=5, sl_points=25.0, tp_points=25.0, trade_prob=0.1, seed=1), prop=cfg)

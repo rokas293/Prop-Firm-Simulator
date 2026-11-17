@@ -114,6 +114,7 @@ def test_filter_impact_custom_values(tmp_path):
     assert len(both) == 2
 
 
+@pytest.mark.needs_data
 def test_real_news_events_csv_loads_cleanly():
     path = PROJECT_ROOT / "news_events.csv"
     if not path.exists():

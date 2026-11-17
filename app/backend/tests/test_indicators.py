@@ -12,6 +12,7 @@ def _skip_if_no_mes_data():
         pytest.skip("MES data file not present")
 
 
+@pytest.mark.needs_data
 def test_indicators_shape(client):
     _skip_if_no_mes_data()
     ts_from = int(pd.Timestamp("2025-03-10 13:30:00", tz="UTC").timestamp())
@@ -32,6 +33,7 @@ def test_indicators_shape(client):
         assert times[0] >= ts_from
 
 
+@pytest.mark.needs_data
 def test_indicators_vwap_resets_at_ny_open(client):
     """2025-03-10 NY open is 13:30 UTC (EDT). The first VWAP point at/after
     the NY session start must equal just that first bar's own typical
@@ -57,6 +59,7 @@ def test_indicators_vwap_resets_at_ny_open(client):
     assert first_vwap["value"] == pytest.approx(expected_typical)
 
 
+@pytest.mark.needs_data
 def test_indicators_unknown_indicator_400(client):
     _skip_if_no_mes_data()
     ts_from = int(pd.Timestamp("2025-03-10", tz="UTC").timestamp())

@@ -57,6 +57,8 @@ from propbt.strategy.session_open import atr as scalar_atr
 from propbt.strategy.session_open import load_session_open_config
 from tests.engine_golden import STRATEGY_YAML
 
+pytestmark = pytest.mark.needs_data
+
 SESS = load_sessions()
 
 

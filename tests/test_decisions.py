@@ -86,6 +86,7 @@ def _unix(ts: pd.Timestamp) -> int:
 
 # ---- 1. recording changes nothing ---------------------------------------------------------------
 
+@pytest.mark.needs_data
 def test_recording_decisions_changes_not_one_fill_rejection_or_number(mnq):
     df = mnq.loc["2023-03-06 20:00":"2023-03-10 22:00"]
     start = df.index[0]
@@ -100,6 +101,7 @@ def test_recording_decisions_changes_not_one_fill_rejection_or_number(mnq):
     assert len(plain.fills) >= 20 and log.counts()["entry"] >= 8
 
 
+@pytest.mark.needs_data
 def test_a_leg_without_a_recorder_never_touches_one(mnq):
     """The default path: no recorder object anywhere, same fills."""
     df = mnq.loc["2023-03-07 20:00":"2023-03-08 22:00"]
@@ -137,6 +139,7 @@ def _window_bars(df: pd.DataFrame, end: str, lo: str, hi: str) -> List[pd.Timest
     return [t for t in df.index if a <= t <= b]
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("day,end,windows", PINNED, ids=[p[0] for p in PINNED])
 def test_every_record_given_truncated_data_equals_the_one_given_the_full_dataset(mnq, day, end, windows):
     df, start = _day_frame(mnq, day, end)
@@ -153,6 +156,7 @@ def test_every_record_given_truncated_data_equals_the_one_given_the_full_dataset
         _assert_records_same_through(t, full, cut, "truncation")
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("day,end,windows", PINNED, ids=[p[0] for p in PINNED])
 def test_scrambling_every_bar_after_t_changes_no_record_at_or_before_t(mnq, day, end, windows):
     df, start = _day_frame(mnq, day, end)
@@ -176,6 +180,7 @@ def test_scrambling_every_bar_after_t_changes_no_record_at_or_before_t(mnq, day,
         _assert_records_same_through(t, full, scrambled, f"scramble after {t}")
 
 
+@pytest.mark.needs_data
 def test_the_record_check_detects_a_leak(mnq):
     """A strategy that is handed the whole frame writes records that depend on the
     future (its ATR context reads the frame's last rows); the same comparison must fail."""
@@ -197,6 +202,7 @@ def two_weeks(mnq):
     return df, res, log
 
 
+@pytest.mark.needs_data
 def test_a_real_window_produces_entries_skips_and_exits_with_their_reasons(two_weeks):
     _, res, log = two_weeks
     counts = log.counts()
@@ -212,6 +218,7 @@ def test_a_real_window_produces_entries_skips_and_exits_with_their_reasons(two_w
             assert r["inputs"], r["id"]
 
 
+@pytest.mark.needs_data
 def test_every_entry_is_completed_by_what_the_broker_did(two_weeks):
     _, res, log = two_weeks
     entries = [r for r in log.records if r["kind"] == "entry"]
@@ -235,6 +242,7 @@ def test_every_entry_is_completed_by_what_the_broker_did(two_weeks):
     assert all(r["exit"]["entry_id"] in ids for r in exits)
 
 
+@pytest.mark.needs_data
 def test_a_skip_names_the_numbers_it_was_judged_on(two_weeks):
     _, _, log = two_weeks
     skip = next(r for r in log.records if r["code"] == "no_consolidation")
@@ -249,6 +257,7 @@ def test_a_skip_names_the_numbers_it_was_judged_on(two_weeks):
     assert entry["order"]["sl_points"] > 0 and entry["order"]["rr"] in (1.0, 1.5, 2.0)
 
 
+@pytest.mark.needs_data
 def test_the_consolidation_reading_agrees_with_the_rule_it_explains(two_weeks):
     """The display numbers are computed beside the rule, so pin that they cannot disagree
     with it: at every recorded break, `is_consolidating` equals the record's verdict."""

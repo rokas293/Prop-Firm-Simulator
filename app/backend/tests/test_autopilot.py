@@ -50,6 +50,7 @@ def test_the_default_strategy_config_is_refused_because_it_enables_the_news_legs
     assert len(infos["strategy_session_open"]["summary"]) == 2
 
 
+@pytest.mark.needs_data
 def test_starting_with_an_unsupported_config_is_a_400_and_changes_nothing(api, mnq):
     start = reopen("2023-03-07")
     sid = create_session(api, start, start + H)["id"]
@@ -71,6 +72,7 @@ def test_a_config_with_a_leg_that_is_not_known_is_refused_too(api, monkeypatch, 
     assert not info.supported and "breakout" in info.reason
 
 
+@pytest.mark.needs_data
 def test_unknown_config_and_wrong_symbol_and_missing_config_are_400(api, mnq):
     start = reopen("2023-03-07")
     sid = create_session(api, start, start + H)["id"]
@@ -86,6 +88,7 @@ def test_unknown_config_and_wrong_symbol_and_missing_config_are_400(api, mnq):
     assert r.status_code == 400 and "MNQ" in r.json()["detail"] and "assets" in r.json()["detail"]
 
 
+@pytest.mark.needs_data
 def test_a_session_with_holding_or_news_restrictions_is_no_longer_refused(api, mnq):
     """G10a refused these because the engine did not enforce them; G10c enforces them, so the bot
     runs on such a session (the exact-equality check against the offline engine is in
@@ -104,6 +107,7 @@ def test_a_session_with_holding_or_news_restrictions_is_no_longer_refused(api, m
     assert r.json()["autopilot"]["status"] == "running"
 
 
+@pytest.mark.needs_data
 def test_a_client_cannot_forge_a_bot_trade(api, mnq):
     start = reopen("2023-03-07")
     sid = create_session(api, start, start + H, prop=False)["id"]
@@ -122,6 +126,7 @@ def test_a_client_cannot_forge_a_bot_trade(api, mnq):
 # practice sessions (no rules, no daily limit): the path the build_equity_frame fix is for
 # ---------------------------------------------------------------------------
 
+@pytest.mark.needs_data
 def test_a_practice_account_runs_the_bot_and_every_view_still_builds(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 14)
@@ -158,6 +163,7 @@ def test_the_equity_frame_builder_accepts_a_rule_set_without_a_daily_limit():
 # off and on: interrupted
 # ---------------------------------------------------------------------------
 
+@pytest.mark.needs_data
 def test_switching_off_and_on_marks_the_run_interrupted_everywhere(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 20)
@@ -197,6 +203,7 @@ def test_switching_off_and_on_marks_the_run_interrupted_everywhere(api, mnq):
     assert any(r.endswith("bot,1") for r in csv_rows)
 
 
+@pytest.mark.needs_data
 def test_an_uninterrupted_run_stays_uninterrupted_and_equals_offline_after_a_restart(api, mnq):
     """The engine is rebuilt from the stored snapshot after a restart; the run then carries on
     exactly as if it never stopped (still equal to the offline backtest)."""
@@ -218,6 +225,7 @@ def test_an_uninterrupted_run_stays_uninterrupted_and_equals_offline_after_a_res
     assert get(api, sid)["autopilot"]["interrupted"] is False
 
 
+@pytest.mark.needs_data
 def test_a_run_that_does_not_rebuild_to_its_journal_stops_instead_of_diverging(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 20)
@@ -244,6 +252,7 @@ def test_a_run_that_does_not_rebuild_to_its_journal_stops_instead_of_diverging(a
     assert api.post(f"/api/bt-sessions/{sid}/autopilot", json={"enabled": True, "config_id": CONFIG_ID}).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_an_engine_exception_stops_the_run_but_not_the_save(api, mnq, monkeypatch):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 6)
@@ -260,6 +269,7 @@ def test_an_engine_exception_stops_the_run_but_not_the_save(api, mnq, monkeypatc
     assert r["autopilot"]["status"] == "error" and "blew up" in r["autopilot"]["status_detail"]
 
 
+@pytest.mark.needs_data
 def test_the_replay_cannot_be_rewound_before_what_the_bot_has_traded(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 6)
@@ -271,6 +281,7 @@ def test_the_replay_cannot_be_rewound_before_what_the_bot_has_traded(api, mnq):
     assert api.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": _unix(window[200])}).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_a_halt_only_step_does_not_break_the_next_one(api, mnq):
     """A cursor save whose new bars are all in the 17:00-18:00 ET halt (none exist) must not
     leave the engine's bookkeeping behind: the next save still continues from the right bar."""
@@ -304,6 +315,7 @@ def _config_with(tmp_path, monkeypatch, name, contracts, sl, rr):
     return name, str(path)
 
 
+@pytest.mark.needs_data
 def test_a_daily_lock_then_an_mll_breach_end_the_run_and_equal_offline(api, mnq, tmp_path, monkeypatch):
     name, path = _config_with(tmp_path, monkeypatch, "risky", contracts=5, sl=40.0, rr=1.0)
     start, end = reopen("2023-03-06"), reopen("2023-03-17")
@@ -326,6 +338,7 @@ def test_a_daily_lock_then_an_mll_breach_end_the_run_and_equal_offline(api, mnq,
     assert api.post(f"/api/bt-sessions/{sid}/autopilot", json={"enabled": True, "config_id": name}).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_a_pass_ends_the_run_and_equals_offline(api, mnq):
     start, end = reopen("2024-02-05"), reopen("2024-02-16")
     window = mnq.loc[start:end].index
@@ -379,6 +392,7 @@ def save(api, sid: str, t: int, positions=()) -> dict:
     return r.json()
 
 
+@pytest.mark.needs_data
 def test_manual_and_bot_trades_share_one_ledger_and_the_verdict_is_the_coupled_accounts(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 16)
@@ -429,6 +443,7 @@ def test_manual_and_bot_trades_share_one_ledger_and_the_verdict_is_the_coupled_a
     assert status["balance"] == final["account"]["balance"]
 
 
+@pytest.mark.needs_data
 def test_a_manual_float_loss_past_the_max_loss_fails_the_account_and_stops_the_bot(api, mnq):
     """G10a left the bot trading after the human had failed the account; coupled, the one tracker
     sees the manual position marked at the bar's extreme and the run ends at that bar."""
@@ -452,6 +467,7 @@ def test_a_manual_float_loss_past_the_max_loss_fails_the_account_and_stops_the_b
     assert rows[-1][0] == _unix(window[i0 + 1])
 
 
+@pytest.mark.needs_data
 def test_the_per_bar_verdict_is_cached_until_something_it_depends_on_changes(api, mnq):
     start = reopen("2023-03-07")
     window = window_of(mnq, start, 8)
@@ -473,6 +489,7 @@ def test_the_per_bar_verdict_is_cached_until_something_it_depends_on_changes(api
 # R1: the engine convention is recorded on every run, and a legacy run keeps its own
 # ---------------------------------------------------------------------------
 
+@pytest.mark.needs_data
 def test_a_new_run_is_stamped_convention_3_and_is_the_v3_engine(api, mnq):
     from propbt.engine.convention import V3
 
@@ -490,6 +507,7 @@ def test_a_new_run_is_stamped_convention_3_and_is_the_v3_engine(api, mnq):
     assert meta["engine_convention"] == 3 and meta["engine_conventions"] == [3]
 
 
+@pytest.mark.needs_data
 def test_a_legacy_run_keeps_the_close_marked_convention_across_a_rebuild(api, mnq, monkeypatch):
     """A run recorded before R1 has no `convention` key. It must be rebuilt (after a restart) under the
     convention its trades were journaled with, or the rebuild would not equal the journal and the run

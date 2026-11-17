@@ -57,6 +57,7 @@ def test_no_lookahead_strategy_cannot_get_filled_at_bar_t_close():
     assert fill.price not in closes           # not equal to ANY bar's close, to be doubly sure
 
 
+@pytest.mark.needs_data
 def test_always_flat_strategy_keeps_equity_exactly_at_start_balance():
     paths = load_data_paths()
     if "MES" not in paths or not paths["MES"].exists():
@@ -80,6 +81,7 @@ def test_always_flat_strategy_keeps_equity_exactly_at_start_balance():
     assert all(equity == prop_cfg.start_balance for _, equity in result.equity_curve)
 
 
+@pytest.mark.needs_data
 def test_random_strategy_runs_end_to_end_and_produces_a_valid_result():
     paths = load_data_paths()
     if "MES" not in paths or not paths["MES"].exists():
@@ -107,6 +109,7 @@ def test_random_strategy_runs_end_to_end_and_produces_a_valid_result():
     assert prop_cfg.max_open_contracts == 5
 
 
+@pytest.mark.needs_data
 def test_random_strategy_is_deterministic_given_a_seed():
     paths = load_data_paths()
     if "MES" not in paths or not paths["MES"].exists():

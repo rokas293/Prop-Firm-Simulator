@@ -6,10 +6,13 @@ from __future__ import annotations
 import json
 
 import pandas as pd
+import pytest
 
 from app.backend.services import bt_session_service as bts
 from app.backend.tests.test_autopilot_parity import SYMBOL, _unix, api, create_session, mnq  # noqa: F401
 from app.backend.tests.test_autopilot import _position, reopen
+
+pytestmark = pytest.mark.needs_data
 
 H = pd.Timedelta(hours=1)
 

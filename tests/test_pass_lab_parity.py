@@ -257,6 +257,7 @@ def test_mll_breach_then_a_flatten_overshoot_is_seen_on_the_next_bar():
     assert diffs == []
 
 
+@pytest.mark.needs_data
 @pytest.mark.skipif(not merged_path("MNQ", "bars").exists(), reason="the E2 signal cache has not been recorded")
 @pytest.mark.parametrize("case", [PARITY_CASES[1], PARITY_CASES[4]], ids=lambda c: c.config.id)
 def test_real_legs_on_real_bars_match_the_simulator_over_a_short_window(case):
@@ -449,6 +450,7 @@ def test_a_stage_exits_clean_only_with_every_attempt_done_and_no_mismatch():
     assert not summary_ok({"planned": 480, "done": 480, "mismatches": 1})
 
 
+@pytest.mark.needs_data
 @pytest.mark.skipif(not merged_path("MNQ", "bars").exists(), reason="the E2 signal cache has not been recorded")
 @pytest.mark.parametrize("stage, attempts", [("1", 120), ("2", 480), ("targeted", 660)])
 def test_the_expected_records_are_the_pre_registered_sample(stage, attempts):

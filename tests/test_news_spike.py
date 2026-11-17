@@ -270,6 +270,7 @@ def test_load_news_spike_config_returns_none_when_disabled(tmp_path):
     assert load_news_spike_config(path) is None
 
 
+@pytest.mark.needs_data
 def test_build_news_legs_scopes_events_to_date_range():
     events_path = PROJECT_ROOT / "news_events.csv"
     if not events_path.exists():

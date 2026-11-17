@@ -273,6 +273,7 @@ def test_import_rejects_unsafe_session_ids_and_instruments(dclient):
 
 # --- through a real session ------------------------------------------------------------
 
+@pytest.mark.needs_data
 def test_drawings_belong_to_a_real_session_created_through_the_api(dclient):
     paths = load_data_paths()
     if "MES" not in paths or not paths["MES"].exists():
