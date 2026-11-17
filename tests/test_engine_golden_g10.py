@@ -125,6 +125,7 @@ def test_reference_covers_the_engine_paths_the_refactor_could_break():
     assert any(sym.startswith("news") for sym in {f["reason"].split(":")[0] for f in fills if f["reason"]})
 
 
+@pytest.mark.needs_data
 @pytest.mark.skipif(os.environ.get("PROPBT_SLOW") != "1", reason="opt-in: slow, set PROPBT_SLOW=1")
 @pytest.mark.skipif(not HISTORICAL_BUNDLE.exists(), reason="opt-in: needs the historical run bundle (runs/ is git-ignored); only checked with PROPBT_SLOW=1")
 def test_historical_run_bundle_reproduces(tmp_path):
