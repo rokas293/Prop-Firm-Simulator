@@ -23,7 +23,7 @@ app/frontend/dist/
 !tests/fixtures/engine_golden_g10/*.parquet
 *.dbn
 *.csv
-data/
+/data/
 .env
 .env.*
 *.pem

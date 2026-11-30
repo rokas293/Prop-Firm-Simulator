@@ -13,6 +13,12 @@ Topstep $50k Combine rules the `propbt` engine models. See also
   index and no embedded symbol/expiration/roll metadata. Resample up to
   higher timeframes as needed; never resample down. Start development on
   MES/MNQ; bring ZN in once specs/limits below are wired.
+- **Where the files live:** in the git-ignored `data/` folder at the project
+  root (`MES_1m.parquet`, `MNQ_1m.parquet`, `ZN_1m.parquet`, `news_events.csv`).
+  Set `PROPBT_DATA_DIR` to use another folder (absolute, or relative to the
+  project root). `propbt.config.data_dir()` is the one place that resolves it;
+  relative paths in `data.yaml` and `legs.news.events_path` are taken from it.
+  `PROPBT_NEWS_EVENTS_PATH` still overrides just the app's calendar file.
 - **Timestamps:** Databento is UTC. Store everything internally as
   tz-aware UTC. Convert to `America/New_York` for session logic. Handle
   DST correctly — never hardcode UTC offsets.

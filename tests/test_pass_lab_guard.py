@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from propbt.config import PROJECT_ROOT, load_sessions
+from propbt.config import PROJECT_ROOT, data_dir, load_sessions
 from propbt.research.pass_lab import guard
 from propbt.research.pass_lab.guard import (
     OutOfSampleRefused, assert_in_sample, attempt_start_dates, attempt_window_end, engine_phantom_days, in_sample_cut,
@@ -91,7 +91,7 @@ def test_only_the_guard_reads_bar_files():
 
 @pytest.mark.needs_data
 @pytest.mark.parametrize("symbol", ["MNQ", "MES"])
-@pytest.mark.skipif(not (PROJECT_ROOT / "MNQ_1m.parquet").exists(), reason="market data is not in the repo")
+@pytest.mark.skipif(not (data_dir() / "MNQ_1m.parquet").exists(), reason="market data is not in the repo")
 def test_real_files_give_the_pre_registered_calendar(symbol):
     df = load_in_sample(symbol)
     assert df.index[-1] < in_sample_cut()

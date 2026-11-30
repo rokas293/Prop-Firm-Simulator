@@ -31,10 +31,9 @@ def test_the_manifest_covers_the_engine_the_strategy_the_rules_and_the_policy():
         assert rel in files
 
 
-@pytest.mark.needs_data
-@pytest.mark.skipif(not (PROJECT_ROOT / "MNQ_1m.parquet").exists(), reason="market data is not in the repo")
-def test_the_repo_matches_the_committed_manifest():
-    require_frozen()
+# E2 closed 2026-11-30 and its inputs were deliberately changed afterwards (data moved to data/, PROPBT_DATA_DIR),
+# so there is no live "the repo still matches E2_inputs.json" test any more; the manifest is a historical record.
+# require_frozen itself is still covered below.
 
 
 @pytest.mark.needs_data

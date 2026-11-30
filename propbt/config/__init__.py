@@ -3,6 +3,7 @@ edit the .yaml files in this directory, not this module.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Optional
@@ -11,6 +12,20 @@ import yaml
 
 CONFIG_DIR = Path(__file__).parent
 PROJECT_ROOT = CONFIG_DIR.parent.parent
+DATA_DIR_ENV = "PROPBT_DATA_DIR"
+
+
+def data_dir() -> Path:
+    """Where the (git-ignored, licensed) market data lives: the 1-minute parquets and news_events.csv.
+
+    `PROPBT_DATA_DIR` if set (a relative value is taken from the project root), otherwise `<project>/data`.
+    Read on every call so a changed environment is picked up without a restart.
+    """
+    override = os.environ.get(DATA_DIR_ENV)
+    if not override:
+        return PROJECT_ROOT / "data"
+    p = Path(override)
+    return p if p.is_absolute() else PROJECT_ROOT / p
 
 
 def _load_yaml(name: str) -> dict:
@@ -199,5 +214,5 @@ def load_data_paths(path: str = "data.yaml") -> Dict[str, Path]:
         if not spec.get("active", True):
             continue
         p = Path(spec["path"])
-        paths[sym] = p if p.is_absolute() else PROJECT_ROOT / p
+        paths[sym] = p if p.is_absolute() else data_dir() / p
     return paths

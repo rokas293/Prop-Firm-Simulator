@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from propbt.config import PROJECT_ROOT
+from propbt.config import PROJECT_ROOT, data_dir
 
 MANIFEST_PATH = PROJECT_ROOT / "docs" / "experiments" / "E2_inputs.json"
 GRID_DIGEST_PATH = PROJECT_ROOT / "docs" / "experiments" / "E2_grid_digest.json"
@@ -76,7 +76,10 @@ def input_manifest(root: Path = PROJECT_ROOT, include_data: bool = True) -> Dict
         files[rel] = _text_sha(root / rel)
     manifest: Dict[str, object] = {"files": files}
     if include_data:
-        manifest["data"] = {rel: _raw_sha(root / rel) for rel in DATA_FILES}
+        # The bar files live in the data dir (PROPBT_DATA_DIR, default data/) for the real repo; any other root
+        # is taken as self-contained. Keys stay the bare file names, as in the committed E2 manifest.
+        data_root = data_dir() if root == PROJECT_ROOT else root
+        manifest["data"] = {rel: _raw_sha(data_root / rel) for rel in DATA_FILES}
         # "missing" rather than no entry, so a deleted cache file is a difference and not a skipped check.
         manifest["cache"] = {rel: _raw_sha(root / rel) if (root / rel).exists() else "missing" for rel in CACHE_FILES}
     versions = {"python": platform.python_version()}

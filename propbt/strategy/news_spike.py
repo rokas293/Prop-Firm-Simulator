@@ -27,7 +27,7 @@ from typing import Dict, List, Optional, Tuple, Union
 import pandas as pd
 import yaml
 
-from propbt.config import PROJECT_ROOT
+from propbt.config import data_dir
 from propbt.data.news import DEFAULT_HIGH_IMPACT_VALUES, filter_impact, load_news_events
 from propbt.data.sessions import fair_value
 from propbt.engine.events import Order, OrderType, Side
@@ -249,7 +249,7 @@ def load_news_spike_config(path: Union[str, Path]) -> Optional[NewsSpikeConfig]:
 
     events_path = Path(news["events_path"])
     if not events_path.is_absolute():
-        events_path = PROJECT_ROOT / events_path
+        events_path = data_dir() / events_path
 
     continuation_cfg = None
     c = news.get("continuation")

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from propbt.config import PROJECT_ROOT, load_contracts, load_prop_rules, load_sessions
+from propbt.config import PROJECT_ROOT, data_dir, load_contracts, load_prop_rules, load_sessions
 from propbt.engine.backtester import run_backtest
 from propbt.reporting.metrics import pair_trades
 from propbt.strategy.news_spike import (
@@ -252,7 +252,7 @@ def test_load_news_spike_config_from_real_file():
     assert cfg is not None
     assert cfg.high_impact_only is True
     assert cfg.impact_values == ("high",)
-    assert cfg.events_path == PROJECT_ROOT / "news_events.csv"
+    assert cfg.events_path == data_dir() / "news_events.csv"
     assert cfg.continuation is not None
     assert cfg.mean_reversion is not None
 
@@ -272,7 +272,7 @@ def test_load_news_spike_config_returns_none_when_disabled(tmp_path):
 
 @pytest.mark.needs_data
 def test_build_news_legs_scopes_events_to_date_range():
-    events_path = PROJECT_ROOT / "news_events.csv"
+    events_path = data_dir() / "news_events.csv"
     if not events_path.exists():
         pytest.skip("news_events.csv not present")
     cfg = load_news_spike_config(PROJECT_ROOT / "propbt" / "config" / "strategy.yaml")

@@ -502,3 +502,11 @@ def test_the_news_window_is_configurable_per_session(bt_client, calendar):
 def test_without_the_restriction_news_does_not_block_entries(bt_client, calendar):
     s = _news_session(bt_client, no_news=False)
     assert _save(bt_client, s, [_pos("MNQ", 1, _ts("15:30"))], cursor_offset=3 * 3600).status_code == 200
+
+
+def test_the_calendar_defaults_to_the_data_dir_and_the_explicit_path_wins(monkeypatch, tmp_path):
+    monkeypatch.delenv("PROPBT_NEWS_EVENTS_PATH", raising=False)
+    monkeypatch.setenv("PROPBT_DATA_DIR", str(tmp_path))
+    assert news_service.news_path() == tmp_path / "news_events.csv"
+    monkeypatch.setenv("PROPBT_NEWS_EVENTS_PATH", str(tmp_path / "other.csv"))
+    assert news_service.news_path() == tmp_path / "other.csv"

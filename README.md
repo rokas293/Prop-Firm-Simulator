@@ -44,8 +44,8 @@ to keep them elsewhere (handy for experiments). More in `app/README.md`.
 ## Market data (not included)
 
 Market data is not part of this repository -- supply your own 1-minute bars
-(for example from Databento) as parquet files in the **project root**, with
-the names in `propbt/config/data.yaml`:
+(for example from Databento) as parquet files in the git-ignored **`data/`** folder, with
+the names in `propbt/config/data.yaml` (set `PROPBT_DATA_DIR` to keep them elsewhere):
 
 - `MES_1m.parquet`
 - `MNQ_1m.parquet`
@@ -53,7 +53,7 @@ the names in `propbt/config/data.yaml`:
 
 Each file is indexed by `ts_event` (UTC) with `open`, `high`, `low`, `close`
 and `volume` columns. The news-spike leg also reads an event calendar,
-`news_events.csv` (columns `timestamp_utc,event,impact`), from the project root (path set in
+`news_events.csv` (columns `timestamp_utc,event,impact`), read from the same folder (file name set in
 `propbt/config/strategy.yaml`). `*.parquet`, `*.csv` and `*.dbn` are
 git-ignored so these files can't be committed by accident.
 
@@ -78,7 +78,7 @@ pip install -e ".[dev]"
 ```
 
 Data files (`MES_1m.parquet`, `MNQ_1m.parquet`, `ZN_1m.parquet`) are expected
-in the project root, per `propbt/config/data.yaml`.
+in `data/` (or `PROPBT_DATA_DIR`), per `propbt/config/data.yaml`.
 
 ## Run
 

@@ -67,7 +67,7 @@ legs:
 
   news:
     enabled: true
-    events_path: news_events.csv   # relative to project root, like data.yaml's symbol paths
+    events_path: news_events.csv   # relative to the data dir (PROPBT_DATA_DIR, default data/), like data.yaml's symbol paths
     high_impact_only: true          # CLAUDE.md: "High-impact only by default"
     impact_values: [high]           # which (lowercased) impact labels count as high
     event_window_minutes: 90        # how long after the event these legs stay active

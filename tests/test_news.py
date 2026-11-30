@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from propbt.config import PROJECT_ROOT
+from propbt.config import data_dir
 from propbt.data.news import NewsFormatError, filter_impact, load_news_events
 
 
@@ -116,7 +116,7 @@ def test_filter_impact_custom_values(tmp_path):
 
 @pytest.mark.needs_data
 def test_real_news_events_csv_loads_cleanly():
-    path = PROJECT_ROOT / "news_events.csv"
+    path = data_dir() / "news_events.csv"
     if not path.exists():
         pytest.skip("news_events.csv not present")
     df = load_news_events(path)

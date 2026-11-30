@@ -17,17 +17,18 @@ from pathlib import Path
 from typing import List, Optional
 
 from app.backend import models
+from propbt.config import data_dir
 from propbt.data.news import filter_impact, load_news_events
 
-DEFAULT_NEWS_PATH = Path(__file__).resolve().parents[3] / "news_events.csv"
 
 # (path, mtime) -> events, so an edited file is picked up without a restart.
 _CACHE: dict = {}
 
 
 def news_path() -> Path:
+    """`PROPBT_NEWS_EVENTS_PATH` if set, otherwise news_events.csv in the data dir (`PROPBT_DATA_DIR`, default data/)."""
     override = os.environ.get("PROPBT_NEWS_EVENTS_PATH")
-    return Path(override) if override else DEFAULT_NEWS_PATH
+    return Path(override) if override else data_dir() / "news_events.csv"
 
 
 def all_events() -> List[models.NewsEvent]:
