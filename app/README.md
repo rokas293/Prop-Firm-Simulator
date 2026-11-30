@@ -1,6 +1,6 @@
 # propbt viz app
 
-Local web app for reviewing backtest runs (VIZ_SPEC.md). The engine
+Local web app for reviewing backtest runs (docs/archive/VIZ_SPEC.md). The engine
 (`propbt`) is the single source of truth -- this app only renders run
 bundles (`runs/<run_id>/`), it never recomputes trades, PnL, or prop-rule
 state.
@@ -85,11 +85,11 @@ pytest                     # propbt engine/strategy/sim tests (unaffected by the
 
 ## Layout
 
-See `VIZ_SPEC.md` section 2. Current phase (V0): run bundle emitter,
+See `docs/archive/VIZ_SPEC.md` section 2. Current phase (V0): run bundle emitter,
 backend API (`/api/runs`, `/runs/{id}`, `/runs/{id}/trades`,
 `/runs/{id}/equity`, `/runs/{id}/stats`, `/api/bars`, `/api/sessions`),
 and a one-page frontend (runs list). Chart/trade-list/dashboard/prop-
-overlay/indicators/replay views land in later phases (`BUILD_PROMPTS_VIZ.md`).
+overlay/indicators/replay views land in later phases (`docs/archive/BUILD_PROMPTS_VIZ.md`).
 
 ## Gotcha: `min-w-0` on flex children holding a chart
 

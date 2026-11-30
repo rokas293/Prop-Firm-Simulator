@@ -3,7 +3,7 @@
 An FX Replay-style platform for manually backtesting, journaling and analyzing
 trades on MNQ and MES futures, built on top of `propbt`, an automated backtest
 engine that validates a strategy against the Topstep $50k Combine rules
-(`CLAUDE.md`, `FXR_SPEC.md`).
+(`CLAUDE.md`, `docs/archive/FXR_SPEC.md`).
 
 ## What it does
 
@@ -104,7 +104,7 @@ data files, set `PROPBT_ALLOW_SKIPS=1` to run the tests; skips then stay skips.
 
 `python run.py review --config propbt/config/strategy.yaml` writes a run
 bundle (`runs/<run_id>/`) for the local web viewer described in
-`VIZ_SPEC.md` -- see `app/README.md` for how to run it.
+`docs/archive/VIZ_SPEC.md` -- see `app/README.md` for how to run it.
 
 ## Third-party notices
 

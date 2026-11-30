@@ -32,7 +32,7 @@ Topstep $50k Combine rules the `propbt` engine models. See also
   MES. Where a window is meant to represent elapsed time, define it in
   minutes and derive the bar count, or document that it's bar-count-based.
 - **No look-ahead, ever** (the propbt engine's specific convention — the
-  FXR manual-replay sim broker has its own, documented in `FXR_SPEC.md`
+  FXR manual-replay sim broker has its own, documented in `docs/archive/FXR_SPEC.md`
   section 3). A decision made on bar `t` may only use data with timestamp
   ≤ close of bar `t`. Execution happens at bar `t+1` open (or as a
   limit/stop fill within `t+1`). This rule is non-negotiable and every

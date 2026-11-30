@@ -2,7 +2,7 @@
 
 Pointed to from `CLAUDE.md`. Covers the Python backtesting engine
 (`propbt/`) only — the FastAPI/React viz+replay app has its own specs
-(`VIZ_SPEC.md`, `FXR_SPEC.md`) and is not duplicated here.
+(`docs/archive/VIZ_SPEC.md`, `docs/archive/FXR_SPEC.md`) and is not duplicated here.
 
 ## Architecture
 
@@ -58,7 +58,7 @@ deterministic and seedable.
 - Every engine/strategy change ships with a test. No-look-ahead and
   prop-rule tests are mandatory and must stay green (run via the
   `verifier` subagent — see `CLAUDE.md`).
-- Commit small, phase by phase (see `BUILD_PROMPTS.md`).
+- Commit small, phase by phase (see `docs/archive/BUILD_PROMPTS.md`).
 - **Engine convention is explicit (R1).** How the account is judged lives in
   `propbt/engine/convention.py` (`V1` frozen close-marked, `V2` worst-point +
   worse-of flatten; default `V2`) and is stamped on everything an engine run

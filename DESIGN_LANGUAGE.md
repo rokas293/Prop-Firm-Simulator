@@ -89,13 +89,13 @@ Read DESIGN_LANGUAGE.md fully — this is our quality bar (restrained/minimal, T
 
 For each major surface — chart workspace, trade list, dashboard (all tabs), prop risk, equity, settings/theme editor, command palette, empty/loading states — take a screenshot and evaluate it against DESIGN_LANGUAGE.md section by section: color discipline, typography (esp. tabular numbers + type scale), spacing/4px-grid consistency, layout/nesting, component states, iconography, motion, data display, and the anti-pattern list.
 
-Produce a prioritized punch-list as a markdown doc (DESIGN_AUDIT.md): each item = surface, what violates the bar, which section, severity (high/med/low), and the concrete fix. Group by surface. Call out the top ~10 highest-impact fixes that would most raise the 'high-end' feel. Do NOT change code yet — just the audit + screenshots referenced.
+Produce a prioritized punch-list as a markdown doc (docs/archive/DESIGN_AUDIT.md): each item = surface, what violates the bar, which section, severity (high/med/low), and the concrete fix. Group by surface. Call out the top ~10 highest-impact fixes that would most raise the 'high-end' feel. Do NOT change code yet — just the audit + screenshots referenced.
 ```
 
 ### Elevation prompt (repeat per surface, highest-impact first)
 
 ```
-Read DESIGN_LANGUAGE.md and DESIGN_AUDIT.md. Elevate ONE surface to the bar: <surface name>. Apply its punch-list items — spacing to the 4px grid, tabular right-aligned numbers, remove excess borders/cards/nesting, correct type scale/weights, complete hover/focus/disabled states, quiet the chrome, one-accent discipline. Change only this surface (and shared components it forces, noting them). Keep all tokens/theming intact and tsc/tests/build green. Show me before/after screenshots and the checklist of what you changed.
+Read DESIGN_LANGUAGE.md and docs/archive/DESIGN_AUDIT.md. Elevate ONE surface to the bar: <surface name>. Apply its punch-list items — spacing to the 4px grid, tabular right-aligned numbers, remove excess borders/cards/nesting, correct type scale/weights, complete hover/focus/disabled states, quiet the chrome, one-accent discipline. Change only this surface (and shared components it forces, noting them). Keep all tokens/theming intact and tsc/tests/build green. Show me before/after screenshots and the checklist of what you changed.
 ```
 
 Order of elevation: **chart workspace → trade list → dashboard → prop risk / equity → settings & command palette → global consistency sweep.** Commit after each surface.
