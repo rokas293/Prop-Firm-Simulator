@@ -10,6 +10,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Literal, Optional
 
+import numpy as np
 import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
@@ -151,8 +152,6 @@ class TradeSequenceMonteCarlo:
 def _max_drawdown_rows(paths: "np.ndarray") -> "np.ndarray":
     """Worst peak-to-trough drop per row of a (sims x steps) cumulative-PnL
     matrix whose first column is the starting 0."""
-    import numpy as np
-
     peaks = np.maximum.accumulate(paths, axis=1)
     return (peaks - paths).max(axis=1)
 
@@ -172,8 +171,6 @@ def run_trade_sequence_monte_carlo(
     Deterministic for a given seed. The realized path is reported alongside
     so the UI can show where the real run sits inside the distribution.
     """
-    import numpy as np
-
     if method not in ("bootstrap", "shuffle"):
         raise ValueError(f"Unknown resample method {method!r}")
     if n_sims < 1:
