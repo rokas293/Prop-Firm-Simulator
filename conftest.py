@@ -11,6 +11,10 @@ Rules
   with the skip reason, so it is fixed or made an explicit opt-in.
 - Machine without the market-data parquets / news CSV: set PROPBT_ALLOW_SKIPS=1 to run the rest and
   leave skips as skips. Never set it for the verifier / phase gate.
+- A `needs_data` test on a machine whose data dir (PROPBT_DATA_DIR, default data/) holds none of the data
+  is skipped with a "needs data: ..." reason that names the dir, instead of failing deep inside with
+  something like "unknown instrument 'MNQ'". By the rule above that skip is a FAILURE unless
+  PROPBT_ALLOW_SKIPS=1. CI never gets there: it deselects them with `-m "not needs_data"`.
 Applies to `python -m pytest` and `python -m pytest app/backend/tests` alike (rootdir conftest).
 """
 from __future__ import annotations
@@ -38,3 +42,26 @@ def pytest_runtest_makereport(item, call):
         f"deliberate opt-in start the reason with {OPT_IN_PREFIX!r}. "
         "(PROPBT_ALLOW_SKIPS=1 relaxes this on a machine without the data.)"
     )
+
+
+def _no_data_reason():
+    """Why market data is absent (None when any of it is there). Deliberately coarse -- nothing at all in
+    the data dir -- so a machine with MNQ/MES but no ZN does not skip tests that could run."""
+    from propbt.config import data_dir, load_data_paths
+
+    root = data_dir()
+    if any(p.exists() for p in load_data_paths().values()) or (root / "news_events.csv").exists():
+        return None
+    return (
+        f"needs data: no market data in {root} (PROPBT_DATA_DIR, default data/); "
+        "supply the files or deselect these tests with -m 'not needs_data'"
+    )
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    if item.get_closest_marker("needs_data") is None:
+        return
+    reason = _no_data_reason()
+    if reason:
+        pytest.skip(reason)
