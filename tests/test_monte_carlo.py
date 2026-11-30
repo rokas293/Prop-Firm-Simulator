@@ -163,3 +163,23 @@ def test_trade_sequence_mc_rejects_empty_and_unknown_method():
         run_trade_sequence_monte_carlo([], n_sims=10)
     with pytest.raises(ValueError):
         run_trade_sequence_monte_carlo([1.0], n_sims=10, method="nope")  # type: ignore[arg-type]
+
+
+def test_max_drawdown_rows_annotations_resolve_and_it_measures_peak_to_trough():
+    # `_max_drawdown_rows` annotates with "np.ndarray" while numpy is imported lazily inside it. The
+    # annotation must still resolve (typing.get_type_hints used to raise NameError: name 'np' is not defined).
+    import typing
+
+    import numpy as np
+
+    from propbt.sim.monte_carlo import _max_drawdown_rows
+
+    hints = typing.get_type_hints(_max_drawdown_rows)
+    assert hints["paths"] is np.ndarray and hints["return"] is np.ndarray
+
+    paths = np.array([
+        [0.0, 100.0, 40.0, 90.0, 10.0],   # peak 100 -> trough 10: drop 90
+        [0.0, -50.0, -20.0, 30.0, 25.0],  # peak 30 -> 25 is 5, but 0 -> -50 is a 50 drop from the start peak
+        [0.0, 10.0, 20.0, 30.0, 40.0],    # never down
+    ])
+    assert _max_drawdown_rows(paths).tolist() == [90.0, 50.0, 0.0]

@@ -8,6 +8,9 @@ An FX Replay-style manual backtesting/replay/journaling platform for MNQ/MES (`d
 - Frontend tests: `npm --prefix app/frontend test`
 - Backend (viz API) tests: `python -m pytest app/backend/tests`
 - Engine (propbt) tests: `python -m pytest`
+- Lint: `ruff check .` (Python, baselined) and `npm --prefix app/frontend run lint` (ESLint, needs Node 22 per `.nvmrc`)
+- Data-leak guard: `python scripts/check_no_market_data.py` (also CI; optional pre-push hook: `git config core.hooksPath scripts/hooks`)
+- CI test commands (no market data; `needs_data` tests deselected): `python -m pytest -m "not needs_data"` and `python -m pytest app/backend/tests -m "not needs_data"`
 
 ## Non-negotiable invariants
 - **No look-ahead, ever.** Two distinct conventions, don't conflate: `propbt` decides on bar `t`, executes at `t+1` (`docs/DATA_AND_RULES.md`); the FXR sim broker fills at the cursor bar's own close/intrabar cross (`docs/archive/FXR_SPEC.md` §3).

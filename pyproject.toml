@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "httpx>=0.27"]
+dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.8"]
 viz = ["fastapi>=0.110", "uvicorn>=0.29", "anthropic>=0.40"]
 research = ["numba>=0.60", "psutil>=5.9"]
 
@@ -22,6 +22,156 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "needs_data: needs gitignored market data (MNQ/MES/ZN parquets, news_events.csv, merged Pass Lab cache); CI deselects with -m 'not needs_data'",
+]
+
+[tool.ruff]
+# Config + baseline only (v0.1): ruff's default rules, no autofix, no formatter. Anchored with "./" so
+# `data` means the market-data folder at the root and not the propbt/data package.
+target-version = "py311"
+exclude = [
+    "./node_modules",
+    "./app/frontend",
+    "./reports",
+    "./runs",
+    "./bt_sessions",
+    "./data",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# BASELINE, generated from `ruff check . --output-format json` with the locked ruff: every rule a file
+# violated on the day the lint gate was added. Nothing here was fixed. Clean up by removing a code from a
+# file's list and fixing that file; do not add new entries for new code.
+"app/backend/api/analytics.py" = ["UP045"]
+"app/backend/api/autopilot.py" = ["UP006", "UP035"]
+"app/backend/api/bars.py" = ["UP006", "UP035"]
+"app/backend/api/bt_sessions.py" = ["I001", "UP006", "UP035", "UP045"]
+"app/backend/api/compare.py" = ["UP006", "UP035"]
+"app/backend/api/daily_risk.py" = ["UP006", "UP035"]
+"app/backend/api/equity.py" = ["UP006", "UP035", "UP045"]
+"app/backend/api/indicators.py" = ["UP006", "UP035"]
+"app/backend/api/monte_carlo.py" = ["UP045"]
+"app/backend/api/news.py" = ["UP006", "UP035"]
+"app/backend/api/pass_lab.py" = ["UP006", "UP035"]
+"app/backend/api/runs.py" = ["UP006", "UP035"]
+"app/backend/api/sessions.py" = ["UP006", "UP035"]
+"app/backend/api/stats.py" = ["UP045"]
+"app/backend/api/trades.py" = ["UP006", "UP035", "UP045"]
+"app/backend/main.py" = ["I001"]
+"app/backend/models.py" = ["I001", "UP006", "UP007", "UP035", "UP037", "UP045"]
+"app/backend/services/account_book.py" = ["RUF023", "UP006", "UP034", "UP035", "UP037", "UP045"]
+"app/backend/services/autopilot_service.py" = ["F401", "I001", "UP006", "UP017", "UP033", "UP035", "UP045"]
+"app/backend/services/bar_service.py" = ["UP006", "UP035", "UP037"]
+"app/backend/services/bt_session_service.py" = ["I001", "UP006", "UP017", "UP035", "UP045"]
+"app/backend/services/bundle_reader.py" = ["UP006", "UP035", "UP045"]
+"app/backend/services/compare_service.py" = ["BLE001", "F401", "RUF046", "RUF100", "S110", "UP006", "UP017", "UP035", "UP045"]
+"app/backend/services/compass_service.py" = ["UP006", "UP035"]
+"app/backend/services/drawings_service.py" = ["UP006", "UP035"]
+"app/backend/services/home_service.py" = ["F401", "I001", "UP006", "UP035"]
+"app/backend/services/indicator_service.py" = ["UP006", "UP035"]
+"app/backend/services/manual_analytics.py" = ["I001", "RUF046", "UP006", "UP035", "UP037", "UP045"]
+"app/backend/services/news_service.py" = ["I001", "UP006", "UP035", "UP045"]
+"app/backend/services/pass_lab_service.py" = ["UP006", "UP035", "UP045"]
+"app/backend/services/prop_presets.py" = ["UP006", "UP035", "UP045"]
+"app/backend/services/rr_simulator.py" = ["I001", "UP006", "UP035", "UP045"]
+"app/backend/services/session_service.py" = ["UP006", "UP035"]
+"app/backend/services/trades_csv.py" = ["UP006", "UP035", "UP045"]
+"app/backend/tests/conftest.py" = ["I001", "RUF059"]
+"app/backend/tests/fixtures/topstep_regression/record_golden.py" = ["I001", "RUF100"]
+"app/backend/tests/test_analytics_g8.py" = ["C408", "F401"]
+"app/backend/tests/test_autopilot.py" = ["F401", "F811", "I001", "RUF100"]
+"app/backend/tests/test_autopilot_parity.py" = ["F401", "I001", "PLR0124", "RUF059", "UP006", "UP035", "UP045"]
+"app/backend/tests/test_autopilot_restrictions.py" = ["F811", "I001"]
+"app/backend/tests/test_coupling.py" = ["F811", "I001", "RUF007", "RUF100", "UP006", "UP035"]
+"app/backend/tests/test_daily_lock_flat.py" = ["F811", "I001"]
+"app/backend/tests/test_decisions_compare.py" = ["F401", "F811", "I001", "RUF059", "RUF100", "UP006", "UP035"]
+"app/backend/tests/test_indicators_as_of.py" = ["B008", "B023"]
+"app/backend/tests/test_multi_asset.py" = ["I001"]
+"app/backend/tests/test_pass_lab_api.py" = ["RUF059", "SIM115"]
+"app/backend/tests/test_prop_presets.py" = ["F401", "I001", "RUF059"]
+"app/backend/tests/test_trades_csv.py" = ["F811", "I001"]
+"propbt/config/__init__.py" = ["UP006", "UP035", "UP045"]
+"propbt/data/loader.py" = ["F401", "UP006", "UP035", "UP045"]
+"propbt/data/news.py" = ["UP006", "UP007", "UP035", "UP045"]
+"propbt/data/sessions.py" = ["UP006", "UP035", "UP045"]
+"propbt/engine/backtester.py" = ["RUF100", "UP006", "UP035", "UP045"]
+"propbt/engine/broker.py" = ["UP006", "UP035", "UP045"]
+"propbt/engine/decisions.py" = ["UP006", "UP035", "UP045"]
+"propbt/engine/events.py" = ["UP045"]
+"propbt/engine/portfolio.py" = ["UP006", "UP035"]
+"propbt/engine/prop_rules.py" = ["UP006", "UP035", "UP045"]
+"propbt/engine/restrictions.py" = ["UP035", "UP045"]
+"propbt/engine/stepper.py" = ["F401", "UP006", "UP035", "UP045"]
+"propbt/reporting/metrics.py" = ["UP006", "UP035", "UP045"]
+"propbt/reporting/plots.py" = ["RUF100", "UP006", "UP035", "UP045"]
+"propbt/reporting/run_bundle.py" = ["UP006", "UP007", "UP017", "UP035", "UP045"]
+"propbt/research/pass_lab/aggregate.py" = ["I001", "UP006", "UP017", "UP035", "UP045"]
+"propbt/research/pass_lab/cache.py" = ["UP006", "UP035"]
+"propbt/research/pass_lab/fastsim.py" = ["F401", "SIM114", "UP006", "UP035", "UP045"]
+"propbt/research/pass_lab/fixture.py" = ["I001", "RUF046", "UP006", "UP035", "UP045"]
+"propbt/research/pass_lab/freeze.py" = ["PLW1510", "UP006", "UP035", "UP045"]
+"propbt/research/pass_lab/grid.py" = ["UP006", "UP035", "UP045"]
+"propbt/research/pass_lab/guard.py" = ["UP006", "UP035", "UP045"]
+"propbt/research/pass_lab/parity.py" = ["I001", "UP006", "UP035", "UP045"]
+"propbt/research/pass_lab/policy.py" = ["I001", "UP006", "UP035", "UP045"]
+"propbt/research/pass_lab/report_only.py" = ["I001", "UP006", "UP035"]
+"propbt/research/pass_lab/run_grid.py" = ["I001", "UP006", "UP017", "UP035", "UP045"]
+"propbt/research/pass_lab/run_parity.py" = ["B023", "F401", "I001", "UP006", "UP017", "UP035"]
+"propbt/research/pass_lab/run_signals.py" = ["I001", "RUF046", "UP006", "UP017", "UP035", "UP045"]
+"propbt/research/pass_lab/signals.py" = ["I001", "UP006", "UP035"]
+"propbt/research/pass_lab/stats.py" = ["I001", "UP006", "UP035", "UP045"]
+"propbt/sim/combine.py" = ["UP006", "UP035", "UP045"]
+"propbt/sim/config.py" = ["UP006", "UP007", "UP035"]
+"propbt/sim/monte_carlo.py" = ["UP006", "UP035", "UP037", "UP045"]
+"propbt/sim/walk_forward.py" = ["UP006", "UP035", "UP045"]
+"propbt/strategy/base.py" = ["UP006", "UP035"]
+"propbt/strategy/combined.py" = ["UP035", "UP045"]
+"propbt/strategy/news_spike.py" = ["UP006", "UP007", "UP035", "UP045"]
+"propbt/strategy/session_open.py" = ["I001", "UP006", "UP035", "UP037", "UP045"]
+"run.py" = ["BLE001", "F841", "I001", "S110", "UP006", "UP035", "UP045"]
+"tests/engine_golden.py" = ["C408", "I001", "UP006", "UP033", "UP035", "UP045"]
+"tests/fixtures/record_engine_golden_g10.py" = ["BLE001", "I001"]
+"tests/test_backtester.py" = ["I001"]
+"tests/test_causality.py" = ["F401", "I001", "UP006", "UP035"]
+"tests/test_data_dir.py" = ["F401"]
+"tests/test_decisions.py" = ["F401", "I001", "RUF059", "UP006", "UP035"]
+"tests/test_engine_golden_g10.py" = ["F401", "I001"]
+"tests/test_mean_reversion.py" = ["C408", "F401", "F811", "RUF059", "RUF100"]
+"tests/test_news_spike.py" = ["C408", "F401", "F811", "I001", "RUF100"]
+"tests/test_overlay.py" = ["F401", "I001"]
+"tests/test_pass_lab_aggregate.py" = ["I001"]
+"tests/test_pass_lab_fixture.py" = ["F541", "I001", "PIE810", "SIM115"]
+"tests/test_pass_lab_freeze.py" = ["I001"]
+"tests/test_pass_lab_grid_plumbing.py" = ["F401"]
+"tests/test_pass_lab_guard.py" = ["I001"]
+"tests/test_pass_lab_parity.py" = ["I001", "UP006", "UP035"]
+"tests/test_pass_lab_policy.py" = ["I001", "UP006", "UP035"]
+"tests/test_pass_lab_report_only.py" = ["I001", "RUF059"]
+"tests/test_pass_lab_signals.py" = ["I001"]
+"tests/test_pass_lab_stats.py" = ["I001"]
+"tests/test_portfolio.py" = ["F401", "F811", "RUF100"]
+"tests/test_prop_rules.py" = ["RUF100"]
+"tests/test_restrictions.py" = ["C408", "F401", "I001"]
+"tests/test_rules_r2.py" = ["F401", "I001", "PLR0133"]
+"tests/test_run_bundle.py" = ["F811", "I001", "RUF059"]
+"tests/test_run_stats_types.py" = ["RUF012"]
+"tests/test_session_open.py" = ["F401"]
+"tests/test_sessions.py" = ["RUF007", "RUF059"]
+"tests/test_stepper.py" = ["I001"]
+"tests/test_walk_forward.py" = ["C408", "I001"]
+"tests/test_worst_point.py" = ["C408", "RUF015"]
+
+[tool.uv]
+# One lock for the two platforms in use: Windows (dev) and Linux (CI). Install with
+#   uv sync --frozen --extra dev --extra viz --extra research
+environments = ["sys_platform == 'win32'", "sys_platform == 'linux'"]
+# Keep the numeric stack on the versions the golden/E2 numbers were produced with (numpy 2.1, pandas 2.2,
+# pyarrow 23, numba 0.65). Locked only: the package metadata above still allows newer. Moving these is a
+# deliberate step: re-run the golden tests with the data, then widen here.
+constraint-dependencies = [
+    "numpy>=1.26,<2.2",
+    "pandas>=2.2,<2.3",
+    "pyarrow>=14,<24",
+    "numba>=0.60,<0.66",
 ]
 
 [build-system]

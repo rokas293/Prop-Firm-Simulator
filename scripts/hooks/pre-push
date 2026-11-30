@@ -1,0 +1,16 @@
+#!/bin/sh
+# Optional pre-push hook: refuse to push if market data is tracked (see scripts/check_no_market_data.py).
+# Install (once, per clone):   git config core.hooksPath scripts/hooks
+# Remove:                      git config --unset core.hooksPath
+# Needs Python with pyarrow (the project environment has it). Bypass in an emergency: git push --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+py=
+for candidate in python3 python; do
+    # run it, don't just find it: on Windows `python3` can be a Microsoft Store stub that fails
+    if "$candidate" -c "import sys" >/dev/null 2>&1; then py=$candidate; break; fi
+done
+if [ -z "$py" ]; then
+    echo "pre-push: no working python on PATH, so the market-data check was NOT run" >&2
+    exit 0
+fi
+exec "$py" scripts/check_no_market_data.py

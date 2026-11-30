@@ -31,7 +31,7 @@ engine that validates a strategy against the Topstep $50k Combine rules
 ## Run the platform
 
 ```bash
-pip install -e ".[dev]"            # once (see Setup below)
+uv sync --frozen --extra dev --extra viz --extra research   # once (see Setup below)
 npm install                        # once, project root
 npm --prefix app/frontend install  # once
 npm run dev                        # backend :8000 + frontend :5173
@@ -72,10 +72,15 @@ writes run bundles that the same app can review under the **Runs** tab.
 ## Setup
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-pip install -e ".[dev]"
+# Supported: uv, from the lock file (Windows and Linux; Python 3.11, see .python-version)
+uv sync --frozen --extra dev --extra viz --extra research
 ```
+
+`uv.lock` pins the versions the tests and the recorded results were produced with (numpy 2.1,
+pandas 2.2, pyarrow 23, numba 0.65). A plain `pip install -e ".[dev,viz,research]"` still works,
+but it resolves newer, **untested** versions (currently pandas 3 / numpy 2.4); use it only to try an
+upgrade. Moving the lock to newer versions is a deliberate change: re-run the golden tests with the
+data first (tracked in the "Dependency upgrade" issue).
 
 Data files (`MES_1m.parquet`, `MNQ_1m.parquet`, `ZN_1m.parquet`) are expected
 in `data/` (or `PROPBT_DATA_DIR`), per `propbt/config/data.yaml`.
@@ -99,6 +104,23 @@ pytest
 
 Skipped tests fail the gate (see `conftest.py`). If you don't have the Databento
 data files, set `PROPBT_ALLOW_SKIPS=1` to run the tests; skips then stay skips.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`, with no market data:
+
+- **python**: `ruff check .`, then `pytest -m "not needs_data"` for the engine and for `app/backend/tests`
+  (JUnit XML is uploaded as an artifact). `PROPBT_ALLOW_SKIPS` is never set in CI.
+- **frontend** (Node from `.nvmrc`): `npm ci`, `npm run lint` (ESLint; errors fail, the baseline warnings don't),
+  `npm test`, `npm run build`. Linting needs Node 20.9+ locally.
+- **data-guard**: `python scripts/check_no_market_data.py` fails if a `.parquet`/`.csv`/`.dbn` file is tracked
+  outside `tests/fixtures/`, any tracked file is over 5 MB, or a tracked parquet has open/high/low/close/volume columns.
+
+Optional, to run the same data check before every push (once per clone):
+
+```bash
+git config core.hooksPath scripts/hooks      # undo: git config --unset core.hooksPath
+```
 
 ## Viz app
 
