@@ -8,6 +8,8 @@ An FX Replay-style manual backtesting/replay/journaling platform for MNQ/MES (`d
 - Frontend tests: `npm --prefix app/frontend test`
 - Backend (viz API) tests: `python -m pytest app/backend/tests`
 - Engine (propbt) tests: `python -m pytest`
+- Lint: `ruff check .` (Python, baselined) and `npm --prefix app/frontend run lint` (ESLint, needs Node 22 per `.nvmrc`)
+- Data-leak guard: `python scripts/check_no_market_data.py` (also CI; optional pre-push hook: `git config core.hooksPath scripts/hooks`)
 - CI test commands (no market data; `needs_data` tests deselected): `python -m pytest -m "not needs_data"` and `python -m pytest app/backend/tests -m "not needs_data"`
 
 ## Non-negotiable invariants

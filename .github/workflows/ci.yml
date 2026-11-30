@@ -1,0 +1,107 @@
+name: CI
+
+# Runs on every pull request and on pushes to main. No market data is available here (it is licensed and
+# git-ignored), so tests that need it are deselected with -m "not needs_data".
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: the jobs only read the repository.
+permissions:
+  contents: read
+
+# A newer push to the same ref supersedes the run in progress.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to a major version tag. Pinning to a commit SHA is the stricter option if wanted later.
+jobs:
+  python:
+    name: Python (ruff + tests, no market data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true   # keyed on uv.lock; the Python version comes from .python-version
+
+      - name: Install from the lock file
+        run: uv sync --frozen --extra dev --extra viz --extra research
+
+      - name: Hide market data (empty data dir) and refuse the skip escape hatch
+        run: |
+          # PROPBT_ALLOW_SKIPS=1 would turn a skipped test into a pass (conftest.py). It must never be set here.
+          test -z "${PROPBT_ALLOW_SKIPS:-}"
+          mkdir -p "$RUNNER_TEMP/empty-data"
+          echo "PROPBT_DATA_DIR=$RUNNER_TEMP/empty-data" >> "$GITHUB_ENV"
+
+      - name: ruff
+        run: uv run --frozen --no-sync ruff check .
+
+      - name: Engine tests (propbt)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen --no-sync pytest -m "not needs_data" --junitxml=junit/engine.xml
+
+      - name: Backend tests (viz API)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen --no-sync pytest app/backend/tests -m "not needs_data" --junitxml=junit/backend.xml
+
+      - name: Upload JUnit reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-python
+          path: junit/*.xml
+          if-no-files-found: error
+
+  frontend:
+    name: Frontend (eslint + vitest + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app/frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+
+      # app/frontend depends on "propbt-viz": "file:../.." (a link to the repo root); npm ci handles it.
+      - name: Install
+        run: npm ci
+
+      - name: eslint (errors fail; the baseline warnings do not)
+        run: npm run lint
+
+      - name: vitest
+        if: ${{ !cancelled() }}
+        run: npm test
+
+      - name: Typecheck + build
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+  data-guard:
+    name: Data-leak guard (no market data tracked)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Install pyarrow (reads parquet footers only)
+        run: python -m pip install pyarrow
+
+      - name: Check tracked files
+        run: python scripts/check_no_market_data.py
