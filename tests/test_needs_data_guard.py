@@ -15,7 +15,7 @@ def _run(tmp_path, **env):
     full.update({"PROPBT_DATA_DIR": str(tmp_path), "PYTHONDONTWRITEBYTECODE": "1", **env})
     return subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-rsf", "-q", MARKED],
-        cwd=PROJECT_ROOT, env=full, capture_output=True, text=True,
+        cwd=PROJECT_ROOT, env=full, capture_output=True, text=True, check=False,
     )
 
 
