@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "httpx>=0.27"]
+dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.8"]
 viz = ["fastapi>=0.110", "uvicorn>=0.29", "anthropic>=0.40"]
 research = ["numba>=0.60", "psutil>=5.9"]
 
@@ -22,6 +22,20 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "needs_data: needs gitignored market data (MNQ/MES/ZN parquets, news_events.csv, merged Pass Lab cache); CI deselects with -m 'not needs_data'",
+]
+
+[tool.uv]
+# One lock for the two platforms in use: Windows (dev) and Linux (CI). Install with
+#   uv sync --frozen --extra dev --extra viz --extra research
+environments = ["sys_platform == 'win32'", "sys_platform == 'linux'"]
+# Keep the numeric stack on the versions the golden/E2 numbers were produced with (numpy 2.1, pandas 2.2,
+# pyarrow 23, numba 0.65). Locked only: the package metadata above still allows newer. Moving these is a
+# deliberate step: re-run the golden tests with the data, then widen here.
+constraint-dependencies = [
+    "numpy>=1.26,<2.2",
+    "pandas>=2.2,<2.3",
+    "pyarrow>=14,<24",
+    "numba>=0.60,<0.66",
 ]
 
 [build-system]
