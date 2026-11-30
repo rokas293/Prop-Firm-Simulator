@@ -43,6 +43,7 @@ def _create(bt_client, **overrides):
     return bt_client.post("/api/bt-sessions", json=body)
 
 
+@pytest.mark.needs_data
 def test_create_session_defaults_and_shape(bt_client):
     _skip_if_no_mes_data()
     r = _create(bt_client)
@@ -62,6 +63,7 @@ def test_create_session_defaults_and_shape(bt_client):
     assert data["id"]
 
 
+@pytest.mark.needs_data
 def test_create_session_rejects_instrument_outside_mnq_mes(bt_client):
     _skip_if_no_mes_data()
     r = _create(bt_client, instrument="ZN")
@@ -70,6 +72,7 @@ def test_create_session_rejects_instrument_outside_mnq_mes(bt_client):
     assert r2.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_create_session_rejects_bad_timeframe(bt_client):
     _skip_if_no_mes_data()
     # 30min is a real timeframe since G5; a timeframe below 1m or off the grid is not.
@@ -78,18 +81,21 @@ def test_create_session_rejects_bad_timeframe(bt_client):
     assert _create(bt_client, base_timeframe="30min").status_code == 200
 
 
+@pytest.mark.needs_data
 def test_create_session_rejects_start_time_outside_data_range(bt_client):
     _skip_if_no_mes_data()
     r = _create(bt_client, start_time=0)  # 1970 -- long before any real data
     assert r.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_create_session_requires_start_time_or_random(bt_client):
     _skip_if_no_mes_data()
     r = _create(bt_client, start_time=None, random_start=False)
     assert r.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_create_session_random_start_lands_inside_data_range(bt_client):
     _skip_if_no_mes_data()
     from app.backend.services import bar_service
@@ -102,18 +108,21 @@ def test_create_session_random_start_lands_inside_data_range(bt_client):
     assert data["cursor_time"] == data["start_time"]
 
 
+@pytest.mark.needs_data
 def test_create_session_rejects_both_risk_fields_set(bt_client):
     _skip_if_no_mes_data()
     r = _create(bt_client, risk_per_trade_percent=1.0, risk_per_trade_usd=500.0)
     assert r.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_create_session_rejects_neither_risk_field_set(bt_client):
     _skip_if_no_mes_data()
     r = _create(bt_client, risk_per_trade_percent=None)
     assert r.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_get_session_roundtrips(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -127,6 +136,7 @@ def test_get_unknown_session_404(bt_client):
     assert r.status_code == 404
 
 
+@pytest.mark.needs_data
 def test_list_sessions_excludes_archived_by_default(bt_client):
     _skip_if_no_mes_data()
     a = _create(bt_client).json()
@@ -143,6 +153,7 @@ def test_list_sessions_excludes_archived_by_default(bt_client):
     assert ids_all == {a["id"], b["id"]}
 
 
+@pytest.mark.needs_data
 def test_list_sessions_shape_includes_account_for_the_list_ui(bt_client):
     _skip_if_no_mes_data()
     _create(bt_client)
@@ -158,6 +169,7 @@ def test_list_sessions_shape_includes_account_for_the_list_ui(bt_client):
 # simulating a new page load), resume (PATCH the cursor as replay steps
 # forward), reload again, confirm the exact cursor/account state survives.
 
+@pytest.mark.needs_data
 def test_resume_restores_exact_cursor_and_account_state(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client, starting_balance=25000.0, quick_quantity=3).json()
@@ -190,6 +202,7 @@ def test_resume_restores_exact_cursor_and_account_state(bt_client):
     assert resumed_again["account"] == created["account"]
 
 
+@pytest.mark.needs_data
 def test_update_cursor_rejects_time_before_session_start(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -261,6 +274,7 @@ def _working_order_payload(**overrides):
     return body
 
 
+@pytest.mark.needs_data
 def test_fresh_session_starts_flat_with_no_position_or_orders(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -268,6 +282,7 @@ def test_fresh_session_starts_flat_with_no_position_or_orders(bt_client):
     assert created["working_orders"] == []
 
 
+@pytest.mark.needs_data
 def test_update_cursor_persists_position_and_survives_reload(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -287,6 +302,7 @@ def test_update_cursor_persists_position_and_survives_reload(bt_client):
     assert reloaded["cursor_time"] == cursor_time
 
 
+@pytest.mark.needs_data
 def test_update_cursor_persists_working_orders_and_survives_reload(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -300,6 +316,7 @@ def test_update_cursor_persists_working_orders_and_survives_reload(bt_client):
     assert reloaded["position"] is None  # unaffected, still flat
 
 
+@pytest.mark.needs_data
 def test_update_cursor_with_no_position_field_clears_it_back_to_flat(bt_client):
     # Every cursor update carries the FULL current broker state (no partial
     # patch semantics) -- a step taken after closing out must clear a
@@ -318,6 +335,7 @@ def test_update_cursor_with_no_position_field_clears_it_back_to_flat(bt_client):
     assert reloaded["cursor_time"] == t2
 
 
+@pytest.mark.needs_data
 def test_update_cursor_position_carries_auto_breakeven_and_trailing_toggles(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -331,6 +349,7 @@ def test_update_cursor_position_carries_auto_breakeven_and_trailing_toggles(bt_c
     assert reloaded["position"]["trailing_points"] == 8.0
 
 
+@pytest.mark.needs_data
 def test_update_cursor_carries_scalper_breakeven_trigger_on_position_and_order(bt_client):
     """G4: the Scalper's break-even trigger (an R multiple or a distance in
     points) is part of the trade and must survive a reload, or a reloaded
@@ -350,6 +369,7 @@ def test_update_cursor_carries_scalper_breakeven_trigger_on_position_and_order(b
     assert got["breakeven_points"] == 3.5 and got["breakeven_r"] is None
 
 
+@pytest.mark.needs_data
 def test_position_without_a_breakeven_trigger_loads_as_the_default(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -359,6 +379,7 @@ def test_position_without_a_breakeven_trigger_loads_as_the_default(bt_client):
     assert got["breakeven_r"] is None and got["breakeven_points"] is None
 
 
+@pytest.mark.needs_data
 def test_archive_session(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -405,6 +426,7 @@ def _manual_trade_body(**overrides):
     return body
 
 
+@pytest.mark.needs_data
 def test_record_trade_journals_and_returns_trade_plus_session(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -418,6 +440,7 @@ def test_record_trade_journals_and_returns_trade_plus_session(bt_client):
     assert data["session"]["account"]["balance"] == pytest.approx(50000.0 + 48.7)
 
 
+@pytest.mark.needs_data
 def test_record_trade_applies_net_pnl_to_balance_cumulatively(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client, starting_balance=10000.0).json()
@@ -429,6 +452,7 @@ def test_record_trade_applies_net_pnl_to_balance_cumulatively(bt_client):
     assert fetched["account"]["balance"] == pytest.approx(10060.0)
 
 
+@pytest.mark.needs_data
 def test_record_trade_assigns_incrementing_trade_ids_per_session(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -438,6 +462,7 @@ def test_record_trade_assigns_incrementing_trade_ids_per_session(bt_client):
     assert r2.json()["trade"]["trade_id"] == 2
 
 
+@pytest.mark.needs_data
 def test_record_trade_rejects_instrument_mismatch(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client, instrument="MES").json()
@@ -445,6 +470,7 @@ def test_record_trade_rejects_instrument_mismatch(bt_client):
     assert r.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_record_trade_rejects_bad_side(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -457,6 +483,7 @@ def test_record_trade_unknown_session_404(bt_client):
     assert r.status_code == 404
 
 
+@pytest.mark.needs_data
 def test_list_trades_empty_for_a_fresh_session(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -465,6 +492,7 @@ def test_list_trades_empty_for_a_fresh_session(bt_client):
     assert r.json() == []
 
 
+@pytest.mark.needs_data
 def test_list_trades_returns_them_in_recorded_order(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -481,6 +509,7 @@ def test_list_trades_unknown_session_404(bt_client):
     assert r.status_code == 404
 
 
+@pytest.mark.needs_data
 def test_record_trade_survives_reload(bt_client):
     # The F2 counterpart to F1's exact-cursor-resume test: a journaled
     # trade and the balance it produced must both still be there on a
@@ -500,6 +529,7 @@ def test_record_trade_survives_reload(bt_client):
 # --- FXR_SPEC.md section C, phase F5: journaling on top of the auto-logged
 # trade -- notes/tags/setup_name/grade/screenshots, plus session-level notes.
 
+@pytest.mark.needs_data
 def test_fresh_trade_has_empty_journal_fields(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -511,6 +541,7 @@ def test_fresh_trade_has_empty_journal_fields(bt_client):
     assert trade["screenshots"] == []
 
 
+@pytest.mark.needs_data
 def test_update_trade_journal_sets_notes_tags_grade_setup(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -528,6 +559,7 @@ def test_update_trade_journal_sets_notes_tags_grade_setup(bt_client):
     assert updated["grade"] == "A"
 
 
+@pytest.mark.needs_data
 def test_update_trade_journal_partial_patch_leaves_other_fields_untouched(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -550,6 +582,7 @@ def test_update_trade_journal_partial_patch_leaves_other_fields_untouched(bt_cli
     assert updated["setup_name"] == "Break & Retest"
 
 
+@pytest.mark.needs_data
 def test_update_trade_journal_rejects_bad_grade(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -558,6 +591,7 @@ def test_update_trade_journal_rejects_bad_grade(bt_client):
     assert r.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_update_trade_journal_unknown_trade_404(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -570,6 +604,7 @@ def test_update_trade_journal_unknown_session_404(bt_client):
     assert r.status_code == 404
 
 
+@pytest.mark.needs_data
 def test_trade_journal_survives_reload(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -596,6 +631,7 @@ _TINY_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8
 _TINY_PNG_DATA_URL = f"data:image/png;base64,{_TINY_PNG_B64}"
 
 
+@pytest.mark.needs_data
 def test_add_trade_screenshot_returns_trade_with_new_screenshot(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -614,6 +650,7 @@ def test_add_trade_screenshot_returns_trade_with_new_screenshot(bt_client):
     assert shot["url"].startswith(f"/api/bt-sessions/{session['id']}/screenshots/")
 
 
+@pytest.mark.needs_data
 def test_add_trade_screenshot_does_not_embed_bytes_in_trades_json(bt_client, tmp_path):
     # The whole point of moving screenshots to their own files: trades.json
     # itself must stay small, never growing with the image payload.
@@ -631,6 +668,7 @@ def test_add_trade_screenshot_does_not_embed_bytes_in_trades_json(bt_client, tmp
     assert len(list(screenshots_dir.iterdir())) == 1
 
 
+@pytest.mark.needs_data
 def test_add_trade_screenshot_rejects_non_image_data_url(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -642,6 +680,7 @@ def test_add_trade_screenshot_rejects_non_image_data_url(bt_client):
     assert r.status_code == 400
 
 
+@pytest.mark.needs_data
 def test_add_trade_screenshot_unknown_trade_404(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -660,6 +699,7 @@ def test_add_trade_screenshot_unknown_session_404(bt_client):
     assert r.status_code == 404
 
 
+@pytest.mark.needs_data
 def test_get_screenshot_serves_the_actual_bytes(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -675,6 +715,7 @@ def test_get_screenshot_serves_the_actual_bytes(bt_client):
     assert r.content == base64.b64decode(_TINY_PNG_B64)
 
 
+@pytest.mark.needs_data
 def test_get_screenshot_unknown_filename_404(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -682,6 +723,7 @@ def test_get_screenshot_unknown_filename_404(bt_client):
     assert r.status_code == 404
 
 
+@pytest.mark.needs_data
 def test_delete_trade_screenshot_removes_it_and_the_file(bt_client, tmp_path):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -700,6 +742,7 @@ def test_delete_trade_screenshot_removes_it_and_the_file(bt_client, tmp_path):
     assert list(screenshots_dir.iterdir()) == []
 
 
+@pytest.mark.needs_data
 def test_delete_trade_screenshot_unknown_id_404(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -708,6 +751,7 @@ def test_delete_trade_screenshot_unknown_id_404(bt_client):
     assert r.status_code == 404
 
 
+@pytest.mark.needs_data
 def test_screenshot_survives_reload(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -726,12 +770,14 @@ def test_screenshot_survives_reload(bt_client):
     assert r.content == base64.b64decode(_TINY_PNG_B64)
 
 
+@pytest.mark.needs_data
 def test_fresh_session_has_no_notes(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
     assert created["notes"] is None
 
 
+@pytest.mark.needs_data
 def test_update_session_notes_survives_reload(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -755,6 +801,7 @@ def _patch_cursor(bt_client, session_id, cursor_time, **extra):
     return bt_client.patch(f"/api/bt-sessions/{session_id}/cursor", json={"cursor_time": cursor_time, **extra})
 
 
+@pytest.mark.needs_data
 def test_discipline_lock_defaults_off_and_is_reported(bt_client):
     _skip_if_no_mes_data()
     off = _create(bt_client).json()
@@ -765,6 +812,7 @@ def test_discipline_lock_defaults_off_and_is_reported(bt_client):
     assert on["lock_floor_time"] is None
 
 
+@pytest.mark.needs_data
 def test_discipline_lock_allows_free_rewind_until_a_trade_is_placed(bt_client):
     _skip_if_no_mes_data()
     s = _create(bt_client, discipline_lock=True).json()
@@ -776,6 +824,7 @@ def test_discipline_lock_allows_free_rewind_until_a_trade_is_placed(bt_client):
     assert r.json()["lock_floor_time"] is None
 
 
+@pytest.mark.needs_data
 def test_discipline_lock_blocks_rewind_past_a_placed_position(bt_client):
     _skip_if_no_mes_data()
     s = _create(bt_client, discipline_lock=True).json()
@@ -794,6 +843,7 @@ def test_discipline_lock_blocks_rewind_past_a_placed_position(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{s['id']}").json()["cursor_time"] == placed_at
 
 
+@pytest.mark.needs_data
 def test_discipline_lock_floor_survives_cancelling_a_working_order(bt_client):
     _skip_if_no_mes_data()
     s = _create(bt_client, discipline_lock=True).json()
@@ -809,6 +859,7 @@ def test_discipline_lock_floor_survives_cancelling_a_working_order(bt_client):
     assert _patch_cursor(bt_client, s["id"], placed_at - 300).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_session_without_discipline_lock_can_always_rewind(bt_client):
     _skip_if_no_mes_data()
     s = _create(bt_client).json()
@@ -819,6 +870,7 @@ def test_session_without_discipline_lock_can_always_rewind(bt_client):
 
 # --- FXR_V2_SPEC.md G1: assets[], end_date, quick_quantity, v1 migration.
 
+@pytest.mark.needs_data
 def test_create_session_v2_fields_default_and_roundtrip(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client, name="  London reps  ", quick_quantity=2).json()
@@ -829,6 +881,7 @@ def test_create_session_v2_fields_default_and_roundtrip(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{created['id']}").json() == created
 
 
+@pytest.mark.needs_data
 def test_create_session_accepts_assets_and_picks_the_primary(bt_client):
     _skip_if_no_mes_data()
     body = {"base_timeframe": "5min", "start_time": _valid_start_time(), "assets": ["MNQ", "MES"], "instrument": "MES"}
@@ -846,6 +899,7 @@ def test_create_session_rejects_bad_assets(bt_client, extra):
     assert bt_client.post("/api/bt-sessions", json=body).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_create_session_rejects_end_date_not_after_start_or_with_random_start(bt_client):
     _skip_if_no_mes_data()
     start = _valid_start_time()
@@ -855,6 +909,7 @@ def test_create_session_rejects_end_date_not_after_start_or_with_random_start(bt
     assert _create(bt_client, end_date=start + 3600).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_cursor_cannot_pass_end_date(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client, end_date=_valid_start_time() + 3600).json()
@@ -865,6 +920,7 @@ def test_cursor_cannot_pass_end_date(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{created['id']}").json()["cursor_time"] == created["end_date"]
 
 
+@pytest.mark.needs_data
 def test_update_settings_persists_quick_quantity_and_name(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -879,6 +935,7 @@ def test_update_settings_persists_quick_quantity_and_name(bt_client):
     assert bt_client.patch("/api/bt-sessions/nope/settings", json={"quick_quantity": 1}).status_code == 404
 
 
+@pytest.mark.needs_data
 def test_update_settings_quick_quantity_respects_the_prop_cap(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client, prop_ruleset="topstep_50k").json()
@@ -958,6 +1015,7 @@ def _slice_body(**overrides):
     return body
 
 
+@pytest.mark.needs_data
 def test_partial_exits_merge_into_one_trade_with_summed_pnl_and_weighted_exit(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client, risk_per_trade_percent=0.6).json()
@@ -991,6 +1049,7 @@ def test_partial_exits_merge_into_one_trade_with_summed_pnl_and_weighted_exit(bt
     assert t["bars_held"] == 6
 
 
+@pytest.mark.needs_data
 def test_each_partial_exit_hits_the_balance_once(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -1002,6 +1061,7 @@ def test_each_partial_exit_hits_the_balance_once(bt_client):
     assert r2["session"]["account"]["balance"] == pytest.approx(start + 49.0 + 198.0)
 
 
+@pytest.mark.needs_data
 def test_partial_exits_merge_regardless_of_arrival_order(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -1016,6 +1076,7 @@ def test_partial_exits_merge_regardless_of_arrival_order(bt_client):
     assert t["pnl_usd"] == pytest.approx(247.0)
 
 
+@pytest.mark.needs_data
 def test_exit_beyond_the_entry_size_is_refused(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -1026,6 +1087,7 @@ def test_exit_beyond_the_entry_size_is_refused(bt_client):
     assert len(bt_client.get(base).json()) == 1
 
 
+@pytest.mark.needs_data
 def test_trades_without_a_key_stay_separate_and_legacy_shape_holds(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -1037,6 +1099,7 @@ def test_trades_without_a_key_stay_separate_and_legacy_shape_holds(bt_client):
     assert all(len(t["exits"]) == 1 for t in trades)
 
 
+@pytest.mark.needs_data
 def test_position_roundtrips_trade_key_initial_size_and_ghosts(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -1053,6 +1116,7 @@ def test_position_roundtrips_trade_key_initial_size_and_ghosts(bt_client):
 # the tags / ticked rules / journal draft that ride on an order and its position
 # until the trade is journaled.
 
+@pytest.mark.needs_data
 def test_checklist_defaults_empty_and_roundtrips_cleaned(bt_client):
     _skip_if_no_mes_data()
     assert _create(bt_client).json()["checklist"] == []
@@ -1061,6 +1125,7 @@ def test_checklist_defaults_empty_and_roundtrips_cleaned(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{created['id']}").json()["checklist"] == created["checklist"]
 
 
+@pytest.mark.needs_data
 def test_checklist_is_bounded(bt_client):
     _skip_if_no_mes_data()
     assert _create(bt_client, checklist=["x" * 201]).status_code == 400
@@ -1068,6 +1133,7 @@ def test_checklist_is_bounded(bt_client):
     assert _create(bt_client, checklist=[f"rule {i}" for i in range(30)]).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_update_settings_replaces_the_checklist_and_leaves_the_rest(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client, quick_quantity=3, checklist=["a"]).json()
@@ -1098,6 +1164,7 @@ def test_v1_session_without_a_checklist_loads_with_an_empty_one(bt_client, tmp_p
     assert bt_client.get(f"/api/bt-sessions/{sid}").json()["checklist"] == []
 
 
+@pytest.mark.needs_data
 def test_working_order_roundtrips_dialog_choices(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -1112,6 +1179,7 @@ def test_working_order_roundtrips_dialog_choices(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{created['id']}").json()["working_orders"] == [{**order, "instrument": "MES"}]
 
 
+@pytest.mark.needs_data
 def test_position_roundtrips_tags_checklist_and_journal_draft(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -1123,6 +1191,7 @@ def test_position_roundtrips_tags_checklist_and_journal_draft(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{created['id']}").json()["position"] == {**payload, "instrument": "MES"}
 
 
+@pytest.mark.needs_data
 def test_record_trade_stores_dialog_tags_checklist_and_notes_on_the_new_trade(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -1137,6 +1206,7 @@ def test_record_trade_stores_dialog_tags_checklist_and_notes_on_the_new_trade(bt
     assert t["tags"] == ["breakout"] and t["notes"] == "thesis: retest"
 
 
+@pytest.mark.needs_data
 def test_fresh_trade_has_no_checklist(bt_client):
     _skip_if_no_mes_data()
     session = _create(bt_client).json()
@@ -1154,12 +1224,14 @@ def _scalper(**overrides):
     return body
 
 
+@pytest.mark.needs_data
 def test_a_new_session_has_no_scalper_config_until_one_is_saved(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
     assert created["scalper"] is None
 
 
+@pytest.mark.needs_data
 def test_update_settings_persists_scalper_and_survives_reload(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -1176,6 +1248,7 @@ def test_update_settings_persists_scalper_and_survives_reload(bt_client):
     assert got["scalper"]["armed"] is False and got["quick_quantity"] == 3
 
 
+@pytest.mark.needs_data
 def test_scalper_is_per_session(bt_client):
     _skip_if_no_mes_data()
     a = _create(bt_client).json()
@@ -1184,6 +1257,7 @@ def test_scalper_is_per_session(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{b['id']}").json()["scalper"] is None
 
 
+@pytest.mark.needs_data
 def test_scalper_break_even_is_dropped_without_a_stop(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -1192,6 +1266,7 @@ def test_scalper_break_even_is_dropped_without_a_stop(bt_client):
     assert r.status_code == 200 and r.json()["scalper"]["be_on"] is False and r.json()["scalper"]["sl_on"] is False
 
 
+@pytest.mark.needs_data
 def test_scalper_rejects_impossible_values_and_units(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -1202,6 +1277,7 @@ def test_scalper_rejects_impossible_values_and_units(bt_client):
     assert bt_client.get(f"/api/bt-sessions/{created['id']}").json()["scalper"] is None
 
 
+@pytest.mark.needs_data
 def test_scalper_can_be_cleared_back_to_defaults(bt_client):
     _skip_if_no_mes_data()
     created = _create(bt_client).json()
@@ -1213,6 +1289,7 @@ def test_scalper_can_be_cleared_back_to_defaults(bt_client):
 # --- FXR_V2_SPEC.md section 5 (G5): the chart timeframe and the step size are
 # their own settings; the cursor counts in 1m bars; v1 sessions keep behaving.
 
+@pytest.mark.needs_data
 def test_a_new_session_charts_and_steps_by_its_base_timeframe_by_default(bt_client):
     _skip_if_no_mes_data()
     data = _create(bt_client).json()
@@ -1220,12 +1297,14 @@ def test_a_new_session_charts_and_steps_by_its_base_timeframe_by_default(bt_clie
     assert data["cursor_time"] == data["start_time"]
 
 
+@pytest.mark.needs_data
 def test_a_session_can_be_created_with_its_own_chart_timeframe_and_step_size(bt_client):
     _skip_if_no_mes_data()
     data = _create(bt_client, base_timeframe="5min", chart_timeframe="1h", step_size="1min").json()
     assert data["chart_timeframe"] == "1h" and data["step_size"] == "1min" and data["base_timeframe"] == "5min"
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("field", ["chart_timeframe", "step_size"])
 def test_create_rejects_a_timeframe_below_1m_or_unknown(bt_client, field):
     _skip_if_no_mes_data()
@@ -1233,6 +1312,7 @@ def test_create_rejects_a_timeframe_below_1m_or_unknown(bt_client, field):
         assert _create(bt_client, **{field: bad}).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_update_settings_persists_chart_timeframe_and_step_size_and_survives_reload(bt_client):
     _skip_if_no_mes_data()
     sid = _create(bt_client).json()["id"]
@@ -1246,6 +1326,7 @@ def test_update_settings_persists_chart_timeframe_and_step_size_and_survives_rel
     assert got["chart_timeframe"] == "1h" and got["step_size"] == "15min"
 
 
+@pytest.mark.needs_data
 def test_update_settings_rejects_a_bad_or_cleared_timeframe(bt_client):
     _skip_if_no_mes_data()
     sid = _create(bt_client).json()["id"]

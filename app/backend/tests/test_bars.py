@@ -12,6 +12,7 @@ def _skip_if_no_mes_data():
         pytest.skip("MES data file not present")
 
 
+@pytest.mark.needs_data
 def test_bars_shape_1min(client):
     _skip_if_no_mes_data()
     ts_from = int(pd.Timestamp("2025-03-10 14:30:00", tz="UTC").timestamp())
@@ -28,6 +29,7 @@ def test_bars_shape_1min(client):
     assert times[0] >= ts_from
 
 
+@pytest.mark.needs_data
 def test_bars_downsamples_wide_window_honestly(client):
     _skip_if_no_mes_data()
     ts_from = int(pd.Timestamp("2025-01-01 00:00:00", tz="UTC").timestamp())

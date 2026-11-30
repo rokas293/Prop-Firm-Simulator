@@ -33,6 +33,7 @@ def _assert_frames_identical(expected: pd.DataFrame, actual: pd.DataFrame, what:
         raise AssertionError(f"{what} differs from the recorded reference:\n{e}") from None
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
 def test_engine_reproduces_recorded_reference(case):
     golden_path = FIXTURE_DIR / f"{case.name}.json"
@@ -57,6 +58,7 @@ def test_engine_reproduces_recorded_reference(case):
     assert out["meta"] == golden["meta"], f"{case.name}: meta.json differs from reference"
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("case", R1_CASES, ids=[c.name for c in R1_CASES])
 def test_r1_rule_set_still_reproduces_the_r1_reference(case):
     """R2 changed the rules on purpose (reports/R2/, FIXTURE_DIR provenance). The R1 reference is kept: a
@@ -74,6 +76,7 @@ def test_r1_rule_set_still_reproduces_the_r1_reference(case):
     assert out["meta"] == golden["meta"]
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("case", V1_CASES, ids=[c.name for c in V1_CASES])
 def test_v1_convention_still_reproduces_the_pre_r1_reference(case):
     """R1: the legacy convention (close-marked, no holding rule) is frozen. A persisted Autopilot run
@@ -122,6 +125,7 @@ def test_reference_covers_the_engine_paths_the_refactor_could_break():
     assert any(sym.startswith("news") for sym in {f["reason"].split(":")[0] for f in fills if f["reason"]})
 
 
+@pytest.mark.needs_data
 @pytest.mark.skipif(os.environ.get("PROPBT_SLOW") != "1", reason="opt-in: slow, set PROPBT_SLOW=1")
 @pytest.mark.skipif(not HISTORICAL_BUNDLE.exists(), reason="opt-in: needs the historical run bundle (runs/ is git-ignored); only checked with PROPBT_SLOW=1")
 def test_historical_run_bundle_reproduces(tmp_path):

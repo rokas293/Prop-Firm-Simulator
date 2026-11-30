@@ -26,6 +26,8 @@ from app.backend.tests.test_autopilot_parity import (  # noqa: F401
     SYMBOL, _unix, api, create_session, mnq, move_cursor, reopen, switch_on,
 )
 
+pytestmark = pytest.mark.needs_data
+
 CAP_RULES = {
     "profit_target": 3000.0, "max_loss": 2000.0, "max_loss_type": "eod_trailing", "max_loss_locks_at_start": True,
     "daily_loss_limit": None, "consistency_pct": None, "max_contracts": 2, "no_overnight": False,

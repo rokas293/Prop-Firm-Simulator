@@ -19,6 +19,8 @@ from app.backend.tests.test_autopilot_parity import (  # noqa: F401 -- fixtures 
 from propbt.config import load_prop_rules
 from propbt.engine.events import FillType
 
+pytestmark = pytest.mark.needs_data
+
 
 def rules_dict(**over) -> dict:
     return {**prop_presets.topstep_50k().rules.model_dump(), **over}    # R1: the preset (flat by 16:10) = load_prop_rules()

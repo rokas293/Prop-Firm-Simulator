@@ -155,6 +155,7 @@ def test_rules_equal_to_the_pre_g10c_preset_keep_the_topstep_label():
 
 # ----------------------------- creating prop sessions -----------------------------
 
+@pytest.mark.needs_data
 def test_the_topstep_preset_session_gets_the_preset_rules(bt_client):
     r = _create(bt_client, prop_ruleset="topstep_50k")
     assert r.status_code == 200, r.text
@@ -163,6 +164,7 @@ def test_the_topstep_preset_session_gets_the_preset_rules(bt_client):
     assert a["prop_rules"] == prop_presets.topstep_50k().rules.model_dump()
 
 
+@pytest.mark.needs_data
 def test_custom_rules_are_stored_and_labelled_custom(bt_client):
     r = _create(bt_client, prop_ruleset="custom", prop_rules=CUSTOM_RULES, quick_quantity=2)
     assert r.status_code == 200, r.text
@@ -176,12 +178,14 @@ def test_custom_rules_are_stored_and_labelled_custom(bt_client):
     assert again["account"]["prop_rules"] == a["prop_rules"]
 
 
+@pytest.mark.needs_data
 def test_custom_rules_that_equal_the_preset_are_labelled_with_it(bt_client):
     rules = prop_presets.topstep_50k().rules.model_dump()
     r = _create(bt_client, prop_ruleset="custom", prop_rules=rules)
     assert r.json()["account"]["prop_ruleset"] == "topstep_50k"
 
 
+@pytest.mark.needs_data
 def test_an_edited_preset_becomes_custom(bt_client):
     rules = {**prop_presets.topstep_50k().rules.model_dump(), "profit_target": 4000.0}
     r = _create(bt_client, prop_ruleset="topstep_50k", prop_rules=rules)
@@ -189,6 +193,7 @@ def test_an_edited_preset_becomes_custom(bt_client):
     assert r.json()["account"]["prop_ruleset"] == "custom"
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize(
     "overrides, message",
     [
@@ -216,6 +221,7 @@ def test_an_out_of_range_rule_is_a_422(bt_client):
     assert r.status_code == 422
 
 
+@pytest.mark.needs_data
 def test_optional_rules_may_be_left_out(bt_client):
     minimal = {"profit_target": 1000.0, "max_loss": 500.0}
     r = _create(bt_client, prop_ruleset="custom", prop_rules=minimal)
@@ -247,6 +253,7 @@ def _verdict(client, rules: dict, trades: list) -> dict:
     return ma.prop_status(sid).model_dump()
 
 
+@pytest.mark.needs_data
 def test_a_static_floor_does_not_trail_where_eod_trailing_would(bt_client):
     base = {"profit_target": 4000.0, "max_loss": 1000.0, "max_loss_locks_at_start": False}
     # +800 (balance 50,800), then a trade that dips 200 points ($1,000): equity 49,800.
@@ -257,6 +264,7 @@ def test_a_static_floor_does_not_trail_where_eod_trailing_would(bt_client):
     assert _verdict(bt_client, {**base, "max_loss_type": "static"}, trades)["status"] == "incomplete"
 
 
+@pytest.mark.needs_data
 def test_intraday_trailing_takes_the_trades_high_into_account(bt_client):
     base = {"profit_target": 4000.0, "max_loss": 1000.0, "max_loss_locks_at_start": False}
     # One trade rises 250 points ($1,250) then ends at a loss after dipping 150 points ($750)
@@ -267,6 +275,7 @@ def test_intraday_trailing_takes_the_trades_high_into_account(bt_client):
     assert _verdict(bt_client, {**base, "max_loss_type": "eod_trailing"}, trades)["status"] == "incomplete"
 
 
+@pytest.mark.needs_data
 def test_no_consistency_rule_lets_one_big_day_pass(bt_client):
     rules = {"profit_target": 1000.0, "max_loss": 1500.0, "max_loss_type": "static"}
     trades = [_trade(1, 0, 1200.0)]
@@ -275,6 +284,7 @@ def test_no_consistency_rule_lets_one_big_day_pass(bt_client):
     assert _verdict(bt_client, held_back, trades)["status"] == "incomplete"
 
 
+@pytest.mark.needs_data
 def test_the_daily_loss_limit_is_optional_in_the_equity_timeline(bt_client):
     sid = _create(bt_client, prop_ruleset="custom", prop_rules={"profit_target": 1000.0, "max_loss": 1500.0}).json()["id"]
     bts._write_trades(sid, [{**_trade(1, 0, -300.0), "session_id": sid}])
@@ -289,6 +299,7 @@ def test_the_daily_loss_limit_is_optional_in_the_equity_timeline(bt_client):
 
 # --------------------------------- the date range ---------------------------------
 
+@pytest.mark.needs_data
 def test_end_date_must_be_after_the_start_and_inside_the_data(bt_client):
     lo, hi = bts.bar_service.get_instrument_range("MES")
     assert _create(bt_client, end_date=_start() - 60).status_code == 400
@@ -297,6 +308,7 @@ def test_end_date_must_be_after_the_start_and_inside_the_data(bt_client):
     assert _create(bt_client, end_date=_start() + DAY).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_random_start_with_a_duration_derives_the_end_inside_the_data(bt_client):
     lo, hi = bts.bar_service.get_instrument_range("MES")
     r = _create(bt_client, random_start=True, start_time=None, random_duration_seconds=7 * DAY)
@@ -306,6 +318,7 @@ def test_random_start_with_a_duration_derives_the_end_inside_the_data(bt_client)
     assert lo <= s["start_time"] and s["end_date"] <= hi
 
 
+@pytest.mark.needs_data
 def test_random_start_rules(bt_client):
     assert _create(bt_client, random_start=True, end_date=_start() + DAY).status_code == 400
     assert _create(bt_client, random_duration_seconds=DAY).status_code == 400
@@ -318,6 +331,7 @@ def test_random_start_rules(bt_client):
 
 # ------------------------------ commissions and options ------------------------------
 
+@pytest.mark.needs_data
 def test_commission_per_instrument_prices_the_primary_asset(bt_client):
     r = _create(bt_client, assets=["MES"], commissions={"MES": 0.62})
     a = r.json()["account"]
@@ -326,6 +340,7 @@ def test_commission_per_instrument_prices_the_primary_asset(bt_client):
     assert _create(bt_client, commissions={"MES": -1.0}).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_setup_options_list_the_ranges_and_presets(bt_client):
     r = bt_client.get("/api/bt-sessions/setup-options")
     assert r.status_code == 200
@@ -340,6 +355,7 @@ def test_setup_options_list_the_ranges_and_presets(bt_client):
 
 # ------------------------------------ home page ------------------------------------
 
+@pytest.mark.needs_data
 def test_home_overview_counts_trades_wins_and_weekdays(bt_client):
     sid = _create(bt_client).json()["id"]
     trades = [_trade(1, 0, 100.0), _trade(2, 0, -50.0), {**_trade(3, 1, 80.0), "side": "short"}, _trade(4, 1, 30.0)]
@@ -360,6 +376,7 @@ def test_home_overview_is_empty_without_trades(bt_client):
     assert len(body["weekday"]) == 5 and all(d["win_rate"] is None for d in body["weekday"])
 
 
+@pytest.mark.needs_data
 def test_archived_sessions_do_not_count_on_the_home_page(bt_client):
     sid = _create(bt_client).json()["id"]
     bts._write_trades(sid, [{**_trade(1, 0, 100.0), "session_id": sid}])
@@ -367,6 +384,7 @@ def test_archived_sessions_do_not_count_on_the_home_page(bt_client):
     assert bt_client.get("/api/bt-sessions/home").json()["kpis"]["trades"] == 0
 
 
+@pytest.mark.needs_data
 def test_the_session_list_carries_progress(bt_client):
     start = _start()
     r = _create(bt_client, end_date=start + 5 * DAY)
@@ -381,6 +399,7 @@ def test_the_session_list_carries_progress(bt_client):
     assert row["progress"]["fraction"] is None and row["progress"]["trading_days_remaining"] is None
 
 
+@pytest.mark.needs_data
 def test_progress_is_complete_when_the_cursor_reaches_the_last_bar_of_the_end_date(bt_client):
     start = _start()
     end = start + 2 * DAY

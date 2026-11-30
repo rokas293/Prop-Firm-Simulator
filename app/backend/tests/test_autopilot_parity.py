@@ -39,6 +39,8 @@ from propbt.sim.combine import DEFAULT_WARMUP_DAYS
 from propbt.strategy.combined import build_combined_strategy_factory
 from propbt.strategy.session_open import load_session_open_config
 
+pytestmark = pytest.mark.needs_data
+
 CONFIG_ID = "strategy_session_open"
 SYMBOL = "MNQ"
 SESS = load_sessions()

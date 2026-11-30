@@ -89,6 +89,7 @@ def test_only_the_guard_reads_bar_files():
         assert not any(word in text for word in forbidden), path.name
 
 
+@pytest.mark.needs_data
 @pytest.mark.parametrize("symbol", ["MNQ", "MES"])
 @pytest.mark.skipif(not (PROJECT_ROOT / "MNQ_1m.parquet").exists(), reason="market data is not in the repo")
 def test_real_files_give_the_pre_registered_calendar(symbol):

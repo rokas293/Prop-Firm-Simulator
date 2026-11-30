@@ -70,6 +70,7 @@ def _assert_matches(rows, trades_by_session):
         assert row["notes"] == ("'" + notes if notes[:1] in "=+-@" and notes else notes)
 
 
+@pytest.mark.needs_data
 def test_session_csv_matches_trade_list(bt_client):
     _skip_if_no_mes_data()
     sid = _session_with_trades(bt_client, "CSV session")
@@ -90,6 +91,7 @@ def test_session_csv_matches_trade_list(bt_client):
     assert rows[1]["notes"] == "'=SUM(A1)"
 
 
+@pytest.mark.needs_data
 def test_all_sessions_csv_matches_every_trade_list_including_archived(bt_client):
     _skip_if_no_mes_data()
     a = _session_with_trades(bt_client, "First")
@@ -114,6 +116,7 @@ def test_empty_export_is_just_the_header(bt_client):
     assert text.strip() == ",".join(trades_csv.COLUMNS)
 
 
+@pytest.mark.needs_data
 def test_journal_never_deletes_trades(bt_client):
     _skip_if_no_mes_data()
     sid = _session_with_trades(bt_client, "Keep")

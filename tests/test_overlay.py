@@ -53,6 +53,7 @@ def stepper(df, overlay=None, strategy=None, prop=None, tracker=None, **kw):
     return s
 
 
+@pytest.mark.needs_data
 def test_an_all_zero_view_changes_nothing(mes_week):
     ref = run_backtest(
         mes_week, symbol="MES", strategy=strat(), contracts=load_contracts(), prop_rules_config=load_prop_rules(),

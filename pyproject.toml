@@ -19,6 +19,10 @@ research = ["numba>=0.60", "psutil>=5.9"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "needs_data: needs gitignored market data (MNQ/MES/ZN parquets, news_events.csv, merged Pass Lab cache); CI deselects with -m 'not needs_data'",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

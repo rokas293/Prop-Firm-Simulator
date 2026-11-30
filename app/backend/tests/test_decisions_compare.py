@@ -79,6 +79,7 @@ def run10h(api, mnq):
     return sid, window, start
 
 
+@pytest.mark.needs_data
 def test_the_served_records_are_exactly_the_offline_engines(api, mnq, run10h):
     sid, window, start = run10h
     want = offline_records(mnq, window[0], window[-1], base_text())
@@ -91,6 +92,7 @@ def test_the_served_records_are_exactly_the_offline_engines(api, mnq, run10h):
     assert ap["decisions"] == want.counts()
 
 
+@pytest.mark.needs_data
 def test_nothing_is_served_for_a_bar_the_cursor_has_not_reached(api, mnq):
     start = reopen("2023-03-07")
     window = mnq.loc[start:start + pd.Timedelta(hours=10)].index
@@ -118,6 +120,7 @@ def test_nothing_is_served_for_a_bar_the_cursor_has_not_reached(api, mnq):
     assert after[target["id"]]["execution"]["time"] == t + 60
 
 
+@pytest.mark.needs_data
 def test_a_closed_trade_is_linked_from_its_entry_and_its_exit(api, run10h):
     sid, _, _ = run10h
     trades = {t["trade_key"]: t for t in api.get(f"/api/bt-sessions/{sid}/trades").json()}
@@ -131,6 +134,7 @@ def test_a_closed_trade_is_linked_from_its_entry_and_its_exit(api, run10h):
     assert {r["trade_key"] for r in linked} == set(trades)
 
 
+@pytest.mark.needs_data
 def test_records_survive_a_restart_of_the_server(api, mnq):
     start = reopen("2023-03-07")
     window = mnq.loc[start:start + pd.Timedelta(hours=10)].index
@@ -153,6 +157,7 @@ def test_records_survive_a_restart_of_the_server(api, mnq):
     assert [g["id"] for g in got][: len(before)] == [b["id"] for b in before]
 
 
+@pytest.mark.needs_data
 def test_a_session_without_a_run_serves_no_records(api, mnq):
     start = reopen("2023-03-07")
     sid = create_session(api, start, start + pd.Timedelta(hours=1))["id"]
@@ -160,6 +165,7 @@ def test_a_session_without_a_run_serves_no_records(api, mnq):
     assert api.get("/api/bt-sessions/nope/decisions").status_code == 404
 
 
+@pytest.mark.needs_data
 def test_switching_off_cancels_the_pending_decision_in_its_record(api, mnq):
     start = reopen("2023-03-07")
     window = mnq.loc[start:start + pd.Timedelta(hours=4)].index
@@ -221,6 +227,7 @@ def post_compare(api, sid: str, variants=VARIANTS, **extra):
     return api.get(f"/api/bt-sessions/{sid}/compare/{job['compare_id']}")
 
 
+@pytest.mark.needs_data
 def test_each_compared_run_equals_an_independent_offline_run(api, mnq, compare_session):
     sid, window = compare_session
     r = post_compare(api, sid)
@@ -268,6 +275,7 @@ def test_each_compared_run_equals_an_independent_offline_run(api, mnq, compare_s
     assert res["runs"][2]["stats"]["trades"] < res["runs"][0]["stats"]["trades"]
 
 
+@pytest.mark.needs_data
 def test_a_compared_runs_decisions_are_the_offline_engines_and_persisted(api, mnq, compare_session):
     sid, window = compare_session
     res = post_compare(api, sid).json()
@@ -285,6 +293,7 @@ def test_a_compared_runs_decisions_are_the_offline_engines_and_persisted(api, mn
     assert api.get(f"/api/bt-sessions/{sid}/compare").json()[0] == res
 
 
+@pytest.mark.needs_data
 def test_the_window_never_runs_past_the_cursor(api, mnq):
     start = reopen("2023-03-07")
     window = mnq.loc[start:start + pd.Timedelta(hours=28)].index
@@ -301,6 +310,7 @@ def test_the_window_never_runs_past_the_cursor(api, mnq):
     assert late.status_code == 400 and "cursor" in late.json()["detail"]
 
 
+@pytest.mark.needs_data
 def test_compare_refuses_what_it_cannot_run(api, mnq, compare_session):
     sid, _ = compare_session
     assert post_compare(api, sid, VARIANTS[:1]).status_code == 400
@@ -323,6 +333,7 @@ def test_compare_refuses_what_it_cannot_run(api, mnq, compare_session):
     assert r.status_code == 400 and "nothing to compare" in r.json()["detail"]
 
 
+@pytest.mark.needs_data
 def test_a_compared_run_opens_as_a_replay_that_reproduces_it(api, mnq, compare_session):
     sid, window = compare_session
     res = post_compare(api, sid).json()
@@ -360,6 +371,7 @@ def test_a_compared_run_opens_as_a_replay_that_reproduces_it(api, mnq, compare_s
     assert api.get(f"/api/bt-sessions/{nid}").json()["account"]["balance"] == run["stats"]["final_balance"]
 
 
+@pytest.mark.needs_data
 def test_unknown_compare_ids_are_404(api, compare_session):
     sid, _ = compare_session
     assert api.get(f"/api/bt-sessions/{sid}/compare/nope").status_code == 404
@@ -369,6 +381,7 @@ def test_unknown_compare_ids_are_404(api, compare_session):
 
 # ---- the brief list and one record in full --------------------------------------------------
 
+@pytest.mark.needs_data
 def test_the_brief_list_leaves_out_inputs_and_one_record_comes_back_in_full(api, run10h):
     sid, _, _ = run10h
     full = served(api, sid)
@@ -385,6 +398,7 @@ def test_the_brief_list_leaves_out_inputs_and_one_record_comes_back_in_full(api,
     assert api.get(f"/api/bt-sessions/{sid}/decisions/continuation:1:0").status_code == 404
 
 
+@pytest.mark.needs_data
 def test_a_run_from_before_decision_records_gets_them_when_first_read(api, mnq, run10h):
     sid, window, _ = run10h
     want = served(api, sid)
@@ -399,6 +413,7 @@ def test_a_run_from_before_decision_records_gets_them_when_first_read(api, mnq, 
 
 # ---- G11b: compare as a background job -------------------------------------------------------------
 
+@pytest.mark.needs_data
 def test_a_compare_reports_its_cost_before_it_starts(api, mnq, compare_session):
     sid, window = compare_session
     r = api.post(f"/api/bt-sessions/{sid}/compare/estimate", json={"variants": VARIANTS})
@@ -415,6 +430,7 @@ def test_a_compare_reports_its_cost_before_it_starts(api, mnq, compare_session):
     assert api.post(f"/api/bt-sessions/{sid}/compare/estimate", json={"variants": VARIANTS[:1]}).status_code == 400
 
 
+@pytest.mark.needs_data
 def test_a_compare_job_reports_progress_and_ends_with_its_result(api, mnq, compare_session):
     sid, _ = compare_session
     r = api.post(f"/api/bt-sessions/{sid}/compare", json={"variants": VARIANTS})
@@ -435,6 +451,7 @@ def test_a_compare_job_reports_progress_and_ends_with_its_result(api, mnq, compa
     assert api.get(f"/api/bt-sessions/other/compare/jobs/{job['id']}").status_code == 404
 
 
+@pytest.mark.needs_data
 def test_a_compare_can_be_cancelled_and_leaves_nothing_behind(api, mnq, compare_session, monkeypatch):
     sid, _ = compare_session
     real = compare_service._run_one
@@ -460,6 +477,7 @@ def test_a_compare_can_be_cancelled_and_leaves_nothing_behind(api, mnq, compare_
     assert post_compare(api, sid).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_the_progress_hook_changes_no_result(api, mnq, compare_session):
     """`on_bars` only observes: a run with the hook equals the same run without it, number for number."""
     sid, window = compare_session

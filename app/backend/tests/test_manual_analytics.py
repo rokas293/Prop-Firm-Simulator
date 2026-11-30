@@ -361,6 +361,7 @@ def test_monte_carlo_also_works_on_an_engine_run(bt_client):
 
 # ----------------------------------------------------------- session creation
 
+@pytest.mark.needs_data
 def test_create_session_with_prop_ruleset_requires_matching_balance(bt_client):
     from propbt.config import load_data_paths
     paths = load_data_paths()
@@ -424,6 +425,7 @@ def test_plain_practice_session_has_no_position_cap(bt_client):
     assert bt_client.patch("/api/bt-sessions/free/cursor", json={"cursor_time": _ts("14:00"), "position": _position(25), "working_orders": []}).status_code == 200
 
 
+@pytest.mark.needs_data
 def test_create_topstep_session_sets_the_cap_and_rejects_quick_quantity_over_it(bt_client):
     from propbt.config import load_data_paths
     paths = load_data_paths()
