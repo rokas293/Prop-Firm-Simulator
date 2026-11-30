@@ -1,5 +1,7 @@
 # FXR manual backtesting platform (MNQ / MES)
 
+[![CI](https://github.com/rokas293/Prop-Firm-Simulator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rokas293/Prop-Firm-Simulator/actions/workflows/ci.yml)
+
 An FX Replay-style platform for manually backtesting, journaling and analyzing
 trades on MNQ and MES futures, built on top of `propbt`, an automated backtest
 engine that validates a strategy against the Topstep $50k Combine rules

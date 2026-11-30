@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes, one section per release (see `ROADMAP.md`). Dates are the day the tag was cut.
+
+## [0.1.0] - 2026-11-30 - CI
+
+Every change to `main` now goes through a pull request that CI has to pass, with no market data on the runner.
+
+### Added
+- **GitHub Actions CI** (`.github/workflows/ci.yml`, on pull requests and pushes to `main`; `contents: read`;
+  `timeout-minutes` on every job; superseded runs are cancelled on pull requests only):
+  - **python**: `uv sync --frozen`, `ruff check .`, then the engine suite and the backend suite with
+    `-m "not needs_data"` against an empty `PROPBT_DATA_DIR`. JUnit XML is uploaded as an artifact.
+  - **frontend**: `npm ci`, ESLint, vitest, `tsc` + production build (Node from `.nvmrc`).
+  - **data-guard**: `scripts/check_no_market_data.py`.
+- **Branch protection on `main`** (ruleset, no bypass for anyone): pull request required, the three checks
+  required and up to date, force-pushes and deletion blocked. Proven by PR #22 (a deliberately broken test).
+- **Lock file**: `uv.lock` for Windows and Linux, `.python-version` 3.11. The numeric stack is held at the
+  versions the golden results were produced with (numpy 2.1, pandas 2.2, pyarrow 23, numba 0.65); lifting that
+  is issue #20.
+- **ruff** config + baseline (default rules; 1,847 existing violations in 118 files baselined per file).
+- **ESLint 9** flat config + baseline (0 errors, 17 warnings), `.nvmrc` 22.
+- **Data-leak guard** with tests and an optional pre-push hook (`git config core.hooksPath scripts/hooks`).
+- **`needs_data` policy**: tests that need the licensed data carry the marker; CI deselects them. On a machine
+  with an empty data dir they now fail with a "needs data: ..." message naming the folder. `PROPBT_ALLOW_SKIPS`
+  is never set in CI.
+- CI status badge in the README.
+
+### Fixed
+- `propbt/sim/monte_carlo.py`: numpy is imported at module level, so the annotations of
+  `_max_drawdown_rows` resolve (`typing.get_type_hints` used to raise `NameError`).
+
+### Before this release (Phase 0)
+- E2 Pass Lab closed with no in-sample edge over random entries; E1 dropped (`EXPERIMENT_LOG.md`).
+- Market data moved to the git-ignored `data/` folder, set with `PROPBT_DATA_DIR`; old spec files moved to `docs/archive/`.
+
+### Known
+- 118 files are baselined for ruff and the frontend has 17 ESLint warnings: clean-up is opt-in, per file.
+- `propbt/research/pass_lab/run_parity.py` has closures over loop variables (ruff B023, baselined).
+- Python type checking is not in CI yet.
+
+[0.1.0]: https://github.com/rokas293/Prop-Firm-Simulator/releases/tag/v0.1.0
