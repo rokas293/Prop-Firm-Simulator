@@ -28,3 +28,6 @@ app/frontend/dist/
 .env.*
 *.pem
 *.key
+
+# CI test reports
+junit/

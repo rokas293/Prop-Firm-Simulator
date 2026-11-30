@@ -6,3 +6,6 @@ reports/R1/golden_before/** -text
 
 # The uv lock file is machine-written; keep it LF so it is stable across Windows and Linux checkouts.
 uv.lock text eol=lf
+
+# Hook scripts run under sh, even on Windows (Git for Windows): LF only.
+scripts/hooks/* text eol=lf
