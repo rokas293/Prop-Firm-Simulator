@@ -31,7 +31,7 @@ engine that validates a strategy against the Topstep $50k Combine rules
 ## Run the platform
 
 ```bash
-pip install -e ".[dev]"            # once (see Setup below)
+uv sync --frozen --extra dev --extra viz --extra research   # once (see Setup below)
 npm install                        # once, project root
 npm --prefix app/frontend install  # once
 npm run dev                        # backend :8000 + frontend :5173
@@ -72,10 +72,15 @@ writes run bundles that the same app can review under the **Runs** tab.
 ## Setup
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-pip install -e ".[dev]"
+# Supported: uv, from the lock file (Windows and Linux; Python 3.11, see .python-version)
+uv sync --frozen --extra dev --extra viz --extra research
 ```
+
+`uv.lock` pins the versions the tests and the recorded results were produced with (numpy 2.1,
+pandas 2.2, pyarrow 23, numba 0.65). A plain `pip install -e ".[dev,viz,research]"` still works,
+but it resolves newer, **untested** versions (currently pandas 3 / numpy 2.4); use it only to try an
+upgrade. Moving the lock to newer versions is a deliberate change: re-run the golden tests with the
+data first (tracked in the "Dependency upgrade" issue).
 
 Data files (`MES_1m.parquet`, `MNQ_1m.parquet`, `ZN_1m.parquet`) are expected
 in `data/` (or `PROPBT_DATA_DIR`), per `propbt/config/data.yaml`.
