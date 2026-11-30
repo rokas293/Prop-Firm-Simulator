@@ -59,7 +59,7 @@ Only add a CV line once the release is done.
 - [x] Merge `e2-pass-lab` and `ci/phase1` into `main` (after the push safety check).
 - [x] Move root spec/roadmap files into `docs/archive/` (kept at root: README, CLAUDE.md, ROADMAP.md, THIRD_PARTY_NOTICES.md, plus the live EXPERIMENT_LOG.md and DESIGN_LANGUAGE.md).
 - [x] Move parquets and `news_events.csv` into git-ignored `data/` with a `PROPBT_DATA_DIR` setting.
-- [ ] GitHub Project board with one milestone per release.
+- [x] GitHub Project board with one milestone per release (milestones v0.1–v0.7, issues #1–#19, project: https://github.com/users/rokas293/projects/3).
 
 ### v0.1 — CI (weeks 1–2)
 - [ ] `needs_data` marker (done on `ci/phase1`), Python lock file, ruff + eslint baselines.
