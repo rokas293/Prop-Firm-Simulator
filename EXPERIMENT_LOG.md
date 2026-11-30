@@ -25,6 +25,13 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 |------|--------|-----------|--------------------|-----------|----------|-----------|------------|--------------------|---------|
 | 2026-08-02 | _baseline_ | MNQ | Baseline (MES-tuned SL points) | Reference point only | — | — | — | ~+0.00 (London) | BASELINE |
 | _(next)_ | | MNQ | Widen SL points to fit MNQ price scale | Stops are clipping noise (high MFE trades exiting at SL per V3 scatter) | | | | | |
+| 2026-11-30 | E2 (`reports/E2/results/pass_lab.json`) | MNQ, MES | **E2 Pass Lab closed.** 640 configs per instrument, session-open strategy vs 20 random-entry seeds, in-sample only | The session-open strategy passes a Topstep $50K Combine more often than random entries at the same sizing | — | best raw 24.1% MNQ / 23.4% MES (random: 21.5% / 21.7%) | not run | n/a | **CLOSED, no edge.** No in-sample evidence of beating random entries at any tested sizing: every gap CI includes zero (best-config gap +2.6 pts MNQ, +1.7 pts MES; largest gap in the grid +8.7 pts MNQ, +2.1 pts MES, also CI spanning zero). Not eligible for OOS. OOS (from 2024-10-14) and the lockbox stayed untouched. |
+| 2026-11-30 | E1 | MNQ, MES | Confluence study plus the global lockbox guard that E2 referenced | n/a | | | | | **DROPPED, never built.** E2's Strategy C (filter to E1's top bucket) stays a stub that raises. |
+
+## Closed experiments
+
+- **E2 (Pass Lab), closed 2026-11-30.** Headline: *no in-sample evidence that the strategy beats random entries at any tested sizing.* The best raw pass rate (about 24%) is not the result; the gap to the random-entry null (about 22%) is, and its CI includes zero. Pre-registration: `docs/experiments/E2_prereg.md`. Results and parity: `docs/experiments/`. Commit `02e0550` is the last E2 commit.
+- **E1, dropped 2026-11-30.** Never run.
 
 ## How to fill a row (daily loop)
 
