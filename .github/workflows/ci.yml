@@ -11,10 +11,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same ref supersedes the run in progress.
+# A newer push to a pull request supersedes that PR's run in progress. Runs on main are never cancelled,
+# so every merge gets a complete result.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Actions are pinned to a major version tag (setup-uv: an exact release). A commit SHA is the stricter option.
 jobs:
