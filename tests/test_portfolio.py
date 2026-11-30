@@ -19,7 +19,7 @@ def make_fill(ts, side, contracts, price, fill_type, commission=0.0, realized_pn
 def test_balance_unaffected_by_entry_fill(mes_spec):
     pf = Portfolio(contracts={"MES": mes_spec}, start_balance=50000.0)
     pf.apply_fill(make_fill("2025-01-06 14:31", Side.LONG, 1, 5000.0, FillType.ENTRY))
-    assert pf.balance == 49999.0  # DELIBERATELY WRONG: proves a red CI blocks the merge (reverted in the next commit)
+    assert pf.balance == 50000.0  # entries carry no realized pnl/commission in our round-turn convention
 
 
 def test_balance_updates_on_exit_fill_net_of_commission(mes_spec):
