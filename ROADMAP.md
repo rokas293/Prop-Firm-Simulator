@@ -62,13 +62,14 @@ Only add a CV line once the release is done.
 - [x] GitHub Project board with one milestone per release (milestones v0.1–v0.7, issues #1–#19, project: https://github.com/users/rokas293/projects/3).
 
 ### v0.1 — CI (weeks 1–2)
-- [ ] `needs_data` marker (done on `ci/phase1`), Python lock file, ruff + eslint baselines.
-- [ ] GitHub Actions: lint, type checks, `pytest -m "not needs_data"`, vitest, frontend build, data-leak guard.
-- [ ] Branch protection; status badge.
-- **Done when:** a broken test blocks a PR; no market data anywhere in CI.
+- [x] `needs_data` marker (done on `ci/phase1`), Python lock file, ruff + eslint baselines.
+- [x] GitHub Actions: lint, frontend type check (`tsc`), `pytest -m "not needs_data"`, vitest, frontend build, data-leak guard. (Python type checking is not in CI yet: first item of v0.2.)
+- [x] Branch protection; status badge.
+- **Done when:** a broken test blocks a PR; no market data anywhere in CI. **Done, v0.1.0 (2026-11-30):** PR #22 broke one engine test on purpose, CI went red and GitHub refused the merge.
 - **Skill:** CI, test strategy under licensed-data constraints.
 
 ### v0.2 — Containers, Jenkins, private deploy (weeks 3–5)
+- [ ] Python type checking in CI (mypy or pyright), baselined like ruff.
 - [ ] Multi-stage Dockerfiles, `.dockerignore`, Compose, `/api/health` with version + data status, data mounted read-only.
 - [ ] Synthetic market fixture: runs golden/causality/parity tests in CI and powers a demo mode.
 - [ ] Jenkins in Docker on a cloud VM: declarative Jenkinsfile, shared-library step, JCasC.
