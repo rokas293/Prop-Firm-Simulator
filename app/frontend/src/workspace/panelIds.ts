@@ -15,6 +15,7 @@ export const TRADE_LIST_PANEL_ID = 'trade-list'
 export const DASHBOARD_PANEL_ID = 'dashboard'
 export const PROP_RISK_PANEL_ID = 'prop-risk'
 export const EQUITY_PANEL_ID = 'equity'
+export const PASS_LAB_PANEL_ID = 'pass-lab'
 
 export type PanelId =
   | typeof CHART_PANEL_ID
@@ -22,6 +23,7 @@ export type PanelId =
   | typeof DASHBOARD_PANEL_ID
   | typeof PROP_RISK_PANEL_ID
   | typeof EQUITY_PANEL_ID
+  | typeof PASS_LAB_PANEL_ID
 
 export interface PanelDef {
   id: PanelId
@@ -35,4 +37,6 @@ export const PANEL_DEFS: PanelDef[] = [
   { id: DASHBOARD_PANEL_ID, title: 'Dashboard', component: DASHBOARD_PANEL_ID },
   { id: PROP_RISK_PANEL_ID, title: 'Prop Risk', component: PROP_RISK_PANEL_ID },
   { id: EQUITY_PANEL_ID, title: 'Equity', component: EQUITY_PANEL_ID },
+  // Not in any layout preset: it is about the E2 experiment, not the open run, so it opens only on request.
+  { id: PASS_LAB_PANEL_ID, title: 'Pass Lab', component: PASS_LAB_PANEL_ID },
 ]

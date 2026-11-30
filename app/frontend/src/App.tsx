@@ -22,6 +22,7 @@ const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
 // the dock workspace, the run list or the compare page up front.
 const ComparePage = lazy(() => import('./pages/ComparePage'))
 const RunsListPage = lazy(() => import('./pages/RunsListPage'))
+const PassLabPanel = lazy(() => import('./panels/PassLabPanel'))
 const Workspace = lazy(() => import('./workspace/Workspace'))
 const SessionWorkspace = lazy(() => import('./workspace/SessionWorkspace'))
 
@@ -180,8 +181,23 @@ export default function App() {
             >
               Runs
             </button>
+            <button
+              onClick={() => setLandingTab('passlab')}
+              className={`rounded-t px-3 py-2 text-xs ${
+                landingTab === 'passlab' ? 'bg-surface text-text' : 'text-text-muted hover:text-text'
+              }`}
+            >
+              Pass Lab
+            </button>
           </div>
-          {landingTab === 'runs' ? (
+          {landingTab === 'passlab' ? (
+            // Header 52px + this tab row 49px. A fixed height, so the panel's own scroll keeps its banner in view.
+            <div className="h-[calc(100vh-101px)]">
+              <Suspense fallback={<PageFallback />}>
+                <PassLabPanel />
+              </Suspense>
+            </div>
+          ) : landingTab === 'runs' ? (
             <Suspense fallback={<PageFallback />}>
               <RunsListPage />
             </Suspense>

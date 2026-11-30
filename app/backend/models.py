@@ -1318,3 +1318,162 @@ class BrowserDrawingsImportResult(BaseModel):
     sessions_missing: List[str] = Field(default_factory=list)
     # True once the shared layer and templates are on the server.
     workspace_imported: bool = False
+
+
+# ---- E2 Pass Lab (docs/experiments/E2_prereg.md section 7): the shape of the results file, as served ----
+
+class PassLabSampleRerun(BaseModel):
+    enabled: bool
+    reason: Optional[str] = None
+
+
+class PassLabPlacebo(BaseModel):
+    rotation_values: List[float]
+    largest_rotation: float
+    a_largest_gap: float
+    a_rank: int
+    above_rotations: bool
+    label: str
+    anti_a_largest: float
+
+
+class PassLabMaxT(BaseModel):
+    a_largest: Optional[float] = None
+    seed_largest: List[Optional[float]]
+    a_rank: Optional[int] = None
+    zero_spread_configs: int
+    zero_spread_a_above: int
+    seed_undefined_cells: int
+
+
+class PassLabGrossInterval(BaseModel):
+    n_a: int
+    n_null_mean: float
+    a_mean_r: float
+    null_mean_r: float
+    diff: float
+    ci: Dict[str, List[float]]
+    primary_block: int
+    seed_mean_range: List[float]
+
+
+class PassLabGrossRow(BaseModel):
+    signal_set: Literal["all", "ny"]
+    target_r: float
+    per_signal: PassLabGrossInterval
+    per_trade: PassLabGrossInterval
+
+
+class PassLabStress(BaseModel):
+    pass_rate: float
+    null_pass_rate: float
+    gap: float
+    gap_ci: List[float]
+
+
+class PassLabInstrumentSummary(BaseModel):
+    symbol: str
+    n_nominal: int
+    n_distinct: int
+    n_starts: int
+    largest_gap: float
+    largest_gap_id: str
+    evidence_ids: List[str]
+    benchmark: List[float]
+    touches: Dict[str, int]
+    first_signal_session_share: Optional[Dict[str, float]] = None
+    floor_overshoot_max: float
+    placebo: PassLabPlacebo
+    max_t: PassLabMaxT
+    gross_r: List[PassLabGrossRow]
+
+
+class PassLabStatus(BaseModel):
+    available: bool
+    # True whenever the numbers are the synthetic fixture: the panel shows its banner on this alone.
+    synthetic: bool
+    source: Optional[Literal["results", "fixture"]] = None
+    caveat: Optional[str] = None
+    headline: Optional[str] = None
+    meta: Optional[Dict[str, Any]] = None
+    stale_reasons: List[str] = Field(default_factory=list)
+    pooled: Optional[Dict[str, Any]] = None
+    sample_rerun: PassLabSampleRerun
+    instruments: List[PassLabInstrumentSummary] = Field(default_factory=list)
+
+
+class PassLabGridRow(BaseModel):
+    id: str
+    risk_usd: int
+    target_r: float
+    max_trades: int
+    profit_stop: Optional[float] = None
+    dll_on: bool
+    consistency: float
+    session_arm: str
+    pass_rate: float
+    null_pass_rate: float
+    gap: float
+    gap_ci: Dict[str, List[float]]
+    accounts_per_pass: Optional[float] = None
+    duplicate_of: Optional[str] = None
+    duplicates: int
+    evidence: bool
+    t: Optional[float] = None
+    placebo_gap_range: List[float]
+    anti_a_gap: float
+
+
+class PassLabNeighbour(BaseModel):
+    risk_usd: int
+    target_r: float
+    gap: float
+
+
+class PassLabTop10Row(PassLabGridRow):
+    neighbours: List[PassLabNeighbour]
+    stress: PassLabStress
+
+
+class PassLabTop10(BaseModel):
+    # Sent with the rows so the table cannot be drawn without it.
+    caveat: str
+    rows: List[PassLabTop10Row]
+
+
+class PassLabToPass(BaseModel):
+    median_days: Optional[float] = None
+    p90_days: Optional[float] = None
+    median_trades: Optional[float] = None
+    p90_trades: Optional[float] = None
+
+
+class PassLabConfigDetail(PassLabGridRow):
+    pass_rate_ci: List[float]
+    null_pass_rate_ci: List[float]
+    null_seed_range: List[float]
+    null_accounts_per_pass: Optional[float] = None
+    to_pass: PassLabToPass
+    null_to_pass: PassLabToPass
+    days_to_pass_hist: List[int]
+    null_days_to_pass_hist: List[float]
+    fail_split: Dict[str, float]
+    null_fail_split: Dict[str, float]
+    accounts_curve: List[Optional[float]]
+    accounts_curve_fixed_set: List[Optional[float]]
+    accounts_curve_independent: List[float]
+    null_accounts_curve: List[Optional[float]]
+    null_accounts_curve_fixed_set: List[Optional[float]]
+    null_accounts_curve_independent: List[float]
+    gap_by_year: Dict[str, float]
+    long_fraction: Optional[float] = None
+    session_share: Optional[Dict[str, float]] = None
+    null_session_share: Optional[Dict[str, float]] = None
+    cap_bind_rate: Optional[float] = None
+    floor_overshoot_rate: Optional[float] = None
+    sample_start: Dict[str, Optional[str]]
+
+
+class PassLabSampleJob(BaseModel):
+    job_id: str
+    status: str

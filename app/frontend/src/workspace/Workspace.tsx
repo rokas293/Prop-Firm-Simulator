@@ -17,12 +17,13 @@ import { useUiStore } from '../state/uiStore'
 import { useTradeStore } from '../state/tradeStore'
 import { useChartViewStore } from '../state/chartViewStore'
 import { applyAnalysisLayout } from './presets'
-import { CHART_PANEL_ID, DASHBOARD_PANEL_ID, EQUITY_PANEL_ID, PROP_RISK_PANEL_ID, TRADE_LIST_PANEL_ID } from './panelIds'
+import { CHART_PANEL_ID, DASHBOARD_PANEL_ID, EQUITY_PANEL_ID, PASS_LAB_PANEL_ID, PROP_RISK_PANEL_ID, TRADE_LIST_PANEL_ID } from './panelIds'
 
 // The heavy panels (Monte Carlo/breakdown charts, the lightweight-charts
 // Prop Risk pane) load on first use instead of in the entry chunk.
 const DashboardPanel = lazy(() => import('../panels/DashboardPanel'))
 const RiskPanel = lazy(() => import('../panels/RiskPanel'))
+const PassLabPanel = lazy(() => import('../panels/PassLabPanel'))
 
 // Perf-instruments every panel from one place (POLISH_ROADMAP Phase P4)
 // rather than touching all 5 panel files -- each panel is registered with
@@ -46,6 +47,7 @@ const COMPONENTS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   [DASHBOARD_PANEL_ID]: withPerf('Dashboard', DashboardPanel),
   [PROP_RISK_PANEL_ID]: withPerf('Prop Risk', RiskPanel),
   [EQUITY_PANEL_ID]: withPerf('Equity', EquityPanel),
+  [PASS_LAB_PANEL_ID]: withPerf('Pass Lab', PassLabPanel),
 }
 
 const SAVE_DEBOUNCE_MS = 400

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.backend.api import analytics, autopilot, bars, bt_sessions, compare, compass, daily_risk, drawings, equity, export, indicators, monte_carlo, news, runs, sessions, stats, trades
+from app.backend.api import analytics, autopilot, bars, bt_sessions, compare, compass, daily_risk, drawings, equity, export, indicators, monte_carlo, news, pass_lab, runs, sessions, stats, trades
 
 app = FastAPI(title="propbt viz backend", version="0.1.0")
 
@@ -26,6 +26,7 @@ app.include_router(analytics.router)
 app.include_router(drawings.router)
 app.include_router(autopilot.router)
 app.include_router(compare.router)
+app.include_router(pass_lab.router)
 
 
 @app.get("/api/health")
