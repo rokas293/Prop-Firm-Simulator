@@ -9,7 +9,7 @@ FROM mcr.microsoft.com/devcontainers/python:1-3.11-bookworm
 
 RUN set -eux; \
     for f in /etc/apt/sources.list.d/*; do \
-        [ -e "$f" ] && grep -qi 'yarnpkg' "$f" && rm -f "$f"; \
+        if [ -f "$f" ] && grep -qi 'yarnpkg' "$f"; then rm -f "$f"; fi; \
     done; \
     [ ! -f /etc/apt/sources.list ] || sed -i '/yarnpkg/d' /etc/apt/sources.list; \
     rm -f /etc/apt/sources.list.d/yarn.list /etc/apt/trusted.gpg.d/yarn*.gpg /usr/share/keyrings/yarn*.gpg /etc/apt/keyrings/yarn*.gpg; \
