@@ -2,6 +2,16 @@
 
 All notable changes, one section per release (see `ROADMAP.md`). Dates are the day the tag was cut.
 
+## [Unreleased] - v0.2 containers
+
+### Added
+- **Docker images and compose** (`docker/`, `docker-compose.yml`): backend (FastAPI + engine, locked `viz`
+  dependencies) and frontend (nginx). Market data is never in an image; it is mounted read-only. Non-root, all
+  capabilities dropped. See "Run with Docker" in the README.
+- **`GET /api/health`** now returns `version`, `git_sha` and data presence flags (existence checks only).
+- **CI job "Containers (build, compose, layer scan)"**: builds both images, starts the stack with no market
+  data, smoke-tests it, and scans every image layer (`scripts/check_image_no_data.py`).
+
 ## [0.1.0] - 2026-11-30 - CI
 
 Every change to `main` now goes through a pull request that CI has to pass, with no market data on the runner.

@@ -124,6 +124,30 @@ Optional, to run the same data check before every push (once per clone):
 git config core.hooksPath scripts/hooks      # undo: git config --unset core.hooksPath
 ```
 
+## Run with Docker
+
+```bash
+docker compose up --build          # http://localhost:8080 (bound to 127.0.0.1 only)
+PROPBT_HOST_DATA_DIR=/path/to/data docker compose up   # mount your market data (default ./data)
+```
+
+- **Two images**: `docker/backend.Dockerfile` (FastAPI + the engine, Python 3.11, locked `viz` dependencies only)
+  and `docker/frontend.Dockerfile` (Vite build served by nginx, which proxies `/api/` to the backend).
+- **No market data in any image.** `.dockerignore` excludes it and the Dockerfiles `COPY` explicit paths only.
+  `./data` (or `PROPBT_HOST_DATA_DIR`) is mounted at `/data` **read-only**. Without it the app still starts;
+  `GET /api/health` reports `data.present: false`.
+- **Health**: `GET /api/health` returns `status`, `version`, `git_sha` and which data files exist (never the path).
+  Compose waits for the backend to be healthy before starting the frontend.
+- **State** lives in the named volumes `bt_sessions` and `runs`; `docker compose down -v` deletes them.
+- **Hardening**: both containers run non-root (backend uid 10001, nginx-unprivileged), `cap_drop: [ALL]`,
+  `no-new-privileges`; the backend is not published to the host.
+- **Proof in CI** (job "Containers (build, compose, layer scan)"): builds both images, starts the stack with an
+  empty data dir, smoke-tests `/api/health` and the SPA through nginx, then
+  `scripts/check_image_no_data.py` reads **every layer** of both images and fails on any `.parquet`/`.csv`/`.dbn`.
+  Only files under `/opt/venv/lib/python3.11/site-packages/` are exempt (third-party test data), and only up to
+  1 MB each; the scan prints how many it exempted and the largest.
+- **Not covered**: running with real data inside CI (there is none there), image publishing, TLS, multi-arch.
+
 ## Viz app
 
 `python run.py review --config propbt/config/strategy.yaml` writes a run

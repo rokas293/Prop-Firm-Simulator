@@ -1,0 +1,23 @@
+# Second fence behind the Dockerfiles' explicit COPY paths: market data and local state never enter a build context.
+# Anchored with "/" where it matters: /data is the market-data folder at the root, not the propbt/data source package.
+/data
+**/*.parquet
+**/*.csv
+**/*.dbn
+reports/
+runs/
+bt_sessions/
+.env
+.env.*
+**/node_modules
+.git
+.github
+**/__pycache__
+.venv
+.pytest_cache
+.ruff_cache
+*.tsbuildinfo
+app/frontend/dist
+tests/
+app/backend/tests
+docs/

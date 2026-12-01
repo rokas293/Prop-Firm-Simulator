@@ -5,9 +5,12 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.backend.api import analytics, autopilot, bars, bt_sessions, compare, compass, daily_risk, drawings, equity, export, indicators, monte_carlo, news, pass_lab, runs, sessions, stats, trades
+from app.backend.api import analytics, autopilot, bars, bt_sessions, compare, compass, daily_risk, drawings, equity, export, health, indicators, monte_carlo, news, pass_lab, runs, sessions, stats, trades
+from app.backend.services.health_service import app_version
 
-app = FastAPI(title="propbt viz backend", version="0.1.0")
+app = FastAPI(title="propbt viz backend", version=app_version())
+
+app.include_router(health.router)
 
 app.include_router(runs.router)
 app.include_router(trades.router)
@@ -27,8 +30,3 @@ app.include_router(drawings.router)
 app.include_router(autopilot.router)
 app.include_router(compare.router)
 app.include_router(pass_lab.router)
-
-
-@app.get("/api/health")
-def health() -> dict:
-    return {"status": "ok"}
