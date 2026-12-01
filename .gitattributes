@@ -3,6 +3,7 @@
 tests/fixtures/engine_golden_g10/** -text
 tests/fixtures/engine_golden_g10_v1/** -text
 tests/fixtures/engine_golden_g10_r1/** -text
+tests/fixtures/synthetic_golden/** -text
 reports/R1/golden_before/** -text
 
 # The uv lock file is machine-written; keep it LF so it is stable across Windows and Linux checkouts.

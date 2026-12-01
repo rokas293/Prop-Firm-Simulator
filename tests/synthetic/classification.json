@@ -1,0 +1,1194 @@
+{
+ "app/backend/tests/test_autopilot.py::test_a_client_cannot_forge_a_bot_trade": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_daily_lock_then_an_mll_breach_end_the_run_and_equal_offline": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_halt_only_step_does_not_break_the_next_one": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_legacy_run_keeps_the_close_marked_convention_across_a_rebuild": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_manual_float_loss_past_the_max_loss_fails_the_account_and_stops_the_bot": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_new_run_is_stamped_convention_3_and_is_the_v3_engine": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_pass_ends_the_run_and_equals_offline": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_practice_account_runs_the_bot_and_every_view_still_builds": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_run_that_does_not_rebuild_to_its_journal_stops_instead_of_diverging": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_a_session_with_holding_or_news_restrictions_is_no_longer_refused": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_an_engine_exception_stops_the_run_but_not_the_save": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_an_uninterrupted_run_stays_uninterrupted_and_equals_offline_after_a_restart": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_manual_and_bot_trades_share_one_ledger_and_the_verdict_is_the_coupled_accounts": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_starting_with_an_unsupported_config_is_a_400_and_changes_nothing": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_switching_off_and_on_marks_the_run_interrupted_everywhere": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_the_per_bar_verdict_is_cached_until_something_it_depends_on_changes": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_the_replay_cannot_be_rewound_before_what_the_bot_has_traded": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot.py::test_unknown_config_and_wrong_symbol_and_missing_config_are_400": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_harness_catches_a_cursor_close_fill": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_harness_catches_a_different_commission": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_harness_catches_a_different_slippage": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_ten_hours_stepped_a_minute_at_a_time": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_the_bot_never_holds_a_bar_past_the_cursor": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_the_engine_is_deciding_on_closes_and_filling_at_the_next_open": {
+  "class": "b",
+  "port": [
+   "app/backend/tests/synthetic/test_autopilot_parity_synth.py::test_the_engine_is_deciding_on_closes_and_filling_at_the_next_open"
+  ],
+  "reason": "asserts fill.price != the decision bar's close for every entry, which an open one slippage tick off the prior close breaks by coincidence; the port keeps fill == next open + slippage for every entry and the inequality wherever it can discriminate"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_the_session_is_priced_exactly_like_the_offline_config": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_three_days_in_five_minute_steps": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_two_weeks_under_every_stepping_pattern[hour]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_two_weeks_under_every_stepping_pattern[jump]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_parity.py::test_two_weeks_under_every_stepping_pattern[random]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_restrictions.py::test_no_news_refuses_the_entry_inside_the_window_exactly_like_the_offline_engine": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_restrictions.py::test_no_overnight_flattens_and_refuses_exactly_like_the_offline_engine[hour]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_restrictions.py::test_no_overnight_flattens_and_refuses_exactly_like_the_offline_engine[jump]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_restrictions.py::test_no_overnight_flattens_and_refuses_exactly_like_the_offline_engine[random]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_restrictions.py::test_the_faithful_topstep_preset_runs_and_matches_offline": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_autopilot_restrictions.py::test_the_rules_actually_change_what_the_bot_does": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bars.py::test_bars_downsamples_wide_window_honestly": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bars.py::test_bars_shape_1min": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_a_new_session_charts_and_steps_by_its_base_timeframe_by_default": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_a_new_session_has_no_scalper_config_until_one_is_saved": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_a_session_can_be_created_with_its_own_chart_timeframe_and_step_size": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_add_trade_screenshot_does_not_embed_bytes_in_trades_json": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_add_trade_screenshot_rejects_non_image_data_url": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_add_trade_screenshot_returns_trade_with_new_screenshot": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_add_trade_screenshot_unknown_trade_404": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_archive_session": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_checklist_defaults_empty_and_roundtrips_cleaned": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_checklist_is_bounded": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_rejects_a_timeframe_below_1m_or_unknown[chart_timeframe]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_rejects_a_timeframe_below_1m_or_unknown[step_size]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_accepts_assets_and_picks_the_primary": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_defaults_and_shape": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_random_start_lands_inside_data_range": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_rejects_bad_timeframe": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_rejects_both_risk_fields_set": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_rejects_end_date_not_after_start_or_with_random_start": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_rejects_instrument_outside_mnq_mes": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_rejects_neither_risk_field_set": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_rejects_start_time_outside_data_range": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_requires_start_time_or_random": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_create_session_v2_fields_default_and_roundtrip": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_cursor_cannot_pass_end_date": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_delete_trade_screenshot_removes_it_and_the_file": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_delete_trade_screenshot_unknown_id_404": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_discipline_lock_allows_free_rewind_until_a_trade_is_placed": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_discipline_lock_blocks_rewind_past_a_placed_position": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_discipline_lock_defaults_off_and_is_reported": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_discipline_lock_floor_survives_cancelling_a_working_order": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_each_partial_exit_hits_the_balance_once": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_exit_beyond_the_entry_size_is_refused": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_fresh_session_has_no_notes": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_fresh_session_starts_flat_with_no_position_or_orders": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_fresh_trade_has_empty_journal_fields": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_fresh_trade_has_no_checklist": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_get_screenshot_serves_the_actual_bytes": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_get_screenshot_unknown_filename_404": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_get_session_roundtrips": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_list_sessions_excludes_archived_by_default": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_list_sessions_shape_includes_account_for_the_list_ui": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_list_trades_empty_for_a_fresh_session": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_list_trades_returns_them_in_recorded_order": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_partial_exits_merge_into_one_trade_with_summed_pnl_and_weighted_exit": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_partial_exits_merge_regardless_of_arrival_order": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_position_roundtrips_tags_checklist_and_journal_draft": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_position_roundtrips_trade_key_initial_size_and_ghosts": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_position_without_a_breakeven_trigger_loads_as_the_default": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_record_trade_applies_net_pnl_to_balance_cumulatively": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_record_trade_assigns_incrementing_trade_ids_per_session": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_record_trade_journals_and_returns_trade_plus_session": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_record_trade_rejects_bad_side": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_record_trade_rejects_instrument_mismatch": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_record_trade_stores_dialog_tags_checklist_and_notes_on_the_new_trade": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_record_trade_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_resume_restores_exact_cursor_and_account_state": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_scalper_break_even_is_dropped_without_a_stop": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_scalper_can_be_cleared_back_to_defaults": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_scalper_is_per_session": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_scalper_rejects_impossible_values_and_units": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_screenshot_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_session_without_discipline_lock_can_always_rewind": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_trade_journal_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_trades_without_a_key_stay_separate_and_legacy_shape_holds": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_cursor_carries_scalper_breakeven_trigger_on_position_and_order": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_cursor_persists_position_and_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_cursor_persists_working_orders_and_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_cursor_position_carries_auto_breakeven_and_trailing_toggles": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_cursor_rejects_time_before_session_start": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_cursor_with_no_position_field_clears_it_back_to_flat": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_session_notes_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_settings_persists_chart_timeframe_and_step_size_and_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_settings_persists_quick_quantity_and_name": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_settings_persists_scalper_and_survives_reload": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_settings_quick_quantity_respects_the_prop_cap": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_settings_rejects_a_bad_or_cleared_timeframe": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_settings_replaces_the_checklist_and_leaves_the_rest": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_trade_journal_partial_patch_leaves_other_fields_untouched": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_trade_journal_rejects_bad_grade": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_trade_journal_sets_notes_tags_grade_setup": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_update_trade_journal_unknown_trade_404": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_bt_sessions.py::test_working_order_roundtrips_dialog_choices": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_a_manual_event_behind_the_bars_the_bot_has_consumed_is_refused": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_a_manual_float_past_the_max_loss_ends_the_bots_run_at_the_verdicts_bar": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_a_manual_loss_locks_the_bot_for_the_trading_day_and_it_resumes_the_next": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_a_manual_position_held_when_the_bot_goes_on_is_grandfathered_and_the_bot_yields": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_a_reached_daily_loss_limit_refuses_new_manual_entries_until_the_next_trading_day": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_a_restart_rebuilds_the_coupled_run_exactly": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_a_run_from_before_coupling_keeps_its_own_book_gating_and_its_verdict_walk": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_manual_events_give_the_same_account_however_the_replay_is_stepped": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_the_daily_lock_never_refuses_an_exit_or_a_resting_order_placed_before_it": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_coupling.py::test_the_manual_book_may_not_use_what_the_bot_reserves": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_daily_lock_flat.py::test_a_book_held_through_the_lock_is_refused_and_a_flat_one_is_not": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_daily_lock_flat.py::test_a_loss_inside_the_limit_is_untouched": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_daily_lock_flat.py::test_a_session_from_before_r1_keeps_its_rules": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_closed_trade_is_linked_from_its_entry_and_its_exit": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_compare_can_be_cancelled_and_leaves_nothing_behind": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_compare_job_reports_progress_and_ends_with_its_result": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_compare_reports_its_cost_before_it_starts": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_compared_run_opens_as_a_replay_that_reproduces_it": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_compared_runs_decisions_are_the_offline_engines_and_persisted": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_run_from_before_decision_records_gets_them_when_first_read": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_a_session_without_a_run_serves_no_records": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_compare_refuses_what_it_cannot_run": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_each_compared_run_equals_an_independent_offline_run": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_nothing_is_served_for_a_bar_the_cursor_has_not_reached": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_records_survive_a_restart_of_the_server": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_switching_off_cancels_the_pending_decision_in_its_record": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_the_brief_list_leaves_out_inputs_and_one_record_comes_back_in_full": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_the_progress_hook_changes_no_result": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_the_served_records_are_exactly_the_offline_engines": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_the_window_never_runs_past_the_cursor": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_decisions_compare.py::test_unknown_compare_ids_are_404": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_drawings.py::test_drawings_belong_to_a_real_session_created_through_the_api": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_indicators.py::test_indicators_shape": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_indicators.py::test_indicators_unknown_indicator_400": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_indicators.py::test_indicators_vwap_resets_at_ny_open": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_manual_analytics.py::test_create_session_with_prop_ruleset_requires_matching_balance": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_manual_analytics.py::test_create_topstep_session_sets_the_cap_and_rejects_quick_quantity_over_it": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_a_practice_session_has_no_cap_across_instruments": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_a_session_can_hold_both_micros_with_one_cursor_and_one_account": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_a_session_saved_before_r2_still_counts_a_micro_as_a_full_contract": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_a_single_position_over_the_cap_is_still_refused": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_a_trade_in_either_asset_lands_on_the_one_balance": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_a_v1_session_with_one_position_loads_as_positions": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_no_news_trading_refuses_a_position_entered_inside_the_window": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_one_position_per_asset_and_only_the_sessions_assets": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_the_news_window_is_configurable_per_session": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_the_topstep_cap_counts_micros_across_instruments_in_mini_equivalents": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_multi_asset.py::test_without_the_restriction_news_does_not_block_entries": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_a_static_floor_does_not_trail_where_eod_trailing_would": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_an_edited_preset_becomes_custom": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_archived_sessions_do_not_count_on_the_home_page": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_commission_per_instrument_prices_the_primary_asset": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_custom_rules_are_stored_and_labelled_custom": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_custom_rules_that_equal_the_preset_are_labelled_with_it": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_end_date_must_be_after_the_start_and_inside_the_data": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_home_overview_counts_trades_wins_and_weekdays": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_intraday_trailing_takes_the_trades_high_into_account": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides0-needs prop_rules]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides1-needs a prop_ruleset]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides2-prop_ruleset must be one of]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides3-requires starting_balance == 50000]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides4-max loss must be smaller]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides5-daily loss limit cannot be larger]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides6-exceeds the custom prop rules position limit of 3]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides7-close time must be between 09:30 and 17:00]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_invalid_prop_setups_are_refused_with_a_reason[overrides8-close time must be between 09:30 and 17:00]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_no_consistency_rule_lets_one_big_day_pass": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_optional_rules_may_be_left_out": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_progress_is_complete_when_the_cursor_reaches_the_last_bar_of_the_end_date": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_random_start_rules": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_random_start_with_a_duration_derives_the_end_inside_the_data": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_setup_options_list_the_ranges_and_presets": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_the_daily_loss_limit_is_optional_in_the_equity_timeline": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_the_session_list_carries_progress": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_prop_presets.py::test_the_topstep_preset_session_gets_the_preset_rules": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_sessions.py::test_sessions_shape_and_known_ny_anchor": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_trades_csv.py::test_all_sessions_csv_matches_every_trade_list_including_archived": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_trades_csv.py::test_journal_never_deletes_trades": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "app/backend/tests/test_trades_csv.py::test_session_csv_matches_trade_list": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_backtester.py::test_always_flat_strategy_keeps_equity_exactly_at_start_balance": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_backtester.py::test_random_strategy_is_deterministic_given_a_seed": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_backtester.py::test_random_strategy_runs_end_to_end_and_produces_a_valid_result": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_a_non_causal_feature_fails_the_prefix_check": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_decision_at_every_bar_given_truncated_data_equals_given_the_full_dataset[2022-10-12]": {
+  "class": "b",
+  "port": [
+   "tests/synthetic/test_causality_synth.py::test_decision_at_every_bar_given_truncated_data_equals_given_the_full_dataset[2023-03-14]"
+  ],
+  "reason": "pins UTC windows around trades that exist only in the licensed bars (2022-10-12 is outside the synthetic calendar; the 2023-03-07 windows hold one decision, not a continuation and a mean-reversion one); the port keeps the harness and assertions and discovers the windows"
+ },
+ "tests/test_causality.py::test_decision_at_every_bar_given_truncated_data_equals_given_the_full_dataset[2023-03-07]": {
+  "class": "b",
+  "port": [
+   "tests/synthetic/test_causality_synth.py::test_decision_at_every_bar_given_truncated_data_equals_given_the_full_dataset[2023-03-07]"
+  ],
+  "reason": "pins UTC windows around trades that exist only in the licensed bars (2022-10-12 is outside the synthetic calendar; the 2023-03-07 windows hold one decision, not a continuation and a mean-reversion one); the port keeps the harness and assertions and discovers the windows"
+ },
+ "tests/test_causality.py::test_engine_gating_through_a_daily_lock_and_mll_breach_is_causal": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_fair_value_of_an_anchor_never_depends_on_bars_at_or_after_it": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_prefix_invariance_of_rolling_features": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_prefix_invariance_of_session_and_trading_day_tags": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_scalar_strategy_atr_equals_the_vectorized_series_read_at_that_bar": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_scrambling_every_bar_after_t_changes_nothing_at_or_before_t[2022-10-12]": {
+  "class": "b",
+  "port": [
+   "tests/synthetic/test_causality_synth.py::test_scrambling_every_bar_after_t_changes_nothing_at_or_before_t_on_an_edt_day"
+  ],
+  "reason": "pins UTC windows around trades that exist only in the licensed bars (2022-10-12 is outside the synthetic calendar; the 2023-03-07 windows hold one decision, not a continuation and a mean-reversion one); the port keeps the harness and assertions and discovers the windows"
+ },
+ "tests/test_causality.py::test_scrambling_every_bar_after_t_changes_nothing_at_or_before_t[2023-03-07]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_strategy_never_sees_a_bar_after_the_one_it_decides_on": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_causality.py::test_the_harness_detects_a_leak": {
+  "class": "b",
+  "port": [
+   "tests/synthetic/test_causality_synth.py::test_the_harness_detects_a_leak"
+  ],
+  "reason": "pins UTC windows around trades that exist only in the licensed bars (2022-10-12 is outside the synthetic calendar; the 2023-03-07 windows hold one decision, not a continuation and a mean-reversion one); the port keeps the harness and assertions and discovers the windows"
+ },
+ "tests/test_decisions.py::test_a_leg_without_a_recorder_never_touches_one": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_a_real_window_produces_entries_skips_and_exits_with_their_reasons": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_a_skip_names_the_numbers_it_was_judged_on": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_every_entry_is_completed_by_what_the_broker_did": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_every_record_given_truncated_data_equals_the_one_given_the_full_dataset[2022-10-12]": {
+  "class": "b",
+  "port": [
+   "tests/synthetic/test_decisions_synth.py::test_every_record_given_truncated_data_equals_the_one_given_the_full_dataset[2023-03-14]"
+  ],
+  "reason": "pins windows on 2022-10-12, a day the synthetic calendar does not have; the port keeps the harness and assertions, discovers the windows, and uses 2023-03-14 as the EDT day"
+ },
+ "tests/test_decisions.py::test_every_record_given_truncated_data_equals_the_one_given_the_full_dataset[2023-03-07]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_recording_decisions_changes_not_one_fill_rejection_or_number": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_scrambling_every_bar_after_t_changes_no_record_at_or_before_t[2022-10-12]": {
+  "class": "b",
+  "port": [
+   "tests/synthetic/test_decisions_synth.py::test_scrambling_every_bar_after_t_changes_no_record_at_or_before_t[2023-03-14]"
+  ],
+  "reason": "pins windows on 2022-10-12, a day the synthetic calendar does not have; the port keeps the harness and assertions, discovers the windows, and uses 2023-03-14 as the EDT day"
+ },
+ "tests/test_decisions.py::test_scrambling_every_bar_after_t_changes_no_record_at_or_before_t[2023-03-07]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_the_consolidation_reading_agrees_with_the_rule_it_explains": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_decisions.py::test_the_record_check_detects_a_leak": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_real_2024_02]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_rnd_consistency_held]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_rnd_consistency_held_v2]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_rnd_custom_intraday]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_rnd_flatten_price]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_rnd_pass]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_rnd_position_limit]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mnq_combine_attempt_2023_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mnq_news_2021_12]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mnq_news_2022_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mnq_real_news_2022_10]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mnq_real_news_2023_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mnq_rnd_dlock_incomplete]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mnq_rnd_dlock_mll]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_historical_run_bundle_reproduces": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mes_real_2024_02]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mes_rnd_consistency_held]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mes_rnd_consistency_held_v2]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mes_rnd_custom_intraday]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mes_rnd_flatten_price]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mes_rnd_pass]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mes_rnd_position_limit]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mnq_combine_attempt_2023_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mnq_news_2021_12]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mnq_news_2022_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mnq_real_news_2022_10]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mnq_real_news_2023_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mnq_rnd_dlock_incomplete]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_r1_rule_set_still_reproduces_the_r1_reference[mnq_rnd_dlock_mll]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mes_real_2024_02]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mes_rnd_consistency_held]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mes_rnd_custom_intraday]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mes_rnd_pass]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mes_rnd_position_limit]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mnq_combine_attempt_2023_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mnq_news_2021_12]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mnq_news_2022_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mnq_real_news_2022_10]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mnq_real_news_2023_03]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mnq_rnd_dlock_incomplete]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_engine_golden_g10.py::test_v1_convention_still_reproduces_the_pre_r1_reference[mnq_rnd_dlock_mll]": {
+  "class": "c",
+  "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"
+ },
+ "tests/test_loader.py::test_load_ohlcv_real_files_match_schema_and_are_clean": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_news.py::test_real_news_events_csv_loads_cleanly": {
+  "class": "b",
+  "port": [
+   "tests/synthetic/test_news_synth.py::test_the_synthetic_news_file_loads_cleanly"
+  ],
+  "reason": "asserts facts about the licensed file (every row high impact, first event in 2021); the port asserts the loader contract on the synthetic calendar"
+ },
+ "tests/test_news_spike.py::test_build_news_legs_scopes_events_to_date_range": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_overlay.py::test_an_all_zero_view_changes_nothing": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_pass_lab_freeze.py::test_require_frozen_refuses_a_changed_input": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_pass_lab_guard.py::test_real_files_give_the_pre_registered_calendar[MES]": {
+  "class": "c",
+  "reason": "asserts the licensed files' pre-registered calendar (839 in-sample trading days, 2021-07-16 to 2024-10-11)"
+ },
+ "tests/test_pass_lab_guard.py::test_real_files_give_the_pre_registered_calendar[MNQ]": {
+  "class": "c",
+  "reason": "asserts the licensed files' pre-registered calendar (839 in-sample trading days, 2021-07-16 to 2024-10-11)"
+ },
+ "tests/test_pass_lab_parity.py::test_real_legs_on_real_bars_match_the_simulator_over_a_short_window[r1000_t1_m1_psnone_dllon_c55_first_signal]": {
+  "class": "c",
+  "reason": "reads the E2 signal cache (reports/E2/cache, git-ignored, recorded from the licensed bars) and needs 110+ in-sample trading days; without the cache it skips, and the gate turns a skip into a failure"
+ },
+ "tests/test_pass_lab_parity.py::test_real_legs_on_real_bars_match_the_simulator_over_a_short_window[r500_t3_m1_psnone_dlloff_c55_ny_only]": {
+  "class": "c",
+  "reason": "reads the E2 signal cache (reports/E2/cache, git-ignored, recorded from the licensed bars) and needs 110+ in-sample trading days; without the cache it skips, and the gate turns a skip into a failure"
+ },
+ "tests/test_pass_lab_parity.py::test_the_expected_records_are_the_pre_registered_sample[1-120]": {
+  "class": "c",
+  "reason": "reads the E2 signal cache (reports/E2/cache, git-ignored, recorded from the licensed bars) and needs 110+ in-sample trading days; without the cache it skips, and the gate turns a skip into a failure"
+ },
+ "tests/test_pass_lab_parity.py::test_the_expected_records_are_the_pre_registered_sample[2-480]": {
+  "class": "c",
+  "reason": "reads the E2 signal cache (reports/E2/cache, git-ignored, recorded from the licensed bars) and needs 110+ in-sample trading days; without the cache it skips, and the gate turns a skip into a failure"
+ },
+ "tests/test_pass_lab_parity.py::test_the_expected_records_are_the_pre_registered_sample[targeted-660]": {
+  "class": "c",
+  "reason": "reads the E2 signal cache (reports/E2/cache, git-ignored, recorded from the licensed bars) and needs 110+ in-sample trading days; without the cache it skips, and the gate turns a skip into a failure"
+ },
+ "tests/test_pass_lab_report_only.py::test_the_gross_loop_matches_the_real_engine_with_real_legs_on_a_short_window[MES]": {
+  "class": "c",
+  "reason": "reads the E2 signal cache (reports/E2/cache, git-ignored, recorded from the licensed bars) and needs 360+ in-sample trading days"
+ },
+ "tests/test_pass_lab_report_only.py::test_the_gross_loop_matches_the_real_engine_with_real_legs_on_a_short_window[MNQ]": {
+  "class": "c",
+  "reason": "reads the E2 signal cache (reports/E2/cache, git-ignored, recorded from the licensed bars) and needs 360+ in-sample trading days"
+ },
+ "tests/test_stepper.py::test_detaching_strategy_keeps_managing_the_open_position": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_finished_run_stops_consuming": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_overlapping_or_out_of_order_bars_are_refused": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_strategy_attached_mid_run_only_decides_from_then_on": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_strategy_none_manages_positions_but_decides_nothing": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_streaming_in_batches_equals_the_offline_run[sizes0]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_streaming_in_batches_equals_the_offline_run[sizes1]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_streaming_in_batches_equals_the_offline_run[sizes2]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_streaming_in_batches_equals_the_offline_run[sizes3]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_streaming_in_batches_equals_the_offline_run[sizes4]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_streaming_in_batches_equals_the_offline_run[sizes5]": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_streaming_with_warmup_and_trading_start_in_the_middle_of_a_batch": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ },
+ "tests/test_stepper.py::test_trading_start_after_everything_held_then_bars_arrive": {
+  "class": "a",
+  "reason": "passes unchanged on the synthetic market"
+ }
+}

@@ -111,8 +111,10 @@ data files, set `PROPBT_ALLOW_SKIPS=1` to run the tests; skips then stay skips.
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`, with no market data:
 
-- **python**: `ruff check .`, then `pytest -m "not needs_data"` for the engine and for `app/backend/tests`
-  (JUnit XML is uploaded as an artifact). `PROPBT_ALLOW_SKIPS` is never set in CI.
+- **python**: `ruff check .`, then `pytest -m "not needs_data"` for the engine and for `app/backend/tests`, then the
+  `needs_data` tests that pass unchanged on the generated synthetic market (`-p tests.synthetic.plugin
+  --synthetic-market -m needs_data`, see `tests/synthetic/README.md`); JUnit XML is uploaded as an artifact.
+  `PROPBT_ALLOW_SKIPS` is never set in CI.
 - **frontend** (Node from `.nvmrc`): `npm ci`, `npm run lint` (ESLint; errors fail, the baseline warnings don't),
   `npm test`, `npm run build`. Linting needs Node 20.9+ locally.
 - **data-guard**: `python scripts/check_no_market_data.py` fails if a `.parquet`/`.csv`/`.dbn` file is tracked

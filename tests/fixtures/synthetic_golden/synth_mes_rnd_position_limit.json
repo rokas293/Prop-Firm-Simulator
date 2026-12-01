@@ -1,0 +1,1413 @@
+{
+ "meta": {
+  "base_timeframe": "1m",
+  "config_hash": "6b3732998d774689cf2e91ef1b4788cbd2e7075d4eea668019135f1688d285c6",
+  "config_name": "engine_golden",
+  "date_from": "2024-02-05",
+  "date_to": "2024-02-07",
+  "engine_convention": 3,
+  "instrument": "MES",
+  "is_oos_split_date": "2024-10-14",
+  "params_count": 0,
+  "result": {
+   "days_to_fail": null,
+   "fail_reason": null,
+   "passed": false
+  }
+ },
+ "provenance": {
+  "generator_version": 1,
+  "market": "synthetic (propbt/data/synthetic.py), never licensed data",
+  "numpy": "2.1.1",
+  "pandas": "2.2.2",
+  "recorded_with": "the engine as it stands: EngineStepper, convention v3, prop_rules.yaml rules_version 3",
+  "seed": 20230307
+ },
+ "stats": {
+  "by_leg": {},
+  "by_session": {},
+  "overall": {
+   "expectancy_r": null,
+   "expectancy_usd": null,
+   "max_drawdown_usd": 0.0,
+   "net_pnl_usd": 0.0,
+   "net_r": null,
+   "profit_factor": null,
+   "trades": 0,
+   "win_rate": null
+  },
+  "result": {
+   "consistency_passed": null,
+   "fail_reason": null,
+   "final_balance": 50000.0,
+   "status": "incomplete",
+   "target_hit": false,
+   "trading_days": 4
+  }
+ },
+ "summary": {
+  "case": {
+   "bundle": true,
+   "combine_attempt_from": null,
+   "end": "2024-02-07",
+   "max_calendar_days": null,
+   "name": "synth_mes_rnd_position_limit",
+   "note": "51 micros = 5.1 mini-equivalents, over the 5.0 cap: position_limit rejections, no fills",
+   "prop": "topstep",
+   "random": {
+    "contracts": 51,
+    "prob": 0.05,
+    "seed": 1,
+    "sl": 6.0,
+    "tp": 12.0
+   },
+   "start": "2024-02-05",
+   "strategy": "random",
+   "symbol": "MES"
+  },
+  "combine": {
+   "consistency_passed": null,
+   "day_logs": [
+    {
+     "daily_loss_locked": false,
+     "daily_pnl": 0.0,
+     "end_balance": 50000.0,
+     "mll_floor_after": 48000.0,
+     "mll_frozen_after": false,
+     "start_balance": 50000.0,
+     "trading_day": "2024-02-05"
+    },
+    {
+     "daily_loss_locked": false,
+     "daily_pnl": 0.0,
+     "end_balance": 50000.0,
+     "mll_floor_after": 48000.0,
+     "mll_frozen_after": false,
+     "start_balance": 50000.0,
+     "trading_day": "2024-02-06"
+    },
+    {
+     "daily_loss_locked": false,
+     "daily_pnl": 0.0,
+     "end_balance": 50000.0,
+     "mll_floor_after": 48000.0,
+     "mll_frozen_after": false,
+     "start_balance": 50000.0,
+     "trading_day": "2024-02-07"
+    },
+    {
+     "daily_loss_locked": false,
+     "daily_pnl": 0.0,
+     "end_balance": 50000.0,
+     "mll_floor_after": 48000.0,
+     "mll_frozen_after": false,
+     "start_balance": 50000.0,
+     "trading_day": "2024-02-08"
+    }
+   ],
+   "fail_reason": null,
+   "fail_ts": null,
+   "final_balance": 50000.0,
+   "pass_ts": null,
+   "status": "incomplete",
+   "target_hit": false,
+   "target_hit_ts": null
+  },
+  "equity_curve_n": 4129,
+  "equity_curve_sha256": "15d92e0ebc37ddce365a02da2cca2faa326e63ab3e28f66dd98aed5167802fd8",
+  "fills": [],
+  "rejections": [
+   {
+    "order_ts": "2024-02-05T00:09:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T00:10:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T00:12:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T00:13:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T00:17:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T00:18:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T00:23:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T00:24:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T00:31:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T00:32:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T00:51:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T00:52:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T01:05:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T01:06:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T01:24:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T01:25:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T01:44:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T01:45:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T01:55:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T01:56:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T02:10:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T02:11:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T02:19:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T02:20:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T02:47:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T02:48:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T02:48:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T02:49:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T03:09:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T03:10:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T03:42:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T03:43:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T04:01:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T04:02:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T04:05:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T04:06:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T04:22:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T04:23:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T05:02:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T05:03:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T05:29:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T05:30:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T05:52:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T05:53:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T06:05:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T06:06:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T06:21:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T06:22:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T06:50:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T06:51:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T07:19:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T07:20:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T07:21:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T07:22:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T07:57:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T07:58:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T08:07:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T08:08:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T08:25:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T08:26:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T08:56:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T08:57:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T09:01:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T09:02:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T09:33:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T09:34:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T10:07:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T10:08:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T10:30:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T10:31:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T10:41:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T10:42:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T10:49:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T10:50:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T10:51:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T10:52:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T10:54:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T10:55:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T11:34:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T11:35:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T11:40:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T11:41:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T11:44:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T11:45:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T12:17:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T12:18:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T13:16:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T13:17:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T13:42:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T13:43:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T13:47:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T13:48:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T14:31:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T14:32:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T14:52:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T14:53:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T15:42:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T15:43:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T16:38:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T16:39:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T16:48:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T16:49:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T16:53:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T16:54:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T16:58:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T16:59:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T17:44:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T17:45:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T18:05:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T18:06:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T18:20:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T18:21:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T18:21:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T18:22:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T19:04:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T19:05:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T19:28:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T19:29:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T19:38:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T19:39:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T19:44:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T19:45:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T20:14:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T20:15:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T21:50:00+00:00",
+    "reason": "after_close",
+    "symbol": "MES",
+    "ts": "2024-02-05T21:51:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T23:11:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T23:12:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T23:18:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T23:19:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-05T23:38:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-05T23:39:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T00:09:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T00:10:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T00:21:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T00:22:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T00:33:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T00:34:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T01:05:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T01:06:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T01:08:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T01:09:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T01:27:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T01:28:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T01:28:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T01:29:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T01:30:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T01:31:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T01:33:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T01:34:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T01:47:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T01:48:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T02:19:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T02:20:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T02:32:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T02:33:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T02:35:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T02:36:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T03:14:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T03:15:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T03:18:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T03:19:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T03:28:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T03:29:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T03:46:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T03:47:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T03:50:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T03:51:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T03:52:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T03:53:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T04:06:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T04:07:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T04:18:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T04:19:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T04:35:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T04:36:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T05:03:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T05:04:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T05:42:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T05:43:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T05:51:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T05:52:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T05:53:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T05:54:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T06:19:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T06:20:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T06:31:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T06:32:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T06:33:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T06:34:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T06:51:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T06:52:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T07:01:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T07:02:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T07:24:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T07:25:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T07:31:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T07:32:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T07:54:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T07:55:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T08:20:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T08:21:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T08:38:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T08:39:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T09:24:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T09:25:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T11:15:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T11:16:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T11:16:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T11:17:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T11:39:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T11:40:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T11:46:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T11:47:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T11:55:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T11:56:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T12:05:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T12:06:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T12:08:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T12:09:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T12:44:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T12:45:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T13:35:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T13:36:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T13:53:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T13:54:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T14:10:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T14:11:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T14:17:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T14:18:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T14:40:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T14:41:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T14:48:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T14:49:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T15:29:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T15:30:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T15:38:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T15:39:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T15:45:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T15:46:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T15:53:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T15:54:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T15:54:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T15:55:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T16:13:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T16:14:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T16:29:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T16:30:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T16:44:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T16:45:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T16:55:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T16:56:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T16:58:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T16:59:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:09:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:10:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:10:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:11:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:14:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:15:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:15:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:16:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:20:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:21:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:32:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:33:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:47:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:48:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T17:51:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T17:52:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T18:01:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T18:02:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T18:03:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T18:04:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T18:59:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T19:00:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T19:16:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T19:17:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T19:17:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T19:18:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T19:21:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T19:22:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T19:27:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T19:28:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T19:33:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T19:34:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T20:13:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T20:14:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T20:20:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T20:21:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T21:15:00+00:00",
+    "reason": "after_close",
+    "symbol": "MES",
+    "ts": "2024-02-06T21:16:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T21:32:00+00:00",
+    "reason": "after_close",
+    "symbol": "MES",
+    "ts": "2024-02-06T21:33:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T21:48:00+00:00",
+    "reason": "after_close",
+    "symbol": "MES",
+    "ts": "2024-02-06T21:49:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T23:12:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T23:13:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T23:18:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T23:19:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-06T23:55:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-06T23:56:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T00:02:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T00:03:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T00:05:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T00:06:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T00:06:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T00:07:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T00:28:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T00:29:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T00:33:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T00:34:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T01:42:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T01:43:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T02:13:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T02:14:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T02:37:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T02:38:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T03:02:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T03:03:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T03:12:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T03:13:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T03:17:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T03:18:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T03:28:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T03:29:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T04:07:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T04:08:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T04:08:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T04:09:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T04:09:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T04:10:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T04:21:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T04:22:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T04:52:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T04:53:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T05:23:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T05:24:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T05:24:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T05:25:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T06:08:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T06:09:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T07:28:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T07:29:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T07:36:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T07:37:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T07:45:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T07:46:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T07:50:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T07:51:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T08:03:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T08:04:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T08:43:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T08:44:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T09:00:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T09:02:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T09:04:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T09:05:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T09:11:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T09:12:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T09:24:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T09:25:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T09:47:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T09:48:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T09:49:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T09:50:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T10:03:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T10:04:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T10:09:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T10:10:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T11:48:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T11:49:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T11:56:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T11:57:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T11:58:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T11:59:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T12:26:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T12:27:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T12:40:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T12:41:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T13:40:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T13:41:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T14:22:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T14:23:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T14:27:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T14:28:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T14:28:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T14:29:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T14:33:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T14:34:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T14:38:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T14:39:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T14:46:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T14:47:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T15:25:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T15:26:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T16:10:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T16:11:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T16:29:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T16:30:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T16:45:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T16:46:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T16:48:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T16:49:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T17:29:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T17:30:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T17:44:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T17:45:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T17:47:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T17:48:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T18:54:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T18:55:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T19:23:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T19:24:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T19:31:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T19:32:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T19:38:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T19:39:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T19:42:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T19:43:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T20:14:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T20:15:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T20:59:00+00:00",
+    "reason": "position_limit",
+    "symbol": "MES",
+    "ts": "2024-02-07T21:00:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T21:19:00+00:00",
+    "reason": "after_close",
+    "symbol": "MES",
+    "ts": "2024-02-07T21:20:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T21:20:00+00:00",
+    "reason": "after_close",
+    "symbol": "MES",
+    "ts": "2024-02-07T21:21:00+00:00"
+   },
+   {
+    "order_ts": "2024-02-07T21:48:00+00:00",
+    "reason": "after_close",
+    "symbol": "MES",
+    "ts": "2024-02-07T21:49:00+00:00"
+   }
+  ],
+  "trades": []
+ }
+}

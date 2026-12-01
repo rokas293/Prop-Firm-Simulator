@@ -1,0 +1,11 @@
+{
+ "digests": {
+  "MES": "1eaba506e1a04b7af81bda255b50042b314e0300bdcaf468b235b7d69cd79ea2",
+  "MNQ": "dd347da7164eb193009a660b86d943299054c38269cc771527ee463dfa854636",
+  "ZN": "ba367a686477875b48147b89fe60ea6b41a590fba9b499eb4721d8e7a2222826"
+ },
+ "generator_version": 1,
+ "numpy": "2.1.1",
+ "pandas": "2.2.2",
+ "seed": 20230307
+}
