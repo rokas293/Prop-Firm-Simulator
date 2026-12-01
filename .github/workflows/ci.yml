@@ -178,6 +178,13 @@ jobs:
             set -eu
             # docker-in-docker starts dockerd in the background; give it up to a minute, like a person opening a terminal would
             for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
+            if ! docker info >/dev/null 2>&1; then
+              echo '--- dockerd did not come up; diagnostics ---'
+              ps aux | grep -i [d]ockerd || true
+              ls -la /var/run/docker.sock /tmp/dockerd.log 2>&1 || true
+              tail -n 60 /tmp/dockerd.log 2>&1 || true
+              id; uname -a
+            fi
             set -x
             docker info
             uv --version
