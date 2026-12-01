@@ -13,6 +13,10 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   unchanged on the synthetic market and now run in CI (`-p tests.synthetic.plugin --synthetic-market`), 8 have ports
   under `tests/synthetic/` and `app/backend/tests/synthetic/`, 50 stay real-data-only (the 41 licensed goldens, the
   Pass Lab calendar/parity checks that read the git-ignored E2 cache).
+- **Vacuity audit** (`tests/synthetic/audit.py`, verdicts in `classification.json`): of the 234 class (a) tests, 105 were
+  flagged (assertion shapes that can pass on empty results, or no engine entries), 100 confirmed by what they exercised,
+  5 got a port that asserts the missing premise (`app/backend/tests/synthetic/test_vacuity_ports_synth.py`).
+- **CI job "Synthetic market tests"**: the class (a) runs, in parallel with the python job (own 25-minute timeout).
 - **Synthetic golden set** (`tests/fixtures/synthetic_golden/`, results only; the leak guard still refuses bars) and a
   test that reproduces it exactly; the licensed goldens are untouched.
 - **Docker images and compose** (`docker/`, `docker-compose.yml`): backend (FastAPI + engine, locked `viz`

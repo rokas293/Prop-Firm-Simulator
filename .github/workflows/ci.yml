@@ -22,7 +22,7 @@ jobs:
   python:
     name: Python (ruff + tests, no market data)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -51,13 +51,37 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run --frozen --no-sync pytest app/backend/tests -m "not needs_data" --junitxml=junit/backend.xml
 
-      # The licensed bars are absent, but propbt/data/synthetic.py generates a deterministic market in their schema.
-      # The needs_data tests that pass UNCHANGED on it (tests/synthetic/classification.json, class "a") run here,
-      # as written; the ports of the rest are ordinary tests (marker "synthetic") in the two steps above. Only the
-      # tests whose assertions are about the licensed bars themselves (the real goldens, the E2 cache) stay real-only.
-      # `python -m pytest`, not the console script: the plugin is imported from the repo root before collection.
-      - name: Engine needs_data tests on the synthetic market
+      - name: Upload JUnit reports
         if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-python
+          path: junit/*.xml
+          if-no-files-found: error
+
+  # The licensed bars are absent, but propbt/data/synthetic.py generates a deterministic market in their schema.
+  # The needs_data tests that pass UNCHANGED on it (tests/synthetic/classification.json, class "a") run here, as
+  # written, in parallel with the python job; the ports of the rest are ordinary tests (marker "synthetic") in that job.
+  # Only the tests whose assertions are about the licensed bars themselves (the real goldens, the E2 cache) stay
+  # real-only. `python -m pytest`, not the console script: the plugin is imported from the repo root before collection.
+  synthetic:
+    name: Synthetic market tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.0   # exact release: this action publishes no floating major tag
+        with:
+          enable-cache: true
+
+      - name: Install from the lock file
+        run: uv sync --frozen --extra dev --extra viz --extra research
+
+      - name: Refuse the skip escape hatch
+        run: test -z "${PROPBT_ALLOW_SKIPS:-}"   # a skip must never turn into a pass here (conftest.py)
+
+      - name: Engine needs_data tests on the synthetic market
         run: uv run --frozen --no-sync python -m pytest -p tests.synthetic.plugin --synthetic-market -m needs_data --junitxml=junit/engine-synthetic.xml
 
       - name: Backend needs_data tests on the synthetic market
@@ -68,7 +92,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: junit-python
+          name: junit-synthetic
           path: junit/*.xml
           if-no-files-found: error
 

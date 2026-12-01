@@ -39,6 +39,17 @@ Rules for changing things:
   `synthetic_env`), and empty every process cache that remembers bars (`support.reset_caches`) on the way in and out,
   so they work with or without the licensed data on the machine and in any order.
 
+## Vacuity audit
+
+A test that compares two empty results passes on any market. `tests/synthetic/audit.py` records, per test, what the
+engine saw while it ran (steppers, fills by type, rejections, decision records, news events):
+
+    python -m pytest [app/backend/tests] -p tests.synthetic.plugin -p tests.synthetic.audit --synthetic-market -m needs_data --synthetic-audit=audit.json
+
+Every class **a** entry in `classification.json` carries a `vacuity` verdict: `clear` (not flagged), `confirmed`
+(flagged by assertion shape or zero entries, with what it exercised) or `ported` (the original can pass on an empty
+premise; a synthetic test with the premise asserted is named in `port`; the original stays and keeps running).
+
 Files: `support.py` (data dir, cache reset), `plugin.py` (the opt-in pytest plugin), `golden_cases.py` +
 `tests/fixtures/synthetic_golden/` (the synthetic golden set; `data_fingerprint.json` is the market's digest, checked
 first), `test_*_synth.py` (ports), `test_generator.py` (the generator's contract), `test_classification.py` (the guard).
