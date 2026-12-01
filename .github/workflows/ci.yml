@@ -175,7 +175,10 @@ jobs:
         with:
           push: never
           runCmd: |
-            set -eux
+            set -eu
+            # docker-in-docker starts dockerd in the background; give it up to a minute, like a person opening a terminal would
+            for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
+            set -x
             docker info
             uv --version
             node --version
