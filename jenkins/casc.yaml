@@ -14,11 +14,6 @@ jenkins:
   authorizationStrategy:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
-  # Behind the Codespaces port-forwarding proxy the client address changes; a crumb that includes it is rejected
-  # ("No valid crumb was included in the request").
-  crumbIssuer:
-    standard:
-      excludeClientIPFromCrumb: true
 
 security:
   # The only Job DSL script is the one below, which ships inside this image: nothing to approve.

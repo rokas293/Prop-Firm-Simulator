@@ -111,8 +111,8 @@ multi-arch bases and installs the Docker CLI for the machine's architecture; not
 has only been proven on amd64 until the VM exists.
 
 ## Troubleshooting
-- **"No valid crumb was included in the request"**: you are behind a proxy that changes the client address. `casc.yaml` already
-  excludes it from the crumb; reload the page and log in again.
+- **"No valid crumb was included in the request"**: the forwarding proxy and your browser session disagree. Reload, log out and in again,
+  and open the exact URL `scripts/jenkins-up.sh` printed (another host name breaks the session's crumb).
 - **`permission denied ... /var/run/docker.sock` in a build**: the container's group does not match the socket's. Run
   `stat -c %g /var/run/docker.sock`, then `DOCKER_GID=<that number> scripts/jenkins-up.sh`.
 - **No space left on device**: `docker system df`, then `docker builder prune -af` and `docker image prune -af`; `scripts/jenkins-up.sh --wipe`
