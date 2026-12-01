@@ -5,6 +5,20 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 ## [Unreleased] - v0.2 containers
 
 ### Added
+- **Synthetic market** (`propbt/data/synthetic.py`): a seeded, byte-reproducible generator of 1-minute MNQ/MES/ZN bars and a
+  news calendar in the exact schema of the licensed files (CME hours, the daily halt, weekends, both DST changes, a
+  closure and outages, session-varying volatility, compression/breaks, news shocks, a trend day, a V-reversal, a weekend
+  gap). Integer draws only, so the same seed gives the same bits on any platform. Nothing licensed, nothing fitted.
+- **`needs_data` tests in CI**: every one of the 292 is classified in `tests/synthetic/classification.json`. 234 pass
+  unchanged on the synthetic market and now run in CI (`-p tests.synthetic.plugin --synthetic-market`), 8 have ports
+  under `tests/synthetic/` and `app/backend/tests/synthetic/`, 50 stay real-data-only (the 41 licensed goldens, the
+  Pass Lab calendar/parity checks that read the git-ignored E2 cache).
+- **Vacuity audit** (`tests/synthetic/audit.py`, verdicts in `classification.json`): of the 234 class (a) tests, 105 were
+  flagged (assertion shapes that can pass on empty results, or no engine entries), 100 confirmed by what they exercised,
+  5 got a port that asserts the missing premise (`app/backend/tests/synthetic/test_vacuity_ports_synth.py`).
+- **CI job "Synthetic market tests"**: the class (a) runs, in parallel with the python job (own 25-minute timeout).
+- **Synthetic golden set** (`tests/fixtures/synthetic_golden/`, results only; the leak guard still refuses bars) and a
+  test that reproduces it exactly; the licensed goldens are untouched.
 - **Docker images and compose** (`docker/`, `docker-compose.yml`): backend (FastAPI + engine, locked `viz`
   dependencies) and frontend (nginx). Market data is never in an image; it is mounted read-only. Non-root, all
   capabilities dropped. See "Run with Docker" in the README.

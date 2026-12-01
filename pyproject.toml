@@ -22,6 +22,7 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "needs_data: needs gitignored market data (MNQ/MES/ZN parquets, news_events.csv, merged Pass Lab cache); CI deselects with -m 'not needs_data'",
+    "synthetic: runs on the generated synthetic market (propbt/data/synthetic.py), so it needs no licensed data and runs in CI",
 ]
 
 [tool.ruff]

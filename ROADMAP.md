@@ -71,7 +71,8 @@ Only add a CV line once the release is done.
 ### v0.2 — Containers, Jenkins, private deploy (weeks 3–5)
 - [ ] Python type checking in CI (mypy or pyright), baselined like ruff.
 - [ ] Multi-stage Dockerfiles, `.dockerignore`, Compose, `/api/health` with version + data status, data mounted read-only.
-- [ ] Synthetic market fixture: runs golden/causality/parity tests in CI and powers a demo mode.
+- [x] Synthetic market fixture: runs golden/causality/parity tests in CI (`propbt/data/synthetic.py`, `tests/synthetic/`).
+- [ ] Synthetic market as a demo mode (the app on generated data, no licensed files).
 - [ ] Jenkins in Docker on a cloud VM: declarative Jenkinsfile, shared-library step, JCasC.
 - [ ] Deploy to the VM, reachable only by me (e.g. Tailscale).
 - **Done when:** push → Jenkins builds, tests, tags and deploys; a wiped Jenkins comes back from JCasC alone.

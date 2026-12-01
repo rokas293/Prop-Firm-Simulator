@@ -12,6 +12,7 @@ An FX Replay-style manual backtesting/replay/journaling platform for MNQ/MES (`d
 - Data-leak guard: `python scripts/check_no_market_data.py` (also CI; optional pre-push hook: `git config core.hooksPath scripts/hooks`)
 - Containers: `docker compose up --build` (http://localhost:8080; data mounted read-only via `PROPBT_HOST_DATA_DIR`, never baked in); image layer scan: `python scripts/check_image_no_data.py IMAGE.tar` (CI job "Containers")
 - CI test commands (no market data; `needs_data` tests deselected): `python -m pytest -m "not needs_data"` and `python -m pytest app/backend/tests -m "not needs_data"`
+- Synthetic market (`propbt/data/synthetic.py`, deterministic, no licensed data): the original `needs_data` tests that pass unchanged on it run in CI via `python -m pytest -p tests.synthetic.plugin --synthetic-market -m needs_data` (add `app/backend/tests` for the backend); ports and the synthetic golden set are ordinary tests under `tests/synthetic/` and `app/backend/tests/synthetic/`; write a data dir with `python -m propbt.data.synthetic --out DIR`. See `tests/synthetic/README.md`
 
 ## Non-negotiable invariants
 - **No look-ahead, ever.** Two distinct conventions, don't conflate: `propbt` decides on bar `t`, executes at `t+1` (`docs/DATA_AND_RULES.md`); the FXR sim broker fills at the cursor bar's own close/intrabar cross (`docs/archive/FXR_SPEC.md` §3).
