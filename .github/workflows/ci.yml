@@ -106,3 +106,120 @@ jobs:
 
       - name: Check tracked files
         run: python scripts/check_no_market_data.py
+
+  containers:
+    name: Containers (build, compose, layer scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TAG: ci
+      PROPBT_PORT: "8080"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # The version has one home: pyproject.toml. The SHA is the PR head, not the synthetic merge commit.
+      - name: Version and commit SHA
+        run: |
+          echo "APP_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')" >> "$GITHUB_ENV"
+          echo "GIT_SHA=${{ github.event.pull_request.head.sha || github.sha }}" >> "$GITHUB_ENV"
+
+      - name: Build backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/backend.Dockerfile
+          load: true
+          tags: propbt-backend:ci
+          build-args: |
+            APP_VERSION=${{ env.APP_VERSION }}
+            GIT_SHA=${{ env.GIT_SHA }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/frontend.Dockerfile
+          load: true
+          tags: propbt-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+      # An empty data dir outside the repo: the stack must come up healthy with no market data at all.
+      - name: Start the stack with no market data
+        run: |
+          data_dir="$(mktemp -d)"
+          chmod 755 "$data_dir"   # readable by the container's non-root user (uid 10001), like real data would be
+          echo "PROPBT_HOST_DATA_DIR=$data_dir" >> "$GITHUB_ENV"
+          export PROPBT_HOST_DATA_DIR="$data_dir"
+          docker compose up -d --no-build --wait --wait-timeout 240
+
+      - name: Smoke test through nginx
+        run: |
+          base="http://127.0.0.1:${PROPBT_PORT}"
+          curl -fsS "$base/api/health" | tee health.json
+          echo
+          EXPECT_VERSION="$APP_VERSION" EXPECT_SHA="$GIT_SHA" python3 - <<'PY'
+          import json, os
+          body = json.load(open("health.json"))
+          assert body["status"] == "ok", body
+          assert body["version"] == os.environ["EXPECT_VERSION"], body
+          assert body["git_sha"] == os.environ["EXPECT_SHA"], body
+          assert body["data"]["present"] is False, body
+          assert not any(body["data"]["symbols"].values()), body
+          assert body["data"]["news_events"] is False, body
+          print("health ok:", body)
+          PY
+          curl -fsS "$base/" | grep -q '<div id="root">'
+          curl -fsS "$base/some/deep/spa/path" | grep -q '<div id="root">'
+          test "$(docker compose exec -T backend id -u)" = "10001"
+          test -z "$(docker compose exec -T backend ls -A /data)"
+          echo "smoke ok"
+
+      # Every layer of both images, not just the final filesystem: a data file a later layer deleted still counts.
+      - name: Layer scan (no market data in any layer)
+        run: |
+          docker save propbt-backend:ci -o backend.tar
+          docker save propbt-frontend:ci -o frontend.tar
+          python3 scripts/check_image_no_data.py backend.tar frontend.tar
+
+      - name: Image sizes
+        if: ${{ !cancelled() }}
+        run: |
+          docker image ls --filter "reference=propbt-*:ci" --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}"
+          {
+            echo "### Image sizes"
+            echo
+            echo "| image | size |"
+            echo "| --- | --- |"
+            docker image ls --filter "reference=propbt-*:ci" --format "| {{.Repository}}:{{.Tag}} | {{.Size}} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Where the bytes are: per-layer sizes, for the image-slimming work (v0.2).
+      - name: Image layers (docker history)
+        if: ${{ !cancelled() }}
+        run: |
+          for image in propbt-backend:ci propbt-frontend:ci; do
+            echo "== $image"
+            docker history --no-trunc=false --format "table {{.Size}}	{{.CreatedBy}}" "$image"
+          done
+          {
+            for image in propbt-backend:ci propbt-frontend:ci; do
+              echo "### docker history $image"
+              echo
+              echo '```'
+              docker history --format "{{.Size}}	{{.CreatedBy}}" "$image" | cut -c1-200
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compose logs (on failure)
+        if: ${{ failure() }}
+        run: docker compose logs --no-color --tail 200
+
+      - name: Tear down
+        if: ${{ always() }}
+        run: docker compose down -v

@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1
+# propbt viz backend (FastAPI + the propbt engine). Build from the repo root:
+#   docker build -f docker/backend.Dockerfile --build-arg APP_VERSION=0.1.0 --build-arg GIT_SHA=$(git rev-parse HEAD) .
+# No market data goes in the image: .dockerignore excludes it and only explicit paths are COPYed below.
+# Mount it at runtime instead (docker-compose.yml: PROPBT_HOST_DATA_DIR -> /data, read-only).
+
+# ---- build: resolve the locked dependencies into /opt/venv ----------------------------------------------
+FROM python:3.11-slim AS build
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PYTHON_PREFERENCE=only-system \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+WORKDIR /src
+# Only the dependency manifests first, so this layer is cached until pyproject.toml / uv.lock change.
+COPY pyproject.toml uv.lock .python-version ./
+# The `viz` extra only (fastapi, uvicorn, anthropic): no dev tools, no research (numba, psutil) extra.
+RUN uv sync --frozen --no-install-project --extra viz
+
+# ---- runtime ---------------------------------------------------------------------------------------------
+FROM python:3.11-slim AS runtime
+ARG APP_VERSION=unknown
+ARG GIT_SHA=unknown
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONPATH=/app \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    HOME=/tmp \
+    PROPBT_DATA_DIR=/data \
+    PROPBT_VERSION=${APP_VERSION} \
+    PROPBT_GIT_SHA=${GIT_SHA}
+
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+
+COPY --from=build /opt/venv /opt/venv
+
+WORKDIR /app
+# Code stays root-owned (read-only to the app user). Explicit paths only: no tests, docs, reports or data.
+COPY propbt/ ./propbt/
+COPY app/__init__.py ./app/__init__.py
+COPY app/backend/ ./app/backend/
+
+# Writable state: created and owned by the app user so a named volume mounted here inherits that.
+RUN mkdir -p /app/runs /app/bt_sessions && chown 10001:10001 /app/runs /app/bt_sessions
+
+USER 10001:10001
+EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+CMD ["uvicorn", "app.backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

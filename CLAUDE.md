@@ -10,6 +10,7 @@ An FX Replay-style manual backtesting/replay/journaling platform for MNQ/MES (`d
 - Engine (propbt) tests: `python -m pytest`
 - Lint: `ruff check .` (Python, baselined) and `npm --prefix app/frontend run lint` (ESLint, needs Node 22 per `.nvmrc`)
 - Data-leak guard: `python scripts/check_no_market_data.py` (also CI; optional pre-push hook: `git config core.hooksPath scripts/hooks`)
+- Containers: `docker compose up --build` (http://localhost:8080; data mounted read-only via `PROPBT_HOST_DATA_DIR`, never baked in); image layer scan: `python scripts/check_image_no_data.py IMAGE.tar` (CI job "Containers")
 - CI test commands (no market data; `needs_data` tests deselected): `python -m pytest -m "not needs_data"` and `python -m pytest app/backend/tests -m "not needs_data"`
 
 ## Non-negotiable invariants
