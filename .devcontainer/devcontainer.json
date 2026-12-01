@@ -2,7 +2,8 @@
 // Python 3.11 and Node 22 match .python-version and .nvmrc. Every part is multi-arch (amd64 and arm64).
 {
   "name": "propbt",
-  "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bookworm",
+  // Not a bare "image": .devcontainer/Dockerfile removes the base image's broken Yarn apt source first.
+  "build": { "dockerfile": "Dockerfile" },
   "features": {
     // Docker inside the Codespace: Jenkins builds and starts containers on this daemon (its socket is
     // /var/run/docker.sock, owned by root:docker; jenkins-up.sh reads the group id).

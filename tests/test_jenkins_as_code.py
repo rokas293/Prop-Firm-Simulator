@@ -26,7 +26,7 @@ REQUIRED_PLUGINS = {
 TEXT_FILES = [
     JENKINS / "Dockerfile", JENKINS / "casc.yaml", JENKINS / "docker-compose.yml", JENKINS / "env.example",
     JENKINS / "plugins.txt", JENKINS / "plugins.lock.txt", JENKINSFILE, LIBRARY,
-    ROOT / "scripts" / "jenkins-up.sh", ROOT / ".devcontainer" / "devcontainer.json",
+    ROOT / "scripts" / "jenkins-up.sh", ROOT / ".devcontainer" / "devcontainer.json", ROOT / ".devcontainer" / "Dockerfile",
 ]
 
 
@@ -112,7 +112,10 @@ def test_the_image_pins_the_same_toolchain_as_the_project():
 def test_the_devcontainer_has_docker_python_311_and_node_22():
     text = (ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
     cfg = json.loads(re.sub(r"(?m)^\s*//.*$", "", text))
-    assert "python:1-3.11" in cfg["image"]
+    assert "image" not in cfg and cfg["build"]["dockerfile"] == "Dockerfile"
+    docker = (ROOT / ".devcontainer" / "Dockerfile").read_text(encoding="utf-8")
+    assert "FROM mcr.microsoft.com/devcontainers/python:1-3.11-bookworm" in docker
+    assert "yarn.list" in docker and "apt-get update" in docker, "the base image's broken Yarn apt source must be removed"
     features = cfg["features"]
     assert any("docker-in-docker" in k for k in features)
     assert next(v for k, v in features.items() if "/node:" in k)["version"] == "22"

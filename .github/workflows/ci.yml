@@ -160,6 +160,27 @@ jobs:
         if: ${{ always() }}
         run: docker compose -f jenkins/docker-compose.yml down --volumes
 
+  # The Codespace definition (.devcontainer/) must keep building: the base image's Yarn apt source once broke it.
+  # Builds the dev container (Dockerfile + docker-in-docker + node features) and runs two commands inside it.
+  # Not a required check (yet).
+  devcontainer:
+    name: Devcontainer
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the dev container and run commands in it
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            set -eux
+            docker info
+            uv --version
+            node --version
+            python --version
+
   frontend:
     name: Frontend (eslint + vitest + build)
     runs-on: ubuntu-latest

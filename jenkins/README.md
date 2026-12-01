@@ -111,6 +111,16 @@ multi-arch bases and installs the Docker CLI for the machine's architecture; not
 has only been proven on amd64 until the VM exists.
 
 ## Troubleshooting
+- **"This codespace is in recovery mode"** (a banner, and a terminal in a bare container): the dev container failed to build, so
+  GitHub started a plain fallback container. Nothing is lost; your files are intact.
+  1. Command Palette (**Ctrl/Cmd+Shift+P**) → **Codespaces: View Creation Log**. Scroll to the first red error. Typical:
+     an apt `NO_PUBKEY` / "repository is not signed" (a stale apt source in the base image; `.devcontainer/Dockerfile` removes the
+     known one, Yarn), or a feature failing to download.
+  2. In the terminal run `git pull` (the fix may already be on the branch). Check you are on the branch you meant: `git branch --show-current`.
+  3. Command Palette → **Codespaces: Rebuild Container** (or **Full Rebuild Container** to also drop the Docker layer cache).
+     Wait for the build, then continue with `scripts/jenkins-up.sh`.
+  If it fails again, paste the last ~40 lines of the creation log. The CI job **Devcontainer** builds the same container on
+  every push, so a red job there means the definition itself is broken, not your Codespace.
 - **"No valid crumb was included in the request"**: the forwarding proxy and your browser session disagree. Reload, log out and in again,
   and open the exact URL `scripts/jenkins-up.sh` printed (another host name breaks the session's crumb).
 - **`permission denied ... /var/run/docker.sock` in a build**: the container's group does not match the socket's. Run
