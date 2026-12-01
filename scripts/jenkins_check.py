@@ -124,9 +124,11 @@ def run_build(j: Jenkins, timeout_s: int) -> None:
     result = data.get("result")
     print("\n".join(log.splitlines()[-40:]))
     try:
-        tests = json.loads(j.get(f"/job/propbt/{number}/testReport/api/json?tree=totalCount,failCount,skipCount"))
+        tests = json.loads(j.get(f"/job/propbt/{number}/testReport/api/json?tree=passCount,failCount,skipCount"))
         print(f"JUnit: {tests}")
-        last = f", {tests['totalCount']} tests, {tests['failCount']} failed"
+        if not tests.get("passCount"):
+            fail("the build recorded no passing tests")
+        last = f", {tests['passCount']} passed, {tests['failCount']} failed, {tests['skipCount']} skipped"
     except urllib.error.HTTPError:
         pass
     if result != "SUCCESS":
