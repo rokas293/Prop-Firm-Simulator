@@ -183,6 +183,7 @@ jobs:
               # bridge ("Table does not exist"). That is the runner, not the container: retry without iptables, which is
               # enough to prove the CLI, the socket and a working daemon are wired up in this image.
               echo '--- dockerd did not come up; its log: ---'; tail -n 5 /tmp/dockerd.log 2>&1 || true
+              sudo mkdir -p /etc/docker
               echo '{"iptables": false, "ip6tables": false}' | sudo tee /etc/docker/daemon.json >/dev/null
               sudo rm -f /var/run/docker.pid
               sudo sh -c 'nohup dockerd > /tmp/dockerd-ci.log 2>&1 &'
