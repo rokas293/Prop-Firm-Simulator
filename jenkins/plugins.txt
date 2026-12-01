@@ -1,0 +1,10 @@
+# The plugins this Jenkins needs, pinned (id:version). Edit HERE, then regenerate the full pinned set:
+#   python scripts/jenkins_plugin_lock.py        (writes jenkins/plugins.lock.txt, which the Dockerfile installs)
+configuration-as-code:2153.v419360f1db_66
+job-dsl:3752.vb_199526b_20c3
+workflow-aggregator:608.v67378e9d3db_1
+git:5.11.0
+github:1.47.0
+docker-workflow:653.v2f2c08eff0ec
+junit:1458.1460.vd53b_087eeb_2c
+timestamper:1.30
