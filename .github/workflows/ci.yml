@@ -198,6 +198,24 @@ jobs:
             docker image ls --filter "reference=propbt-*:ci" --format "| {{.Repository}}:{{.Tag}} | {{.Size}} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Where the bytes are: per-layer sizes, for the image-slimming work (v0.2).
+      - name: Image layers (docker history)
+        if: ${{ !cancelled() }}
+        run: |
+          for image in propbt-backend:ci propbt-frontend:ci; do
+            echo "== $image"
+            docker history --no-trunc=false --format "table {{.Size}}	{{.CreatedBy}}" "$image"
+          done
+          {
+            for image in propbt-backend:ci propbt-frontend:ci; do
+              echo "### docker history $image"
+              echo
+              echo '```'
+              docker history --format "{{.Size}}	{{.CreatedBy}}" "$image" | cut -c1-200
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Compose logs (on failure)
         if: ${{ failure() }}
         run: docker compose logs --no-color --tail 200
