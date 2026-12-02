@@ -10,13 +10,29 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON_PREFERENCE=only-system \
-    UV_COMPILE_BYTECODE=1 \
+    UV_COMPILE_BYTECODE=0 \
     UV_LINK_MODE=copy
 WORKDIR /src
 # Only the dependency manifests first, so this layer is cached until pyproject.toml / uv.lock change.
 COPY pyproject.toml uv.lock .python-version ./
-# The `viz` extra only (fastapi, uvicorn, anthropic): no dev tools, no research (numba, psutil) extra.
+# The `viz` extra only (fastapi, uvicorn, anthropic): no dev tools, no research (numba, psutil), no plots (matplotlib).
 RUN uv sync --frozen --no-install-project --extra viz
+# Drop what only test runs, compilers and type checkers read. It happens here, in the build stage, so none of it
+# reaches a runtime layer. Kept: *.dist-info (read at runtime for versions and entry points), numpy.testing,
+# pandas._testing and every shared library. No .pyc files: each start compiles its imports in memory instead.
+RUN set -eu; \
+    sp=/opt/venv/lib/python3.11/site-packages; \
+    find "$sp" -depth -type d \( -name tests -o -name __pycache__ \) -exec rm -rf {} +; \
+    find "$sp" -type f \( -name '*.pyc' -o -name '*.pyi' -o -name '*.pyx' -o -name '*.pxd' \
+        -o -name '*.h' -o -name '*.c' -o -name '*.cpp' -o -name '*.a' \) -delete; \
+    rm -rf "$sp/pyarrow/include" "$sp/numpy/_core/include"
+# Fail the build, not the running app, if the pruning (today or after a dependency change) took something needed:
+# import the runtime packages and round-trip a parquet frame in memory.
+RUN /opt/venv/bin/python -B -c "import io, anthropic, fastapi, numpy, pyarrow.dataset, typer, uvicorn, yaml; \
+import pandas as pd; \
+df = pd.DataFrame({'close': [1.5]}, index=pd.DatetimeIndex(['2025-01-02 14:30'], tz='UTC', name='ts_event')); \
+buf = io.BytesIO(); df.to_parquet(buf); buf.seek(0); \
+pd.testing.assert_frame_equal(pd.read_parquet(buf), df)"
 
 # ---- runtime ---------------------------------------------------------------------------------------------
 FROM python:3.11-slim AS runtime
@@ -26,7 +42,6 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    MPLCONFIGDIR=/tmp/matplotlib \
     HOME=/tmp \
     PROPBT_DATA_DIR=/data \
     PROPBT_VERSION=${APP_VERSION} \
