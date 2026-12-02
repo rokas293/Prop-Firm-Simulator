@@ -1,0 +1,86 @@
+name: Image size probe (temporary, issue 26)
+
+# TEMPORARY: removed from the branch before it is merged. Builds the backend image from main and from this branch on
+# one runner and measures both with the same commands, then runs tests against the branch image's own venv.
+on:
+  push:
+    branches: [v0.2-slim-image]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Image size probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: after
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ec22b6ea43c16955eb39eac219ed129c57d3e262   # main when this branch was cut
+          path: before
+
+      - name: Build both images
+        run: |
+          docker build -q -f before/docker/backend.Dockerfile -t probe:before before
+          docker build -q -f after/docker/backend.Dockerfile -t probe:after after
+
+      - name: Measure both images the same way
+        run: |
+          cat > measure.sh <<'EOF'
+          sp=/opt/venv/lib/python3.11/site-packages
+          total() { du -sck --files0-from=- | tail -n 1 | cut -f1; }
+          echo "du -sk /opt/venv: $(du -sk /opt/venv | cut -f1) KiB"
+          echo "largest 20 entries of site-packages (du -sk, KiB):"
+          du -sk $sp/* | sort -rn | head -n 20 | sed "s|$sp/||"
+          echo "tests/ dirs, KiB: $(find $sp -type d -name tests -prune -print0 | total)"
+          echo "__pycache__ dirs, KiB (overlaps tests/): $(find $sp -type d -name __pycache__ -prune -print0 | total)"
+          echo "*.pyi *.pyx *.pxd *.h *.c *.cpp *.a, KiB: $(find $sp -type f \( -name '*.pyi' -o -name '*.pyx' -o -name '*.pxd' -o -name '*.h' -o -name '*.c' -o -name '*.cpp' -o -name '*.a' \) -print0 | total)"
+          echo "shared libraries over 5 MB (KiB):"
+          find $sp -type f -name '*.so*' -size +5M -exec du -k {} + | sort -rn | head -n 12 | sed "s|$sp/||"
+          echo "distributions: $(ls -d $sp/*.dist-info | sed "s|$sp/||; s|\.dist-info||" | tr '\n' ' ')"
+          EOF
+          for tag in before after; do
+            {
+              echo "== $tag"
+              echo "docker image ls size: $(docker image ls --format '{{.Size}}' probe:$tag)"
+              echo "docker history:"
+              docker history --format "{{.Size}}	{{.CreatedBy}}" probe:$tag | cut -c1-120
+              docker run --rm --user 0 --network none -v "$PWD/measure.sh:/measure.sh:ro" --entrypoint sh probe:$tag /measure.sh
+              echo "cold 'import app.backend.main', seconds, 7 fresh containers (sorted; the 4th is the median):"
+              for _ in 1 2 3 4 5 6 7; do
+                docker run --rm --network none --entrypoint python probe:$tag -c \
+                  "import time; t = time.perf_counter(); import app.backend.main; print(f'{time.perf_counter() - t:.2f}')"
+              done | sort -n | tr '\n' ' '
+              echo
+            } | tee "$tag.txt"
+            { echo "### $tag"; echo '```'; cat "$tag.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # The normal CI jobs test an unpruned venv. This runs the tests with the image's venv: pytest and httpx (locked
+      # versions) go in a temp dir APPENDED to sys.path, so every package the image has is imported from the image.
+      - name: Tests against the branch image's own venv
+        if: ${{ !cancelled() }}
+        run: |
+          pins="$(python3 -c 'import tomllib; print(" ".join(p["name"] + "==" + p["version"] for p in tomllib.load(open("after/uv.lock", "rb"))["package"] if p["name"] in ("pytest", "httpx")))')"
+          cat > intest.sh <<'EOF'
+          set -u
+          /usr/local/bin/python -m pip install -q --root-user-action=ignore --target /tmp/testdeps $PINS || exit 1
+          printf '%s\n' 'import sys' 'sys.path.append("/tmp/testdeps")' 'import pytest' 'sys.exit(pytest.main(sys.argv[1:]))' > /tmp/pt.py
+          mkdir -p /tmp/empty-data
+          unset PROPBT_VERSION PROPBT_GIT_SHA
+          export PROPBT_DATA_DIR=/tmp/empty-data
+          rc=0
+          run() { echo "=== pytest $*"; (cd /src && python -c 'import sys; sys.path.insert(0, "/src"); exec(open("/tmp/pt.py").read())' -p no:cacheprovider -q "$@") || rc=1; }
+          run app/backend/tests -m "not needs_data"
+          run app/backend/tests -p tests.synthetic.plugin --synthetic-market -m needs_data
+          run tests -m "not needs_data" --ignore=tests/test_plots.py --continue-on-collection-errors
+          run tests -p tests.synthetic.plugin --synthetic-market -m needs_data --ignore=tests/test_plots.py --continue-on-collection-errors
+          exit $rc
+          EOF
+          docker run --rm --user 0 -v "$PWD/after:/src" -v "$PWD/intest.sh:/intest.sh:ro" -w /src -e PYTHONPATH=/src \
+            -e PINS="$pins" --entrypoint sh probe:after /intest.sh
