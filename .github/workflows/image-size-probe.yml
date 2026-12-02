@@ -78,8 +78,15 @@ jobs:
           run() { echo "=== pytest $*"; (cd /src && python -c 'import sys; sys.path.insert(0, "/src"); exec(open("/tmp/pt.py").read())' -p no:cacheprovider -q "$@") || rc=1; }
           run app/backend/tests -m "not needs_data"
           run app/backend/tests -p tests.synthetic.plugin --synthetic-market -m needs_data
-          run tests -m "not needs_data" --ignore=tests/test_plots.py --continue-on-collection-errors
-          run tests -p tests.synthetic.plugin --synthetic-market -m needs_data --ignore=tests/test_plots.py --continue-on-collection-errors
+          # Engine tests, minus what cannot run in a slim image (the same files failed in the unpruned image, run
+          # 46934857878): no numba (research extra), no git, no pytest for child processes, and now no matplotlib.
+          skip="--ignore=tests/test_plots.py --ignore=tests/test_check_no_market_data.py --ignore=tests/test_needs_data_guard.py"
+          skip="$skip --ignore=tests/synthetic/test_classification.py"
+          for f in aggregate fixture grid_plumbing parity report_only stats; do skip="$skip --ignore=tests/test_pass_lab_$f.py"; done
+          skip="$skip --deselect=tests/test_pass_lab_freeze.py::test_the_manifest_covers_the_engine_the_strategy_the_rules_and_the_policy"
+          skip="$skip --deselect=tests/test_plots_extra.py::test_another_missing_module_is_not_reported_as_matplotlib"
+          run tests -m "not needs_data" $skip
+          run tests -p tests.synthetic.plugin --synthetic-market -m needs_data $skip
           exit $rc
           EOF
           docker run --rm --user 0 -v "$PWD/after:/src" -v "$PWD/intest.sh:/intest.sh:ro" -w /src -e PYTHONPATH=/src \
