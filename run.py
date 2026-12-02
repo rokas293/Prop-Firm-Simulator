@@ -13,7 +13,6 @@ from propbt.data.loader import compute_integrity_report, estimate_roll_days, loa
 from propbt.data.sessions import fair_value, session_anchor_utc, session_windows, tag_sessions
 from propbt.engine.backtester import BacktestResult, run_backtest
 from propbt.reporting.metrics import BacktestSummary, Trade, pair_trades, summarize
-from propbt.reporting.plots import save_evaluation_plots
 from propbt.reporting.run_bundle import DEFAULT_RUNS_DIR, write_run_bundle
 from propbt.sim.config import load_evaluate_config
 from propbt.sim.walk_forward import run_walk_forward
@@ -315,6 +314,26 @@ def _format_mc(mc, label: str) -> List[str]:
     return lines
 
 
+PLOTS_MISSING = (
+    "`evaluate` saves plots and needs matplotlib, which is not installed. It is the optional `plots` extra:\n"
+    "  uv sync --frozen --extra plots    (add your other --extra flags too: uv removes the extras you leave out)\n"
+    "  pip install -e \".[plots]\"\n"
+    "Nothing was run."
+)
+
+
+def _load_plot_saver():
+    """`save_evaluation_plots`, or exit with instructions when matplotlib (the `plots` extra) is missing."""
+    try:
+        from propbt.reporting.plots import save_evaluation_plots
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").partition(".")[0] != "matplotlib":
+            raise
+        typer.echo(PLOTS_MISSING, err=True)
+        raise typer.Exit(code=1) from exc
+    return save_evaluation_plots
+
+
 @app.command()
 def evaluate(
     config: str = typer.Option(..., "--config", help="Path to an evaluate config, e.g. propbt/config/evaluate.yaml"),
@@ -327,6 +346,8 @@ def evaluate(
     from. Commissions, slippage, and no-look-ahead are structurally always
     on (see engine/broker.py, engine/backtester.py) -- there is no "clean"
     mode to accidentally report instead."""
+    # Checked first: a missing library must not surface only after the out-of-sample run has been spent.
+    save_evaluation_plots = _load_plot_saver()
     eval_cfg = load_evaluate_config(config)
     run_cfg = load_session_open_config(eval_cfg.strategy_config_path)
     news_cfg = load_news_spike_config(eval_cfg.strategy_config_path)

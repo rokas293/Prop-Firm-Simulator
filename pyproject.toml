@@ -9,11 +9,13 @@ dependencies = [
     "pyarrow>=14.0",
     "pyyaml>=6.0",
     "typer>=0.12",
-    "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.8"]
+# matplotlib is only for the PNGs `run.py evaluate` saves (propbt/reporting/plots.py), so the backend image leaves
+# it out. It is listed in `dev` too: tests/test_plots.py runs wherever the dev tools are installed.
+plots = ["matplotlib>=3.8"]
+dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.8", "matplotlib>=3.8"]
 viz = ["fastapi>=0.110", "uvicorn>=0.29", "anthropic>=0.40"]
 research = ["numba>=0.60", "psutil>=5.9"]
 
