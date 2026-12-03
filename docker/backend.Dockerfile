@@ -17,15 +17,18 @@ WORKDIR /src
 COPY pyproject.toml uv.lock .python-version ./
 # The `viz` extra only (fastapi, uvicorn, anthropic): no dev tools, no research (numba, psutil), no plots (matplotlib).
 RUN uv sync --frozen --no-install-project --extra viz
-# Drop what only test runs, compilers and type checkers read. It happens here, in the build stage, so none of it
+# Drop what only test runs, compilers and type checkers read, plus pyarrow's Flight RPC libraries (about 28 MB; nothing
+# here uses Flight, so `import pyarrow.flight` fails in this image). It happens in the build stage, so none of it
 # reaches a runtime layer. Kept: *.dist-info (read at runtime for versions and entry points), numpy.testing,
-# pandas._testing, every shared library and the bytecode uv just compiled: without .pyc files each container start
-# compiles its imports in memory, which roughly doubled the cold import time.
+# pandas._testing, every other shared library (pyarrow's core links Substrait, so that one has to stay) and the
+# bytecode uv just compiled: without .pyc files each container start compiles its imports in memory, which roughly
+# doubled the cold import time.
 RUN set -eu; \
     sp=/opt/venv/lib/python3.11/site-packages; \
     find "$sp" -depth -type d -name tests -exec rm -rf {} +; \
     find "$sp" -type f \( -name '*.pyi' -o -name '*.pyx' -o -name '*.pxd' \
         -o -name '*.h' -o -name '*.c' -o -name '*.cpp' -o -name '*.a' \) -delete; \
+    rm -f "$sp"/pyarrow/libarrow_flight.so* "$sp"/pyarrow/libarrow_python_flight.so* "$sp"/pyarrow/_flight*.so; \
     rm -rf "$sp/pyarrow/include" "$sp/numpy/_core/include"
 # Fail the build, not the running app, if the pruning (today or after a dependency change) took something needed:
 # import the runtime packages and round-trip a parquet frame in memory.
