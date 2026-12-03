@@ -1,0 +1,69 @@
+name: Image size probe (temporary, issue 26)
+
+# TEMPORARY: removed from the branch before it is merged. Builds the backend image from main, from the earlier slim
+# commit (no bytecode) and from this branch on one runner and measures all three with the same commands.
+on:
+  push:
+    branches: [v0.2-slim-image]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Image size probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: after
+
+      - uses: actions/checkout@v7
+        with:
+          ref: 48ecdfaa971e0f60e69fb65284670176376d6d3d   # main (PR #28 merged)
+          path: before
+
+      - uses: actions/checkout@v7
+        with:
+          ref: 5fe5a62bd650bf9e8c5fd24a5ef934670f023fa3   # this PR before bytecode was restored
+          path: nopyc
+
+      - name: Build the three images
+        run: |
+          for tag in before nopyc after; do
+            docker build -q -f $tag/docker/backend.Dockerfile -t probe:$tag $tag
+          done
+
+      - name: Measure all images the same way
+        run: |
+          cat > measure.sh <<'EOF'
+          sp=/opt/venv/lib/python3.11/site-packages
+          total() { du -sck --files0-from=- | tail -n 1 | cut -f1; }
+          echo "du -sk /opt/venv: $(du -sk /opt/venv | cut -f1) KiB"
+          echo "tests/ dirs, KiB: $(find $sp -type d -name tests -prune -print0 | total)"
+          echo "__pycache__ dirs, KiB (overlaps tests/): $(find $sp -type d -name __pycache__ -prune -print0 | total)"
+          echo "*.pyi *.pyx *.pxd *.h *.c *.cpp *.a, KiB: $(find $sp -type f \( -name '*.pyi' -o -name '*.pyx' -o -name '*.pxd' -o -name '*.h' -o -name '*.c' -o -name '*.cpp' -o -name '*.a' \) -print0 | total)"
+          EOF
+          cat > coldimport.py <<'EOF'
+          import time
+          t = time.perf_counter()
+          import app.backend.main
+          print(f"{time.perf_counter() - t:.2f}")
+          EOF
+          for tag in before nopyc after; do
+            {
+              echo "== $tag"
+              echo "docker image ls size: $(docker image ls --format '{{.Size}}' probe:$tag)"
+              bash after/scripts/check_image_size.sh probe:$tag 100000
+              echo "docker history:"
+              docker history --format "{{.Size}}	{{.CreatedBy}}" probe:$tag | cut -c1-120
+              docker run --rm --user 0 --network none -v "$PWD/measure.sh:/measure.sh:ro" --entrypoint sh probe:$tag /measure.sh
+              echo "cold 'import app.backend.main', seconds, 7 fresh containers (sorted; the 4th is the median):"
+              code="$(cat coldimport.py)"
+              for _ in 1 2 3 4 5 6 7; do
+                docker run --rm --network none --entrypoint python probe:$tag -c "$code"
+              done | sort -n | paste -sd' ' -
+            } | tee "$tag.txt"
+            { echo "### $tag"; echo '```'; cat "$tag.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
