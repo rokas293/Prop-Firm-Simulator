@@ -25,14 +25,27 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - **`GET /api/health`** now returns `version`, `git_sha` and data presence flags (existence checks only).
 - **CI job "Containers (build, compose, layer scan)"**: builds both images, starts the stack with no market
   data, smoke-tests it, and scans every image layer (`scripts/check_image_no_data.py`).
-
-- **Jenkins as code** (`jenkins/`, `Jenkinsfile`, `vars/pythonTests.groovy`, `.devcontainer/`, `scripts/jenkins-up.sh`): a
-  Jenkins image (JDK 21 LTS, pinned plugins, uv, Python 3.11, Node 22, Docker CLI; amd64 and arm64) configured entirely by
-  JCasC (admin from environment secrets, the shared library, a polling pipeline job). The Jenkinsfile mirrors the CI:
-  ruff, three parallel test groups (no market data / synthetic market / frontend), image build, data-leak guard and layer
-  scan, JUnit and artifacts, Docker cleanup. `jenkins/README.md` has the click-by-click Codespace runbook.
+- **Jenkins as code** (#28; `jenkins/`, `Jenkinsfile`, `vars/pythonTests.groovy`, `.devcontainer/`,
+  `scripts/jenkins-up.sh`): a Jenkins image (JDK 21 LTS, pinned plugins, uv, Python 3.11, Node 22, Docker CLI; amd64 and
+  arm64) configured entirely by JCasC (admin from environment secrets, the shared library, a polling pipeline job). The
+  Jenkinsfile mirrors the CI: ruff, three parallel test groups (no market data / synthetic market / frontend), image
+  build, data-leak guard and layer scan, image size budget, JUnit and artifacts, Docker cleanup. `jenkins/README.md` has
+  the click-by-click Codespace runbook. In a Codespace, build #1 succeeded (2026-12-02); the wipe-and-rebuild check has
+  not been done there yet, only in the CI Jenkins job. Not yet run on an ARM machine.
 - **CI job "Jenkins (image, JCasC boot, full build)"** (not a required check): builds the image, checks the job and library
   came from JCasC, validates the Jenkinsfile, wipes JENKINS_HOME and boots again, then runs one full build.
+- **Backend image size budget** (#29): the Containers job and the Jenkinsfile fail if the backend image is over 600 MB as
+  `docker image ls` prints it, and print the size (`scripts/check_image_size.sh`). The budget was set after seeing the
+  slimming result.
+
+### Changed
+- **Slimmer backend image** (#29): 838 MB to 568 MB (`docker image ls`), cold `import app.backend.main` 0.93 s to 0.97 s
+  (median of 7 containers, both measured on one runner). The build prunes tests, type stubs, headers and C sources from
+  site-packages and keeps the precompiled bytecode.
+- **matplotlib is now the optional `plots` extra** (#29), also listed in `dev`. Only `run.py evaluate` needs it, and it
+  says how to install it if missing. It is no longer in the backend image.
+- **No Arrow Flight in the backend image** (#29): pyarrow's Flight libraries are removed, so `import pyarrow.flight` fails
+  inside the container.
 
 ## [0.1.0] - 2026-11-30 - CI
 
