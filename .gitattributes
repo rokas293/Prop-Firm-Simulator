@@ -15,3 +15,10 @@ scripts/hooks/* text eol=lf
 # run_bundle.hash_config_file() is sha256 of the RAW bytes of a config yaml, and that hash is the golden config_hash:
 # no line-ending conversion, ever (core.autocrlf=true on Windows would otherwise rewrite them to CRLF on checkout).
 propbt/config/*.yaml -text
+
+# Shell scripts and the Jenkins definition run on Linux: LF only, whatever core.autocrlf says on Windows.
+scripts/*.sh text eol=lf
+Jenkinsfile text eol=lf
+vars/** text eol=lf
+jenkins/** text eol=lf
+.devcontainer/** text eol=lf

@@ -1,0 +1,27 @@
+// GitHub Codespaces / VS Code dev container for propbt, with what scripts/jenkins-up.sh needs: a Docker daemon.
+// Python 3.11 and Node 22 match .python-version and .nvmrc. Every part is multi-arch (amd64 and arm64).
+{
+  "name": "propbt",
+  // Not a bare "image": .devcontainer/Dockerfile removes the base image's broken Yarn apt source first.
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    // Docker inside the Codespace: Jenkins builds and starts containers on this daemon (its socket is
+    // /var/run/docker.sock, owned by root:docker; jenkins-up.sh reads the group id).
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": true },
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 2, "memory": "8gb", "storage": "15gb" },
+  // The same uv as docker/backend.Dockerfile and jenkins/Dockerfile.
+  "postCreateCommand": "pip install --user uv==0.13.10",
+  // Jenkins UI. The forwarded port stays PRIVATE (the default): it is the only thing between the internet and a
+  // Jenkins that can start containers on this machine.
+  "forwardPorts": [8081],
+  "portsAttributes": {
+    "8081": { "label": "Jenkins", "onAutoForward": "notify" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "ms-azuretools.vscode-docker"]
+    }
+  }
+}
