@@ -132,8 +132,12 @@ def test_the_jenkinsfile_has_the_required_options_and_the_stages_in_order():
         assert option in text, option
     names = re.findall(r"^\s*stage\('([^']+)'\)", text, re.MULTILINE)
     order = ["Checkout", "Install", "Ruff", "Tests", "Python (no market data)", "Synthetic market tests",
-             "Frontend (eslint + vitest + build)", "Build images", "Data-leak guard and layer scan"]
+             "Frontend (eslint + vitest + build)", "Build images", "Data-leak guard and layer scan", "Image size budget"]
     assert names == order
+    # The same budget in both pipelines.
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    budget = r"scripts/check_image_size\.sh \S+ (\d+)"
+    assert re.findall(budget, text) == re.findall(budget, ci) == ["600"]
     assert "script {" in text and "DECLARATIVE vs SCRIPTED" in text
     assert "docker image prune" in text and "deleteDir()" in text and "junit testResults" in text
 

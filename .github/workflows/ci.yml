@@ -335,6 +335,11 @@ jobs:
             docker image ls --filter "reference=propbt-*:ci" --format "| {{.Repository}}:{{.Tag}} | {{.Size}} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The budget was set after the result of the image-slimming work (#26) was known.
+      - name: Backend image size budget (600 MB)
+        if: ${{ !cancelled() }}
+        run: bash scripts/check_image_size.sh propbt-backend:ci 600
+
       # Where the bytes are: per-layer sizes, for the image-slimming work (v0.2).
       - name: Image layers (docker history)
         if: ${{ !cancelled() }}

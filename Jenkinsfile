@@ -121,6 +121,12 @@ pipeline {
                 '''
             }
         }
+
+        stage('Image size budget') {
+            steps {
+                sh 'bash scripts/check_image_size.sh "propbt-backend:${IMAGE_TAG}" 600'
+            }
+        }
     }
 
     post {

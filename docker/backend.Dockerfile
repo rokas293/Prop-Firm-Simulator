@@ -10,7 +10,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON_PREFERENCE=only-system \
-    UV_COMPILE_BYTECODE=0 \
+    UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 WORKDIR /src
 # Only the dependency manifests first, so this layer is cached until pyproject.toml / uv.lock change.
@@ -19,11 +19,12 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-install-project --extra viz
 # Drop what only test runs, compilers and type checkers read. It happens here, in the build stage, so none of it
 # reaches a runtime layer. Kept: *.dist-info (read at runtime for versions and entry points), numpy.testing,
-# pandas._testing and every shared library. No .pyc files: each start compiles its imports in memory instead.
+# pandas._testing, every shared library and the bytecode uv just compiled: without .pyc files each container start
+# compiles its imports in memory, which roughly doubled the cold import time.
 RUN set -eu; \
     sp=/opt/venv/lib/python3.11/site-packages; \
-    find "$sp" -depth -type d \( -name tests -o -name __pycache__ \) -exec rm -rf {} +; \
-    find "$sp" -type f \( -name '*.pyc' -o -name '*.pyi' -o -name '*.pyx' -o -name '*.pxd' \
+    find "$sp" -depth -type d -name tests -exec rm -rf {} +; \
+    find "$sp" -type f \( -name '*.pyi' -o -name '*.pyx' -o -name '*.pxd' \
         -o -name '*.h' -o -name '*.c' -o -name '*.cpp' -o -name '*.a' \) -delete; \
     rm -rf "$sp/pyarrow/include" "$sp/numpy/_core/include"
 # Fail the build, not the running app, if the pruning (today or after a dependency change) took something needed:
