@@ -1,14 +1,15 @@
-# Jenkins for propbt. Start with scripts/jenkins-up.sh (it sets the variables below); see jenkins/README.md.
+# Jenkins for propbt: a controller that only schedules and one inbound agent that builds. Start with
+# scripts/jenkins-up.sh (it sets the variables below); see jenkins/README.md.
 #   docker compose -f jenkins/docker-compose.yml up -d --build
 name: propbt-jenkins
 
 services:
   jenkins:
     build:
-      context: .            # jenkins/ : Dockerfile, plugins.lock.txt, casc.yaml
+      context: .            # jenkins/ : Dockerfile, plugins.lock.txt, casc.yaml, init.groovy.d/
     image: propbt-jenkins:${TAG:-dev}
     ports:
-      - "127.0.0.1:${JENKINS_PORT:-8081}:8080"   # loopback only; the controller's agent port (50000) is not published
+      - "127.0.0.1:${JENKINS_PORT:-8081}:8080"   # loopback only; no TCP agent port exists (casc.yaml)
     environment:
       # Secrets and settings come from the environment (Codespaces secrets, jenkins/.env), never from a committed file.
       JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
@@ -18,12 +19,8 @@ services:
       PROPBT_BRANCH: ${PROPBT_BRANCH:-main}
     volumes:
       - jenkins_home:/var/jenkins_home
-      # Builds start containers on the HOST's Docker daemon through its socket. That is root-equivalent on the host:
-      # keep the UI on loopback and the Codespaces port private (jenkins/README.md).
-      - /var/run/docker.sock:/var/run/docker.sock
-    group_add:
-      - "${DOCKER_GID:-999}"   # the socket's group on the host (scripts/jenkins-up.sh reads the real one)
-    mem_limit: 3g              # a 2-core / 8 GB Codespace also runs the build's own containers
+      - agent_secret:/var/jenkins_agent_secret      # written at start by init.groovy.d/agent-secret.groovy
+    mem_limit: 1536m
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -34,5 +31,39 @@ services:
       retries: 30
       start_period: 40s
 
+  agent:
+    build:
+      context: .
+      dockerfile: agent.Dockerfile
+    image: propbt-jenkins-agent:${TAG:-dev}
+    depends_on:
+      jenkins:
+        condition: service_healthy
+    environment:
+      JENKINS_URL: http://jenkins:8080/             # the controller on the compose network, not the browser's address
+      JENKINS_AGENT_NAME: propbt-agent
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+      JENKINS_WEB_SOCKET: "true"
+      # "@file": the agent reads its secret from the volume the controller wrote it to. The value is in no committed
+      # file, no environment variable and no `docker inspect` output.
+      JENKINS_SECRET: "@/var/jenkins_agent_secret/secret"
+      JENKINS_JAVA_OPTS: -Xms64m -Xmx256m
+    volumes:
+      - agent_work:/home/jenkins/agent              # workspaces and the uv/npm caches
+      - agent_state:/home/jenkins/.jenkins          # the base image declares it; named, so --down leaves no orphan
+      - agent_secret:/var/jenkins_agent_secret:ro
+      # Builds start containers on the HOST's Docker daemon through its socket. That is root-equivalent on the host:
+      # keep the UI on loopback and the Codespaces port private (jenkins/README.md).
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-999}"   # the socket's group on the host (scripts/jenkins-up.sh reads the real one)
+    mem_limit: 3g              # the test suites run in here; an 8 GB Codespace also runs the build's own containers
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   jenkins_home:
+  agent_secret:
+  agent_work:
+  agent_state:

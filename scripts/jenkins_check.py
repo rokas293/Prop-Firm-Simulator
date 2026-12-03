@@ -1,8 +1,9 @@
 """Check a running propbt Jenkins over its HTTP API (stdlib only). Used by the CI job "Jenkins" and by hand.
 
-  python scripts/jenkins_check.py config   # admin login works, anonymous is refused, job + shared library came from JCasC
+  python scripts/jenkins_check.py config   # admin login works, anonymous is refused, job + shared library + agent node
+                                           # came from JCasC, the controller has 0 executors, the agent is online
   python scripts/jenkins_check.py lint     # the Jenkinsfile passes Jenkins's own declarative-pipeline validator
-  python scripts/jenkins_check.py build    # run the `propbt` job once and wait; exit 0 only on SUCCESS
+  python scripts/jenkins_check.py build    # run the `propbt` job once and wait; exit 0 only on SUCCESS on the agent
 
 Environment: JENKINS_ADMIN_PASSWORD (required), JENKINS_ADMIN_ID (default admin), JENKINS_URL (default http://127.0.0.1:8081).
 """
@@ -23,6 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = os.environ.get("JENKINS_URL", "http://127.0.0.1:8081").rstrip("/")
 USER = os.environ.get("JENKINS_ADMIN_ID", "admin")
 PASSWORD = os.environ.get("JENKINS_ADMIN_PASSWORD", "")
+AGENT = "propbt-agent"                       # jenkins/casc.yaml
+LABEL = "propbt"                             # what the Jenkinsfile asks for
+RAN_ON_AGENT = f"Running on {AGENT} in /home/jenkins/agent/workspace/"   # printed by the pipeline's node step
 
 
 class Jenkins:
@@ -60,6 +64,15 @@ def fail(msg: str) -> None:
     raise SystemExit(1)
 
 
+def wait_for_agent(j: Jenkins, timeout_s: int = 180) -> None:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if not json.loads(j.get(f"/computer/{AGENT}/api/json?tree=offline"))["offline"]:
+            return
+        time.sleep(5)
+    fail(f"the agent {AGENT} did not come online within {timeout_s} s")
+
+
 def check_config(j: Jenkins) -> None:
     try:
         urllib.request.urlopen(URL + "/api/json", timeout=30)
@@ -67,6 +80,7 @@ def check_config(j: Jenkins) -> None:
     except urllib.error.HTTPError as err:
         if err.code != 403:
             fail(f"anonymous /api/json gave HTTP {err.code}, expected 403")
+    wait_for_agent(j)
     out = j.script("""
 import jenkins.model.Jenkins
 import org.jenkinsci.plugins.workflow.libs.GlobalLibraries
@@ -77,6 +91,13 @@ println 'job=' + (job == null ? 'MISSING' : job.getClass().getSimpleName())
 println 'poll=' + (job == null ? '' : job.getTriggers().values().findAll { it instanceof SCMTrigger }.collect { it.spec })
 println 'libraries=' + GlobalLibraries.get().libraries.collect { it.name + '@' + it.defaultVersion }
 println 'executors=' + jenkins.numExecutors
+println 'tcpAgentPort=' + jenkins.slaveAgentPort
+def node = jenkins.getNode('propbt-agent')
+println 'agent=' + (node == null ? 'MISSING' : node.getClass().getSimpleName())
+println 'agentLabel=' + node?.labelString
+println 'agentExecutors=' + node?.numExecutors
+println 'launcher=' + node?.launcher?.getClass()?.getSimpleName()
+println 'online=' + jenkins.getComputer('propbt-agent')?.isOnline()
 println 'plugins=' + jenkins.pluginManager.plugins.size()
 """)
     print(out.strip())
@@ -87,7 +108,15 @@ println 'plugins=' + jenkins.pluginManager.plugins.size()
         fail("the job does not poll the repository")
     if not facts.get("libraries", "").startswith("[propbt-lib@"):
         fail("the shared library propbt-lib was not created from JCasC")
-    print("config OK: job and shared library came from casc.yaml alone")
+    if facts.get("executors") != "0":
+        fail("the controller must have 0 executors")
+    if facts.get("agent") != "DumbSlave" or facts.get("agentLabel") != LABEL or facts.get("launcher") != "JNLPLauncher":
+        fail(f"the inbound agent {AGENT} with label {LABEL} was not created from JCasC")
+    if facts.get("tcpAgentPort") != "-1":
+        fail("the TCP agent port must be closed: with it closed, an online agent is connected over WebSocket")
+    if facts.get("online") != "true":
+        fail(f"the agent {AGENT} is not online")
+    print("config OK: job, shared library and agent came from jenkins/ alone; 0 controller executors; agent online")
 
 
 def check_lint(j: Jenkins) -> None:
@@ -133,7 +162,9 @@ def run_build(j: Jenkins, timeout_s: int) -> None:
         pass
     if result != "SUCCESS":
         fail(f"build #{number} finished {result} (full log in jenkins-build.log)")
-    print(f"build #{number} SUCCESS{last}")
+    if RAN_ON_AGENT not in log:
+        fail(f"build #{number} did not report {RAN_ON_AGENT!r}")
+    print(f"build #{number} SUCCESS on {AGENT}{last}")
 
 
 def main(argv: list[str]) -> int:

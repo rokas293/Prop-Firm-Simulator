@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Build and start the propbt Jenkins (jenkins/), wait until it is healthy, print where to open it.
+# Build and start the propbt Jenkins (jenkins/: controller + build agent), wait until the controller is healthy and the
+# agent is online, print where to open it.
 #
 #   scripts/jenkins-up.sh           build + start (idempotent; re-run after changing jenkins/ or the branch)
-#   scripts/jenkins-up.sh --wipe    stop and DELETE the JENKINS_HOME volume (build history); the next start rebuilds
-#                                   the job and the shared library from jenkins/casc.yaml alone
-#   scripts/jenkins-up.sh --down    stop, keep the volume
-#   scripts/jenkins-up.sh --logs    follow the controller log
+#   scripts/jenkins-up.sh --wipe    stop and DELETE the volumes (build history, caches, agent secret); the next start
+#                                   rebuilds the job, the shared library and the agent from jenkins/ alone
+#   scripts/jenkins-up.sh --down    stop, keep the volumes
+#   scripts/jenkins-up.sh --logs    follow the controller and agent logs
 #
 # The admin password is never in git. Order of precedence: $JENKINS_ADMIN_PASSWORD (a Codespaces secret), then
 # jenkins/.env (git-ignored), else a random one is generated into jenkins/.env (mode 600) and shown once.
@@ -27,16 +28,16 @@ case "$MODE" in
     export JENKINS_ADMIN_PASSWORD="${JENKINS_ADMIN_PASSWORD:-unused}"   # compose interpolates it even to stop
     if [ "$MODE" = "--wipe" ]; then
       "${COMPOSE[@]}" down --volumes --remove-orphans
-      echo "stopped; the jenkins_home volume is deleted."
+      echo "stopped; the volumes are deleted (build history, caches, agent secret)."
     else
       "${COMPOSE[@]}" down --remove-orphans
-      echo "stopped; the volume is kept."
+      echo "stopped; the volumes are kept."
     fi
     exit 0
     ;;
   --logs)
     export JENKINS_ADMIN_PASSWORD="${JENKINS_ADMIN_PASSWORD:-unused}"
-    exec "${COMPOSE[@]}" logs -f jenkins
+    exec "${COMPOSE[@]}" logs -f
     ;;
   up | "") ;;
   *) die "unknown option $MODE (use --wipe, --down or --logs)" ;;
@@ -92,28 +93,36 @@ export JENKINS_PORT="$PORT"
 echo "branch: $PROPBT_BRANCH   repo: ${PROPBT_REPO_URL:-<default from compose>}   docker gid: $DOCKER_GID"
 
 # ---- build, start, wait -----------------------------------------------------------------------------------------
-"${COMPOSE[@]}" up -d --build
+die_with_logs() {
+  "${COMPOSE[@]}" logs --tail 80 jenkins agent >&2 || true
+  die "$1; the log tails are above (jenkins/README.md, Troubleshooting)"
+}
 
-echo -n "waiting for Jenkins to become healthy"
-cid="$("${COMPOSE[@]}" ps -q jenkins)"
-status=starting
-for _ in $(seq 1 90); do
-  status="$(docker inspect -f '{{if .State.Running}}{{.State.Health.Status}}{{else}}exited{{end}}' "$cid" 2>/dev/null || echo unknown)"
-  case "$status" in
-    healthy) break ;;
-    exited | unhealthy) break ;;
-  esac
+# `up` returns only once the controller is healthy: the agent depends on that (jenkins/docker-compose.yml).
+"${COMPOSE[@]}" up -d --build || die_with_logs "Jenkins did not start"
+
+# Asked from inside the controller, so the host needs no curl. The admin credentials are already in that container's
+# environment; curl reads them from stdin, so they appear on no command line.
+agent_online() {
+  "${COMPOSE[@]}" exec -T jenkins sh -s <<'SH' 2>/dev/null | grep -q '"offline":false'
+esc() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+printf 'user = "%s:%s"\n' "$(esc "$JENKINS_ADMIN_ID")" "$(esc "$JENKINS_ADMIN_PASSWORD")" |
+  curl -fsS -K - 'http://127.0.0.1:8080/computer/propbt-agent/api/json?tree=offline'
+SH
+}
+
+echo -n "waiting for the agent to connect"
+online=0
+for _ in $(seq 1 45); do
+  if agent_online; then online=1; break; fi
   echo -n "."
   sleep 4
 done
 echo
-if [ "$status" != "healthy" ]; then
-  "${COMPOSE[@]}" logs --tail 80 jenkins >&2 || true
-  die "Jenkins is $status; the log tail is above (jenkins/README.md, Troubleshooting)"
-fi
+[ "$online" = 1 ] || die_with_logs "the agent propbt-agent did not come online"
 
 echo
-echo "Jenkins is up."
+echo "Jenkins is up; the agent propbt-agent is online."
 echo "  open:  $JENKINS_URL"
 admin_id="${JENKINS_ADMIN_ID:-$(sed -n 's/^JENKINS_ADMIN_ID=//p' "$ENV_FILE" 2>/dev/null | head -1 || true)}"
 echo "  user:  ${admin_id:-admin}"
