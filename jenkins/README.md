@@ -79,7 +79,8 @@ it can be rebuilt from nothing. **GitHub Actions stays the merge gate**; this is
 ### E. Run a build
 16. Click **propbt** → **Build Now** (left). A build `#1` appears under *Builds*.
 17. Click `#1` → **Console Output** (or **Pipeline Overview** for the stage view). Stages in order:
-    Checkout → Install → Ruff → Tests (three branches in parallel) → Build images → Data-leak guard and layer scan.
+    Checkout → Install → Ruff → Tests (three branches in parallel) → Build images → Data-leak guard and layer scan →
+    Image size budget.
 18. Expected: ends with `Finished: SUCCESS`, a blue/green ball, **Test Result** (the JUnit files of the four pytest runs), **Last Successful Artifacts**
     (JUnit XML, `app/frontend/dist`). Expect 15-40 minutes on 2 cores the first time (later builds reuse the uv/npm caches).
 19. In the terminal, `docker system df` should show only a few GB; the build removed its own images.
