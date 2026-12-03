@@ -70,10 +70,10 @@ Only add a CV line once the release is done.
 
 ### v0.2 — Containers, Jenkins, private deploy (weeks 3–5)
 - [ ] Python type checking in CI (mypy or pyright), baselined like ruff.
-- [ ] Multi-stage Dockerfiles, `.dockerignore`, Compose, `/api/health` with version + data status, data mounted read-only.
+- [x] Multi-stage Dockerfiles, `.dockerignore`, Compose, `/api/health` with version + data status, data mounted read-only.
 - [x] Synthetic market fixture: runs golden/causality/parity tests in CI (`propbt/data/synthetic.py`, `tests/synthetic/`).
 - [ ] Synthetic market as a demo mode (the app on generated data, no licensed files).
-- [ ] Jenkins in Docker on a cloud VM: declarative Jenkinsfile, shared-library step, JCasC. (As code, in the repo: done, `jenkins/`; first Codespace run and the Oracle ARM VM pending.)
+- [ ] Jenkins in Docker on a cloud VM: declarative Jenkinsfile, shared-library step, JCasC. (As code, in the repo: done, `jenkins/`; build #1 green in a Codespace. The wipe and rebuild from JCasC is so far proven only in the CI Jenkins job, see `jenkins/README.md`; the Oracle ARM VM is pending.)
 - [ ] Deploy to the VM, reachable only by me (e.g. Tailscale).
 - **Done when:** push → Jenkins builds, tests, tags and deploys; a wiped Jenkins comes back from JCasC alone.
 - **Skill:** Docker, Jenkins/Groovy, JCasC, deployment.

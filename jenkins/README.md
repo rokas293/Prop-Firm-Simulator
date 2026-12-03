@@ -35,6 +35,11 @@ it can be rebuilt from nothing. **GitHub Actions stays the merge gate**; this is
 - **The pipeline is slower on 2 cores** than on the Actions runners (the python engine suite alone is ~5 min on 4 cores,
   and three groups run in parallel). The timeout is `timeout(...)` at the top of the `Jenkinsfile`.
 
+## Verified in a Codespace
+- 2026-12-02: build `#1` finished **SUCCESS**. Duration not recorded.
+- The wipe-and-reappear check (section F below) has **not** been done in the Codespace yet. So far it is proven only in the
+  CI job **Jenkins (image, JCasC boot, full build)**.
+
 ## Runbook: first start in a Codespace (click by click)
 
 ### A. One-time setup
