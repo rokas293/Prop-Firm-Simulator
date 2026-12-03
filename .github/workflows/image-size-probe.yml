@@ -1,8 +1,8 @@
 name: Image size probe (temporary, issue 26)
 
 # TEMPORARY: removed from the branch before it is merged. Builds the backend image from main, from the earlier slim
-# commit (no bytecode), from this branch, and from this branch minus pyarrow's Flight and Substrait libraries (an
-# option, not adopted), on one runner, and measures all of them with the same commands.
+# commit (no bytecode), from this branch, and from this branch minus pyarrow's Flight libraries (an option, not
+# adopted), on one runner, and measures all of them with the same commands.
 on:
   push:
     branches: [v0.2-slim-image]
@@ -39,8 +39,7 @@ jobs:
           s = p.read_text()
           old = 'rm -rf "$sp/pyarrow/include"'
           assert s.count(old) == 1
-          libs = ("libarrow_flight.so*", "libarrow_python_flight.so*", "_flight*.so",
-                  "libarrow_substrait.so*", "_substrait*.so")
+          libs = ("libarrow_flight.so*", "libarrow_python_flight.so*", "_flight*.so")
           p.write_text(s.replace(old, "rm -f " + " ".join('"$sp"/pyarrow/' + n for n in libs) + "; " + old))
           EOF
           for tag in before nopyc after noflight; do
