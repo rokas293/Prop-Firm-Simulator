@@ -46,6 +46,11 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   says how to install it if missing. It is no longer in the backend image.
 - **No Arrow Flight in the backend image** (#29): pyarrow's Flight libraries are removed, so `import pyarrow.flight` fails
   inside the container.
+- **Jenkins builds off the controller**: the controller has 0 executors and holds only Jenkins and its plugins; one
+  permanent inbound agent (`jenkins/agent.Dockerfile`, label `propbt`, WebSocket) has the toolchain, the workspace and
+  the Docker socket. The agent's secret is derived by the controller and passed through a private volume. The CI Jenkins
+  job now starts Jenkins with `scripts/jenkins-up.sh` and checks the executors, the agent, the wipe and that the build ran
+  on the agent. An existing install should be wiped once (`jenkins/README.md`). Not yet run in a Codespace.
 
 ## [0.1.0] - 2026-11-30 - CI
 

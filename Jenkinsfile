@@ -12,7 +12,8 @@
 //   (the "Build images" stage below loops over the images).
 
 pipeline {
-    agent any
+    // The one permanent agent (jenkins/casc.yaml, jenkins/agent.Dockerfile). The controller has no executors.
+    agent { label 'propbt' }
 
     options {
         timeout(time: 60, unit: 'MINUTES')                              // three suites in parallel on 2 cores are slow

@@ -4,7 +4,20 @@
 # ${NAME:-default} falls back to the default when NAME is unset.
 jenkins:
   systemMessage: "propbt CI (Jenkins as code). Configured by jenkins/casc.yaml; changes made in the UI are lost on the next start."
-  numExecutors: 2
+  # The controller schedules and never builds (jenkins/README.md, "Design"): every build goes to the agent below.
+  numExecutors: 0
+  # No TCP port for agents. The agent connects over WebSocket, through the same HTTP port as the UI.
+  slaveAgentPort: -1
+  nodes:
+    - permanent:
+        name: "propbt-agent"                  # also in docker-compose.yml and init.groovy.d/agent-secret.groovy
+        labelString: "propbt"                 # what the Jenkinsfile asks for
+        mode: EXCLUSIVE                       # only jobs that ask for the label
+        numExecutors: 1                       # one build at a time; its parallel stages share the executor
+        remoteFS: "/home/jenkins/agent"       # inside the agent container (the agent_work volume)
+        launcher:
+          inbound:                            # the agent dials in (init.groovy.d/ hands it what it needs to)
+            webSocket: true
   securityRealm:
     local:
       allowsSignup: false
