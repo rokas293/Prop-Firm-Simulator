@@ -1,0 +1,62 @@
+# Jenkins Configuration as Code: everything the controller needs, from nothing. Baked into the image
+# (jenkins/Dockerfile) and applied on EVERY start, so wiping the JENKINS_HOME volume loses only build history.
+# Nothing secret is written here: ${NAME} is read from the container's environment (jenkins/docker-compose.yml),
+# ${NAME:-default} falls back to the default when NAME is unset.
+jenkins:
+  systemMessage: "propbt CI (Jenkins as code). Configured by jenkins/casc.yaml; changes made in the UI are lost on the next start."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID:-admin}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+security:
+  # The only Job DSL script is the one below, which ships inside this image: nothing to approve.
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: false
+
+unclassified:
+  location:
+    url: "${JENKINS_URL:-http://localhost:8081/}"
+    adminAddress: "jenkins@localhost"
+  # The shared library: vars/ at the root of THIS repository (vars/pythonTests.groovy). The version follows the same
+  # branch as the job, so a branch under review loads its own library code.
+  globalLibraries:
+    libraries:
+      - name: "propbt-lib"
+        defaultVersion: "${PROPBT_BRANCH:-main}"
+        implicit: false
+        allowVersionOverride: true
+        includeInChangesets: false
+        retriever:
+          modernSCM:
+            scm:
+              git:
+                remote: "${PROPBT_REPO_URL:-https://github.com/rokas293/Prop-Firm-Simulator.git}"
+
+# The pipeline job. A Codespace cannot receive GitHub webhooks, so it polls every ~5 minutes (H = hashed minute).
+jobs:
+  - script: |
+      pipelineJob('propbt') {
+        description('Jenkinsfile at the repository root: ruff, tests (engine, backend, synthetic market, frontend), image build, data-leak guard, layer scan.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${PROPBT_REPO_URL:-https://github.com/rokas293/Prop-Firm-Simulator.git}') }
+                branch('*/${PROPBT_BRANCH:-main}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+        triggers {
+          scm('H/5 * * * *')
+        }
+      }

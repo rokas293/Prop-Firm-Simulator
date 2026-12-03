@@ -26,6 +26,14 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - **CI job "Containers (build, compose, layer scan)"**: builds both images, starts the stack with no market
   data, smoke-tests it, and scans every image layer (`scripts/check_image_no_data.py`).
 
+- **Jenkins as code** (`jenkins/`, `Jenkinsfile`, `vars/pythonTests.groovy`, `.devcontainer/`, `scripts/jenkins-up.sh`): a
+  Jenkins image (JDK 21 LTS, pinned plugins, uv, Python 3.11, Node 22, Docker CLI; amd64 and arm64) configured entirely by
+  JCasC (admin from environment secrets, the shared library, a polling pipeline job). The Jenkinsfile mirrors the CI:
+  ruff, three parallel test groups (no market data / synthetic market / frontend), image build, data-leak guard and layer
+  scan, JUnit and artifacts, Docker cleanup. `jenkins/README.md` has the click-by-click Codespace runbook.
+- **CI job "Jenkins (image, JCasC boot, full build)"** (not a required check): builds the image, checks the job and library
+  came from JCasC, validates the Jenkinsfile, wipes JENKINS_HOME and boots again, then runs one full build.
+
 ## [0.1.0] - 2026-11-30 - CI
 
 Every change to `main` now goes through a pull request that CI has to pass, with no market data on the runner.

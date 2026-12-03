@@ -21,3 +21,8 @@ app/frontend/dist
 tests/
 app/backend/tests
 docs/
+# Jenkins-as-code never belongs in an app image context.
+jenkins/
+Jenkinsfile
+vars/
+.devcontainer/

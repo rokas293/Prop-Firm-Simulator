@@ -96,6 +96,106 @@ jobs:
           path: junit/*.xml
           if-no-files-found: error
 
+  # Jenkins as code (jenkins/, Jenkinsfile, vars/): the image builds, JCasC creates the job and the shared library,
+  # a wiped JENKINS_HOME comes back from casc.yaml alone, the Jenkinsfile validates, and one full build of this branch
+  # is green. NOT a required check: it re-runs the whole suite inside Jenkins, and GitHub Actions stays the merge gate.
+  jenkins:
+    name: Jenkins (image, JCasC boot, full build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      JENKINS_ADMIN_ID: admin
+      JENKINS_URL: http://127.0.0.1:8081
+      PROPBT_BRANCH: ${{ github.head_ref || github.ref_name }}
+      PROPBT_REPO_URL: https://github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Throwaway admin secret and the Docker socket's group
+        run: |
+          pw="$(openssl rand -hex 16)"
+          echo "::add-mask::$pw"
+          echo "JENKINS_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
+
+      - name: Build the Jenkins image
+        run: docker compose -f jenkins/docker-compose.yml build
+
+      - name: Start Jenkins
+        run: docker compose -f jenkins/docker-compose.yml up -d --wait --wait-timeout 300
+
+      - name: Toolchain inside the controller (docker reaches the host daemon)
+        run: |
+          docker compose -f jenkins/docker-compose.yml exec -T jenkins sh -c             'uv --version && node --version && npm --version && git --version && docker --version && docker compose version && docker buildx version && docker ps >/dev/null && uv python find 3.11'
+
+      - name: Job and shared library exist (from casc.yaml alone)
+        run: python3 scripts/jenkins_check.py config
+
+      - name: The Jenkinsfile validates
+        run: python3 scripts/jenkins_check.py lint
+
+      - name: Wipe JENKINS_HOME and start again
+        run: |
+          docker compose -f jenkins/docker-compose.yml down --volumes
+          ! docker volume ls -q | grep -q jenkins_home   # really gone
+          docker compose -f jenkins/docker-compose.yml up -d --wait --wait-timeout 300
+          python3 scripts/jenkins_check.py config
+
+      - name: One full build of this branch
+        run: python3 scripts/jenkins_check.py build
+
+      - name: Upload the build log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: jenkins-build-log
+          path: jenkins-build.log
+          if-no-files-found: ignore
+
+      - name: Controller log (on failure)
+        if: ${{ failure() }}
+        run: docker compose -f jenkins/docker-compose.yml logs --no-color --tail 300
+
+      - name: Tear down
+        if: ${{ always() }}
+        run: docker compose -f jenkins/docker-compose.yml down --volumes
+
+  # The Codespace definition (.devcontainer/) must keep building: the base image's Yarn apt source once broke it.
+  # Builds the dev container (Dockerfile + docker-in-docker + node features) and runs two commands inside it.
+  # Not a required check (yet).
+  devcontainer:
+    name: Devcontainer
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the dev container and run commands in it
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            set -eu
+            # docker-in-docker starts dockerd in the background; give it up to a minute, like a person opening a terminal would
+            for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
+            if ! docker info >/dev/null 2>&1; then
+              # The runner's kernel has no legacy-iptables nat table, so the daemon the feature starts cannot build its
+              # bridge ("Table does not exist"). That is the runner, not the container: retry without iptables, which is
+              # enough to prove the CLI, the socket and a working daemon are wired up in this image.
+              echo '--- dockerd did not come up; its log: ---'; tail -n 5 /tmp/dockerd.log 2>&1 || true
+              sudo mkdir -p /etc/docker
+              echo '{"iptables": false, "ip6tables": false}' | sudo tee /etc/docker/daemon.json >/dev/null
+              sudo rm -f /var/run/docker.pid
+              sudo sh -c 'nohup dockerd > /tmp/dockerd-ci.log 2>&1 &'
+              for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
+              docker info >/dev/null 2>&1 || { tail -n 40 /tmp/dockerd-ci.log; exit 1; }
+            fi
+            set -x
+            docker info
+            uv --version
+            node --version
+            python --version
+
   frontend:
     name: Frontend (eslint + vitest + build)
     runs-on: ubuntu-latest
