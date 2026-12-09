@@ -2,7 +2,12 @@
 
 All notable changes, one section per release (see `ROADMAP.md`). Dates are the day the tag was cut.
 
-## [Unreleased] - v0.2 containers
+## [Unreleased]
+
+## [0.2.0] - 2026-12-09 - Containers, Jenkins as code, demo mode
+
+The platform now runs from two small images, tests the important `needs_data` checks in CI without licensed data,
+rebuilds its own Jenkins from the repo, and starts on generated data with one command. Not deployed anywhere yet.
 
 ### Added
 - **Synthetic market** (`propbt/data/synthetic.py`): a seeded, byte-reproducible generator of 1-minute MNQ/MES/ZN bars and a
@@ -44,6 +49,7 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   slimming result.
 
 ### Changed
+- **Version 0.2.0** (`pyproject.toml`, `uv.lock`; the image's `/api/health` reports it).
 - **Slimmer backend image** (#29): 838 MB to 568 MB (`docker image ls`), cold `import app.backend.main` 0.93 s to 0.97 s
   (median of 7 containers, both measured on one runner). The build prunes tests, type stubs, headers and C sources from
   site-packages and keeps the precompiled bytecode.
@@ -56,6 +62,17 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   the Docker socket. The agent's secret is derived by the controller and passed through a private volume. The CI Jenkins
   job now starts Jenkins with `scripts/jenkins-up.sh` and checks the executors, the agent, the wipe and that the build ran
   on the agent. An existing install should be wiped once (`jenkins/README.md`). Not yet run in a Codespace.
+
+### Not in this release (moved to v0.3 "Deploy + TradingView bridge")
+- Jenkins on a cloud VM, and the deploy (reachable only by me): the VM is not set up. Issues #6, #7.
+- Python type checking in CI (#23) and the pandas 3 / numpy 2.4 upgrade (#20): both still open.
+
+### Known limits
+- Not running anywhere but a developer machine, Codespace and CI. No image registry, TLS or multi-arch app images.
+- The Jenkins agent mounts the host's Docker socket, so anyone who can run a build can control the host's Docker. It is a
+  convenience for builds on a private machine, not a security boundary.
+- The wipe-and-rebuild of the agent setup is proven in CI's Jenkins job, not in a Codespace or on an ARM machine.
+- The demo's prices are generated. They have the files' shape and the rules' structure, not a market's behaviour.
 
 ## [0.1.0] - 2026-11-30 - CI
 

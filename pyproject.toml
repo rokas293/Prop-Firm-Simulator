@@ -1,6 +1,6 @@
 [project]
 name = "propbt"
-version = "0.1.0"
+version = "0.2.0"
 description = "Prop firm eval backtesting framework (Topstep $50k Combine)"
 requires-python = ">=3.11"
 dependencies = [
