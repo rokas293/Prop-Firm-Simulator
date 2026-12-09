@@ -17,6 +17,8 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+  push:   # TEMPORARY test trigger (dispatch needs the file on main); removed before the PR is final
+    branches: [infra/oci-retry]
 
 permissions:
   contents: read
