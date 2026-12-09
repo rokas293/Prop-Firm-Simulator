@@ -1,16 +1,34 @@
-# ROADMAP — Prop Firm Simulator
+# ROADMAP — Prop Eval Lab
 
 ## The goal
 
 **Pass a Topstep $50K Combine and reach a payout, using a strategy that has beaten random entries on data it was never designed on.**
-The platform that finds and proves that strategy is built as a production-grade DevOps project: tested, containerised, versioned, deployed and monitored.
+The platform that finds and proves that strategy — the **Prop Eval Lab** — is built as a production-grade DevOps project: tested, containerised, versioned, deployed and monitored.
 
-Two tracks run in parallel and meet at the end:
+Two tracks run side by side:
 
-- **Track A — Strategy:** find an edge. TradingView is the fast idea screener; this platform is the judge.
+- **Track A — Strategy:** find an edge. TradingView is the fast idea screener; the Eval Lab is the judge.
 - **Track B — Platform + DevOps:** every feature ships through a real pipeline. One tagged release per milestone.
 
-Private use only: the repo is public (code), the data and the running app are not.
+The repo is public (code). The licensed data and the real app stay private; the public face is a showcase site running on the synthetic market.
+
+---
+
+## The finished product
+
+One web app (this platform), four parts:
+
+| Part | What it does |
+|---|---|
+| **1. Strategies** | Every idea (A1, A2, …): rules, stage in the funnel, why it died or survived. |
+| **2. Import** | Drop a TradingView Strategy Tester export, or pick a strategy coded in the engine. |
+| **3. Eval Lab** | "Would this pass a Topstep $50K?" Sweep risk per trade × reward:risk × DLL on/off → pass rate, days to pass, accounts per pass, **always next to random entries at the same sizing**. |
+| **4. Replay** | Practise a strategy by hand on real bars (built). |
+
+Two sites:
+
+- **The app** — private, on the VM, real data. The tool I use.
+- **The showcase** — public GitHub Pages site: what it is, screenshots and a demo on the synthetic market, the pipeline diagram, releases. For recruiters. No licensed data, ever.
 
 ---
 
@@ -18,34 +36,35 @@ Private use only: the repo is public (code), the data and the running app are no
 
 | Feature | Use |
 |---|---|
-| Pine Script + Strategy Tester | Prototype an idea in an evening |
-| Deep Backtesting | Test on full history, not just loaded bars |
-| Strategy Tester → export List of Trades | Import into this platform (v0.3) to judge it against Topstep rules + random entries |
-| Export chart data | Cross-check Databento bars (v0.5 data validation) |
-| Alerts with webhooks | Send live signals from Pine strategies into the platform's paper-trading agent (v0.6) |
+| Pine Script + Strategy Tester + Deep Backtesting | Screen an idea on full history in an evening |
+| Export (list of trades / strategy report, XLSX/CSV) | Import into the Eval Lab (v0.3). Timestamps are in the chart timezone (no tz in the file) |
+| Export chart data | Cross-check Databento bars (later) |
+| Alerts with webhooks | Live signals into a paper-trading agent (later) |
 | Bar Replay | Practise a strategy by hand once it survives testing |
 | Community scripts / screeners | Idea source only — every idea still goes through the funnel |
 
-Use built-in features only (exports, webhooks); no scraping or unofficial APIs — they break without warning.
+Built-in features only (exports, webhooks); no scraping or unofficial APIs.
 
 ---
 
 ## Strategy funnel (Track A)
 
-Every idea goes through the same stages. Log every idea in `EXPERIMENT_LOG.md` **before** testing it, including the ones that die.
+Every idea goes through the same stages. Log it in `EXPERIMENT_LOG.md` **before** testing it, including the ones that die. Variants (another target, range, window) are new ideas and are logged first too.
 
 1. **Write it down:** rules, instrument, session, stop/target, why it might work.
-2. **Pine screen (TradingView):** in-sample dates only (2021-07 → 2024-10), commission + slippage on.
-   Kill if: < 200 trades, profit factor < 1.15 after costs, or only one year carries it. Watch for repainting / `lookahead_on`.
-3. **Platform judge (v0.3+):** import the trade list, re-simulate on Databento bars under Topstep rules, compare pass rate with random entries at the same sizing.
-   Kill if the gap's CI includes zero.
-4. **Fresh-data test:** one run on data after 2026-07 (didn't exist when the idea was designed).
-5. **Paper trade ≥ 4 weeks** (v0.6): live results within the backtest's range.
+2. **Pine screen (TradingView):** in-sample only (2021-07-16 → 2024-10-13), commission + slippage on, 1 contract.
+   Kill if: < 200 trades, profit factor < 1.15 after costs, or one year carries it. Watch for repainting / `lookahead_on`.
+3. **Eval Lab (v0.3+):** the strategy coded in the engine (or imported), Topstep rules, sweep risk × reward:risk.
+   Kill if no setting beats random entries at the same sizing with a CI that excludes zero.
+4. **Fresh-data test:** one run on data the idea never saw (after 2026-07).
+5. **Paper trade ≥ 4 weeks:** live results within the backtest's range.
 6. **Eval gate:** buy one Combine only if 3–5 pass. Monthly eval budget fixed in advance.
 
-Starting idea list (to fill in week 1): NY opening-range breakout · VWAP mean reversion · overnight high/low sweep · trend-day continuation · prior-day level reaction.
+**Timebox:** 10 ideas through stage 2. If none survives, stop and reassess rather than keep tuning.
 
-Closed: session-open strategy (R1/R2/E2 — negative expectancy; aggressive sizing passes ~24% but random entries pass ~22%; no edge).
+Ideas: ~~A1 NY opening-range breakout~~ (killed, PF 1.14) · VWAP mean reversion · overnight high/low sweep · trend-day continuation · prior-day level reaction.
+
+Closed: session-open strategy (R1/R2/E2 — negative expectancy; aggressive sizing passes ~24% but random entries pass ~22%; no edge). A1 (see `EXPERIMENT_LOG.md`).
 
 ---
 
@@ -54,79 +73,50 @@ Closed: session-open strategy (R1/R2/E2 — negative expectancy; aggressive sizi
 Each release: features + the DevOps skill it forces, done criteria, then a GitHub Release with notes.
 Only add a CV line once the release is done.
 
-### Phase 0 — Reset (week 0)
-- [x] Push the last E2 commit; close E2 in `EXPERIMENT_LOG.md`; drop E1.
-- [x] Merge `e2-pass-lab` and `ci/phase1` into `main` (after the push safety check).
-- [x] Move root spec/roadmap files into `docs/archive/` (kept at root: README, CLAUDE.md, ROADMAP.md, THIRD_PARTY_NOTICES.md, plus the live EXPERIMENT_LOG.md and DESIGN_LANGUAGE.md).
-- [x] Move parquets and `news_events.csv` into git-ignored `data/` with a `PROPBT_DATA_DIR` setting.
-- [x] GitHub Project board with one milestone per release (milestones v0.1–v0.7, issues #1–#19, project: https://github.com/users/rokas293/projects/3).
+### Done
+- **Phase 0 — Reset:** E2 closed, branches merged, docs archived, data moved to git-ignored `data/`, GitHub project board.
+- **v0.1.0 — CI (2026-11-30):** GitHub Actions (lint, tsc, tests without licensed data, build, data-leak guard), uv lock, ruff/eslint baselines, branch protection proven with a deliberately broken PR.
+- **v0.2.0 — Containers, Jenkins as code, demo mode (2026-12-09):** multi-stage non-root images (backend 838 → 568 MB, 600 MB budget), compose, `/api/health`, synthetic market running 242 data-dependent tests in CI, Jenkins as code (JCasC, declarative Jenkinsfile, shared library, controller/agent split), devcontainer, demo mode.
+- **Infra:** Oracle Always Free VM auto-retry workflow (`.github/workflows/oci-vm-retry.yml`), running every 10 minutes until capacity frees up.
 
-### v0.1 — CI (weeks 1–2)
-- [x] `needs_data` marker (done on `ci/phase1`), Python lock file, ruff + eslint baselines.
-- [x] GitHub Actions: lint, frontend type check (`tsc`), `pytest -m "not needs_data"`, vitest, frontend build, data-leak guard. (Python type checking is not in CI yet: first item of v0.2.)
-- [x] Branch protection; status badge.
-- **Done when:** a broken test blocks a PR; no market data anywhere in CI. **Done, v0.1.0 (2026-11-30):** PR #22 broke one engine test on purpose, CI went red and GitHub refused the merge.
-- **Skill:** CI, test strategy under licensed-data constraints.
+### v0.3 — Eval Lab
+- [ ] **TradingView import:** parse a Strategy Tester export (XLSX/CSV) with an explicit chart timezone; summary that matches TradingView's own report.
+- [ ] **A1 in the engine:** the opening-range breakout as a native strategy, so reward:risk can be swept on real bars with Topstep rules.
+- [ ] **Eval Lab engine:** generalise the Pass Lab to any strategy (native or imported) × risk per trade × reward:risk × DLL on/off; random-entry baseline at the same sizing; pass rate, days to pass, accounts per pass, CI.
+- [ ] **Eval Lab UI:** strategy picker, sweep heatmap, strategy vs random, the "accounts until a pass" curve; Strategies page with funnel status.
+- [ ] Python type checking in CI, baselined like ruff.
+- **Done when:** a Pine idea goes from export (or a native port) to an eval verdict vs random in minutes.
+- **Skill:** background jobs, SonarQube quality gate.
 
-### v0.2 — Containers, Jenkins as code, demo mode (weeks 3–5)
-- [x] Multi-stage Dockerfiles, `.dockerignore`, Compose, `/api/health` with version + data status, data mounted read-only.
-- [x] Synthetic market fixture: runs golden/causality/parity tests in CI (`propbt/data/synthetic.py`, `tests/synthetic/`).
-- [x] Synthetic market as a demo mode (the app on generated data, no licensed files): `docker compose up --build frontend-demo`, `demo: true` in `/api/health`, a badge in the UI, run in CI.
-- [x] Jenkins as code, in the repo: declarative Jenkinsfile, shared-library step, JCasC, builds on a separate inbound agent (`jenkins/`, `.devcontainer/`). Proven in the CI Jenkins job (boot from JCasC, wipe and boot again, one full build on the agent); build #1 was green in a Codespace on the earlier single-container setup.
-- **Done (v0.2.0):** images, compose, health, a synthetic market in CI, Jenkins that comes back from JCasC alone (in CI's Jenkins job, not yet on a VM), demo mode. **Moved to v0.3:** the cloud VM, deploy, Python type checking.
-- **Skill:** Docker, Jenkins/Groovy, JCasC.
+### v0.4 — Deploy + monitoring (when the VM exists)
+- [ ] Jenkins on the Oracle VM: the same `jenkins/` setup, wiped and rebuilt from JCasC there; settle the agent's Docker-socket question for a networked machine.
+- [ ] Deploy: push → Jenkins builds, tests, tags images and deploys the app to the VM, reachable only by me (Tailscale or SSH tunnel).
+- [ ] Image registry + versioned tags (GHCR; Artifactory as the enterprise equivalent).
+- [ ] Monitoring: Prometheus + Grafana (uptime, request latency, job errors) and an alert when something is down.
+- [ ] Security scanning in the pipeline: gitleaks, Trivy, pip-audit.
+- **Done when:** a merge to main is live on the VM without manual steps, and a stopped container raises an alert.
+- **Skill:** deployment, registries, monitoring, alerting, security scanning.
 
-### v0.3 — Deploy + TradingView bridge (weeks 6–8)
-Moved from v0.2:
-- [ ] Jenkins on a cloud VM (the Oracle ARM VM, pending): the same `jenkins/` setup, wiped and rebuilt from JCasC there, and the agent socket question (the agent has the Docker socket; see `jenkins/README.md`) settled for a machine that is on a network.
-- [ ] Deploy to the VM, reachable only by me (e.g. Tailscale); push → Jenkins builds, tests, tags and deploys.
-- [ ] Python type checking in CI (mypy or pyright), baselined like ruff.
-- [ ] Dependency upgrade (pandas 3 / numpy 2.4) proven by CI.
-
-TradingView bridge:
-- [ ] Import a Strategy Tester trade list (CSV/XLSX).
-- [ ] Re-simulate those trades on Databento bars under Topstep rules; flag differences from TradingView's P&L (fill optimism).
-- [ ] One-click report: pass rate vs random entries, by year, by sizing.
-- **Done when:** a Pine strategy goes from TradingView export to a Pass Lab verdict in minutes.
-- **Skill:** SonarQube quality gate, image registry + versioned tags (Artifactory as the enterprise equivalent).
-
-### v0.4 — Research lab (weeks 9–11)
-- [ ] Idea registry in the app: every idea, its stage in the funnel, kill reason.
-- [ ] Experiments run as background jobs with progress and resume.
-- **Skill:** job queue, workers, resource limits.
-
-### v0.5 — Data pipeline (weeks 12–13)
-- [ ] Scheduled Databento update + validation (gaps, rolls, cross-check against a TradingView export).
-- [ ] Alerts when the job fails.
-- **Done when:** fresh data arrives without manual steps; a bad file is rejected.
-- **Skill:** scheduled pipelines, data validation, alerting. Check Databento pricing first.
-
-### v0.6 — Paper trading + monitoring (weeks 14–17)
-- [ ] Webhook endpoint receives TradingView alerts; the agent paper-trades them under Topstep rules.
-- [ ] Live journal; daily report.
-- [ ] Prometheus + Grafana: uptime, webhook latency, agent errors.
-- **Skill:** live services, secrets, monitoring, security scanning (gitleaks, Trivy, pip-audit).
-- Real-time CME data on TradingView is a paid add-on — needed here.
-
-### v0.7 — Eval mode
-- [ ] Track a real Combine: rules, consistency, best day, distance to MLL, live vs backtest.
-- [ ] Payout tracking for the funded account (its own rules, e.g. 40% consistency).
-- Check Topstep's rules on automation before automating any execution; default is signals + manual execution.
+### v0.5 — Showcase site
+- [ ] Public GitHub Pages site: what the project is, architecture and pipeline diagram, releases, screenshots/demo on the synthetic market.
+- [ ] Built and deployed automatically by CI on every release.
+- **Done when:** one URL explains the whole project to a recruiter.
+- **Skill:** static site pipeline, Pages deploy.
 
 ### Later
-AI journal/coach agent · Terraform for the VM · more instruments.
+Dependency upgrade (pandas 3 / numpy 2.4) proven by CI · scheduled data updates with validation · paper trading from TradingView webhooks · real Combine tracking and payouts · Terraform for the VM · more instruments.
 
 ---
 
 ## Running both tracks at once
 - **Track B runs in Claude Code** (VS Code): give it the next release task; it plans, builds and runs the gate.
-- **Track A runs in TradingView while that happens:** write or screen the next Pine idea (Claude writes the Pine script from the idea's rules; you run it in the Strategy Tester and log the result).
+- **Track A runs in TradingView alongside:** Claude writes the Pine script from an idea's rules; I run it, log the result, and paste it for review.
 - Memory: close TradingView/Chrome while Claude Code runs the full test gate or a long job.
-- Review loop: paste Claude Code's plans and reports to the reviewer chat before approving or committing.
+- Review loop: paste Claude Code's plans and reports to the reviewer chat before approving or merging.
 - End of each release: tag, release notes, one CV line, update this file.
 
 ## Guardrails
-- Never commit market data or exports. Fixtures = derived or synthetic only.
+- Never commit market data or TradingView exports. Fixtures = derived or synthetic only.
 - No eval purchases before the funnel's gate. Fixed monthly eval budget.
-- Interview first: v0.1–v0.2 are the top Track B priority.
+- Every pass rate is shown next to random entries at the same sizing; aggressive sizing alone passes ~22%.
 - RAM: heavy services (Jenkins, SonarQube, monitoring) live on the VM, not the laptop.

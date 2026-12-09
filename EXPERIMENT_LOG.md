@@ -34,6 +34,17 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 - **E1, dropped 2026-11-30.** Never run.
 - **E2's frozen root paths no longer apply (2026-11-30).** After E2 closed, the market data moved from the project root to the git-ignored `data/` folder (`PROPBT_DATA_DIR`), and `propbt/config`, `propbt/data` and `propbt/research/pass_lab/freeze.py` changed with it. So the hashes and root file paths in `docs/experiments/E2_inputs.json` and `E2_prereg.md` describe the E2 checkout (`02e0550`), not the current tree, and the live "repo matches the manifest" test was removed. Those files are history and are not edited.
 
+## Strategy funnel (ROADMAP Track A)
+
+Every idea is logged here **before** it is tested, including the ones that die. Stages: Pine screen (in-sample only) → platform judge vs random entries → fresh-data test → paper trade → eval gate.
+
+### A1 — NY 15-min opening-range breakout (MNQ, MES) — logged 2026-12-09, before testing
+- **Rules:** opening range = 9:30–9:45 ET high/low. One stop-entry breakout per day, 9:45–11:30 ET. Stop at the opposite side of the range, target 2R, flat by 15:55 ET. 1 contract.
+- **Costs:** $0.65/side per contract, 1 tick slippage.
+- **Data:** in-sample only, 2021-07-16 → 2024-10-13 (TradingView Deep Backtesting, MNQ1! / MES1!, 5m).
+- **Kill if:** < 200 trades, profit factor < 1.15 after costs, or one year carries the result.
+- **Stage 1 result (Pine screen, MNQ1!, run 2026-12-09):** **KILLED by the pre-registered rule.** 833 trades, profit factor **1.141** (< 1.15), net +$9,914 on 1 contract, expectancy +$11.90/trade (bootstrap 95% CI −$2.21 to +$26.43, includes zero), 44.3% win rate, max drawdown $3,833 (intrabar). By year: 2021 (5.5 months) PF 1.54, +$3,886; 2022 PF 1.08; 2023 PF 1.06; 2024 PF 1.16 — the short 2021 stretch carries ~39% of the profit, 2022–23 are near breakeven. TradingView fills are optimistic (default 4-ticks-per-bar intrabar model), so the true edge is likely smaller. Not ported to the platform. Variants (other targets, ranges, windows) are new ideas and must be logged before testing. MES not run.
+
 ## How to fill a row (daily loop)
 
 1. Edit `propbt/config/strategy.yaml` — one change.
