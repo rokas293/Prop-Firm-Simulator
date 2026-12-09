@@ -1,0 +1,250 @@
+name: OCI VM retry
+
+# Retries creating the Oracle Always Free VM until Oracle has capacity, then opens an issue and disables itself.
+# What it does, how to stop it and how to re-enable it: docs/infra/oci-retry.md.
+#
+# The ONLY thing it can create is an apply job on the Resource Manager stack in OCI_STACK_ID (`create-apply-job`
+# below). The stack's own Terraform decides what exists; this workflow never calls any other create/launch API, and
+# it refuses to apply unless the stack's configuration defines exactly one instance.
+#
+# This repository is PUBLIC and so are its run logs: no OCID, IP address, job id or instance name is ever printed.
+# Raw output of `oci` goes to files in $RUNNER_TEMP and is never echoed (its errors carry request URLs with OCIDs);
+# derived ids are masked with ::add-mask:: the moment they are read; the one error excerpt that is shown is redacted.
+# No `set -x`, no `--debug`. Third-party actions: none (actions/checkout only fetches the one parser script).
+#
+# `schedule` fires only from the default branch, so the 10-minute loop starts when this file is merged to main.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write    # the "Oracle VM created" issue
+  actions: write   # gh workflow disable, once the VM exists
+
+# Never two runs at once (two apply jobs on one stack would conflict); a queued run waits for the running one.
+concurrency:
+  group: oci-vm-retry
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Create the VM if Oracle has capacity
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The OCI CLI reads OCI_CLI_* from the environment: no config file, and the private key never touches disk.
+      OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+      OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+      OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+      OCI_CLI_REGION: ${{ secrets.OCI_CLI_REGION }}
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+      OCI_STACK_ID: ${{ secrets.OCI_STACK_ID }}
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/oci_instance_name.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Install the OCI CLI (pinned)
+        run: |
+          pipx install oci-cli==3.98.0
+          oci --version
+
+      # Read-only. A failure here is a credentials/config problem, not capacity: fail the run and say which secret.
+      - name: Auth check (read-only)
+        id: auth
+        run: |
+          missing=""
+          for v in OCI_CLI_USER OCI_CLI_TENANCY OCI_CLI_FINGERPRINT OCI_CLI_REGION OCI_CLI_KEY_CONTENT OCI_STACK_ID; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=OCI secret missing::These repository secrets are not set or are empty:$missing"
+            exit 1
+          fi
+
+          work="$RUNNER_TEMP/oci"
+          mkdir -p "$work"
+          chmod 700 "$work"
+          echo "OCI_WORK=$work" >> "$GITHUB_ENV"
+
+          if ! oci resource-manager stack get --stack-id "$OCI_STACK_ID" > "$work/stack.json" 2> "$work/err.txt"; then
+            status="$(sed -n '/^{/,$p' "$work/err.txt" | jq -r '.status // empty' 2>/dev/null || true)"
+            code="$(sed -n '/^{/,$p' "$work/err.txt" | jq -r '.code // empty' 2>/dev/null || true)"
+            if grep -qiE 'private key|PEM|deserialize|key_content|InvalidKey|MalformedFraming' "$work/err.txt"; then
+              why="the private key cannot be read: OCI_CLI_KEY_CONTENT (paste the whole PEM, header and footer lines included)"
+            elif [ "$status" = "401" ]; then
+              why="Oracle rejected the signature (401 $code): most likely OCI_CLI_FINGERPRINT or OCI_CLI_KEY_CONTENT (not a pair), else OCI_CLI_USER or OCI_CLI_TENANCY"
+            elif [ "$status" = "404" ]; then
+              why="the stack was not found or is not visible to this user (404 $code): most likely OCI_STACK_ID, else OCI_CLI_REGION (wrong region) or a missing IAM policy for Resource Manager"
+            elif [ "$status" = "403" ]; then
+              why="this user is not allowed to read the stack (403 $code): IAM policy for Resource Manager, else OCI_STACK_ID"
+            elif grep -qiE 'resolve|connection|Max retries|Failed to establish|timed out' "$work/err.txt"; then
+              why="the Oracle endpoint is unreachable: most likely OCI_CLI_REGION"
+            else
+              why="unclassified failure (HTTP status: ${status:-none}, code: ${code:-none}); see the docs troubleshooting table"
+            fi
+            echo "::error title=OCI auth check failed::$why"
+            exit 1
+          fi
+
+          state="$(jq -r '.data."lifecycle-state"' "$work/stack.json")"
+          if [ "$state" != "ACTIVE" ]; then
+            echo "::error title=Stack not ACTIVE::The Resource Manager stack is in state $state; an apply is not possible."
+            exit 1
+          fi
+          compartment="$(jq -r '.data."compartment-id"' "$work/stack.json")"
+          echo "::add-mask::$compartment"
+          echo "OCI_COMPARTMENT_ID=$compartment" >> "$GITHUB_ENV"
+          echo "Auth OK: the stack is readable and ACTIVE."
+
+      # The VM's name comes from the stack itself (Terraform configuration + variables, state as a fallback), never
+      # from this file. Only "found" / "not found" is printed. Read-only calls.
+      - name: Read the instance name from the stack
+        run: |
+          work="$OCI_WORK"
+          if ! oci resource-manager stack get-stack-tf-config --stack-id "$OCI_STACK_ID" --file "$work/config.zip" > /dev/null 2> "$work/err.txt"; then
+            echo "::error title=Stack configuration unreadable::Could not download the stack's Terraform configuration (read-only call). Check the IAM policy for Resource Manager."
+            exit 1
+          fi
+          jq '.data.variables // {}' "$work/stack.json" > "$work/variables.json"
+          state_arg=()
+          if oci resource-manager stack get-stack-tf-state --stack-id "$OCI_STACK_ID" --file "$work/state.json" > /dev/null 2>&1; then
+            state_arg=(--state "$work/state.json")   # exists only after a first apply; a fallback, not required
+          fi
+          if ! python3 -I scripts/oci_instance_name.py --config "$work/config.zip" --variables "$work/variables.json" "${state_arg[@]}" --out "$work/instance-name.txt"; then
+            echo "::error title=Instance name not found in the stack::The stack must define exactly one oci_core_instance with a resolvable display_name (see the line above for the reason). Nothing was applied."
+            exit 1
+          fi
+          name="$(head -n 1 "$work/instance-name.txt")"
+          echo "::add-mask::$name"
+          echo "OCI_INSTANCE_NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Preflight (existing VM, running jobs)
+        id: preflight
+        run: |
+          work="$OCI_WORK"
+          go=true
+
+          oci compute instance list --compartment-id "$OCI_COMPARTMENT_ID" --display-name "$OCI_INSTANCE_NAME" --all > "$work/instances.json" 2> "$work/err.txt" || {
+            echo "::error title=Instance list failed::Could not list instances (read-only call): check that the OCI user may inspect instances in the stack's compartment."
+            exit 1
+          }
+          # Empty result prints nothing. TERMINATING/TERMINATED do not count as "the VM exists".
+          live=""
+          if [ -s "$work/instances.json" ]; then
+            live="$(jq -r '[.data[]? | .["lifecycle-state"] | select(. != "TERMINATED" and . != "TERMINATING")] | join(" ")' "$work/instances.json")"
+          fi
+          if [ -n "$live" ]; then
+            echo "::notice title=VM already exists::An instance with the stack's display name exists (state: $live). Nothing to do."
+            go=false
+          fi
+
+          if [ "$go" = true ]; then
+            oci resource-manager job list --stack-id "$OCI_STACK_ID" --sort-by TIMECREATED --sort-order DESC --limit 10 > "$work/jobs.json" 2> "$work/err.txt" || {
+              echo "::error title=Job list failed::Could not list the stack's jobs (read-only call)."
+              exit 1
+            }
+            busy=0
+            if [ -s "$work/jobs.json" ]; then
+              busy="$(jq -r '[.data[]? | select(.["lifecycle-state"] | IN("ACCEPTED","IN_PROGRESS","CANCELING"))] | length' "$work/jobs.json")"
+            fi
+            if [ "$busy" != "0" ]; then
+              echo "::notice title=Stack busy::Another job on the stack is still running. Skipping this run."
+              go=false
+            fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      # The only step that can create anything, and only by applying the stack.
+      - name: Apply the stack
+        id: apply
+        if: steps.preflight.outputs.go == 'true'
+        run: |
+          work="$OCI_WORK"
+
+          sanitize() {
+            sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g; s/ocid1\\.[A-Za-z0-9._-]+/<ocid>/g; s/([0-9]{1,3}\\.){3}[0-9]{1,3}/<ip>/g' | cut -c1-300
+          }
+
+          if ! oci resource-manager job create-apply-job --stack-id "$OCI_STACK_ID" --execution-plan-strategy AUTO_APPROVED --display-name "oci-vm-retry-$GITHUB_RUN_ID" > "$work/created.json" 2> "$work/err.txt"; then
+            status="$(sed -n '/^{/,$p' "$work/err.txt" | jq -r '.status // empty' 2>/dev/null || true)"
+            code="$(sed -n '/^{/,$p' "$work/err.txt" | jq -r '.code // empty' 2>/dev/null || true)"
+            echo "::error title=Could not create the apply job::HTTP status: ${status:-none}, code: ${code:-none}"
+            exit 1
+          fi
+          job_id="$(jq -r '.data.id' "$work/created.json")"
+          echo "::add-mask::$job_id"
+          echo "Apply job created; waiting for it (up to 10 minutes)."
+
+          oci resource-manager job get --job-id "$job_id" --wait-for-state SUCCEEDED --wait-for-state FAILED --wait-for-state CANCELED --max-wait-seconds 600 --wait-interval-seconds 15 > "$work/job.json" 2> "$work/err.txt" || true
+          # If the wait timed out or errored, read the state once more by hand.
+          if ! jq -e '.data."lifecycle-state"' "$work/job.json" > /dev/null 2>&1; then
+            oci resource-manager job get --job-id "$job_id" > "$work/job.json" 2> "$work/err.txt" || true
+          fi
+          state="$(jq -r '.data."lifecycle-state" // "UNKNOWN"' "$work/job.json" 2> /dev/null || echo UNKNOWN)"
+
+          case "$state" in
+            SUCCEEDED)
+              echo "result=created" >> "$GITHUB_OUTPUT"
+              echo "Apply job SUCCEEDED."
+              ;;
+            FAILED|CANCELED)
+              # Failure details first, then the Terraform log; both only into a file.
+              {
+                jq -r '.data."failure-details" // {} | (.code // empty), (.message // empty)' "$work/job.json" 2> /dev/null || true
+                oci resource-manager job get-job-logs-content --job-id "$job_id" 2> /dev/null | jq -r '.data // empty' 2> /dev/null || true
+              } > "$work/job-text.txt"
+              if grep -qiE 'out of (host )?capacity' "$work/job-text.txt"; then
+                echo "result=capacity" >> "$GITHUB_OUTPUT"
+                echo "::notice title=Out of host capacity::Oracle has no capacity right now. Will try again on the next run."
+                echo "Out of host capacity at $(date -u +%H:%M) UTC; the next run retries." >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "result=failed" >> "$GITHUB_OUTPUT"
+                echo "::error title=Apply job $state::The apply job ended in $state and it was not an out-of-capacity error. Redacted excerpt below (OCIDs and IPs removed); full log is in the Oracle console."
+                { grep -iE 'error|fail|denied|limit|exceed|not authorized|invalid' "$work/job-text.txt" || true; } | head -n 15 | sanitize
+                exit 1
+              fi
+              ;;
+            *)
+              echo "result=failed" >> "$GITHUB_OUTPUT"
+              echo "::error title=Apply job did not finish::The apply job is still $state after 10 minutes. It is left running; the next run skips while a job is in progress."
+              exit 1
+              ;;
+          esac
+
+      # Only after a SUCCEEDED apply. Disables the workflow even if the issue fails, so a created VM never leaves the loop on.
+      - name: Open the issue and disable this workflow
+        if: steps.apply.outputs.result == 'created'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          work="$OCI_WORK"
+          rc=0
+
+          verified=false
+          if oci compute instance list --compartment-id "$OCI_COMPARTMENT_ID" --display-name "$OCI_INSTANCE_NAME" --all > "$work/instances.json" 2> /dev/null && [ -s "$work/instances.json" ]; then
+            live="$(jq -r '[.data[]? | .["lifecycle-state"] | select(. == "RUNNING" or . == "PROVISIONING" or . == "STARTING")] | length' "$work/instances.json")"
+            [ "$live" -ge 1 ] && verified=true
+          fi
+
+          if [ "$verified" = true ]; then
+            body="The retry workflow created the Always Free VM through the Resource Manager stack. See the Oracle console for its details: this repository is public, so no address or identifier is posted here.
+
+          The workflow \`oci-vm-retry.yml\` has disabled itself. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            gh issue create --title "Oracle VM created" --body "$body" || rc=1
+          else
+            echo "::error title=VM not found after a successful apply::The apply job SUCCEEDED but no RUNNING/PROVISIONING instance with the stack's display name was found. No issue opened; check the Oracle console."
+            rc=1
+          fi
+
+          gh workflow disable oci-vm-retry.yml || { echo "::error title=Could not disable the workflow::Disable it by hand: gh workflow disable oci-vm-retry.yml"; rc=1; }
+          exit "$rc"
