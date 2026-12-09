@@ -66,3 +66,38 @@ def test_version_falls_back_to_unknown_when_package_metadata_is_missing(monkeypa
 
     monkeypatch.setattr(metadata, "version", _missing)
     assert client.get("/api/health").json()["version"] == "unknown"
+
+
+# ---- demo: synthetic data is detected from the generator's marker file, never from config -----------------------
+
+def test_demo_is_false_without_the_marker(tmp_path):
+    (tmp_path / "MNQ_1m.parquet").write_bytes(b"")
+    body = client.get("/api/health").json()
+    assert body["demo"] is False
+    assert body["data"]["present"] is True
+
+
+def test_demo_is_false_for_a_missing_data_dir(monkeypatch, tmp_path):
+    monkeypatch.setenv("PROPBT_DATA_DIR", str(tmp_path / "does-not-exist"))
+    assert client.get("/api/health").json()["demo"] is False
+
+
+def test_demo_is_true_when_the_marker_is_present(tmp_path):
+    (tmp_path / ".synthetic_market.json").write_text("{}")
+    assert client.get("/api/health").json()["demo"] is True
+
+
+def test_demo_is_true_after_the_generator_wrote_the_directory(tmp_path):
+    from propbt.data.synthetic import default_spec, write_data_dir
+
+    write_data_dir(tmp_path, default_spec())
+    body = client.get("/api/health").json()
+    assert body["demo"] is True
+    assert body["data"]["present"] is True
+    assert str(tmp_path) not in client.get("/api/health").text
+
+
+def test_demo_ignores_the_environment(monkeypatch):
+    for name, value in (("PROPBT_DEMO", "1"), ("DEMO", "true"), ("PROPBT_SYNTHETIC", "1")):
+        monkeypatch.setenv(name, value)
+    assert client.get("/api/health").json()["demo"] is False

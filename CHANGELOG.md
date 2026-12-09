@@ -22,6 +22,11 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - **Docker images and compose** (`docker/`, `docker-compose.yml`): backend (FastAPI + engine, locked `viz`
   dependencies) and frontend (nginx). Market data is never in an image; it is mounted read-only. Non-root, all
   capabilities dropped. See "Run with Docker" in the README.
+- **Demo mode** (`docker compose up --build frontend-demo`): a compose `demo` profile whose one-shot init service writes the
+  synthetic market into a named volume that the backend mounts read-only. `/api/health` reports `demo: true` when the data
+  directory holds the generator's marker file (`.synthetic_market.json`, not config); the UI shows a "Synthetic demo
+  data" badge and only renders that flag. The Containers job runs the profile (health, bars, read-only volume); the
+  layer scan still passes because the data lives in a volume. See "Run the demo" in the README.
 - **`GET /api/health`** now returns `version`, `git_sha` and data presence flags (existence checks only).
 - **CI job "Containers (build, compose, layer scan)"**: builds both images, starts the stack with no market
   data, smoke-tests it, and scans every image layer (`scripts/check_image_no_data.py`).

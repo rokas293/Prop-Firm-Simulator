@@ -601,6 +601,7 @@ export default function SessionTopBar({
   menu,
   playback,
   actions,
+  badge,
 }: {
   name: string
   // e.g. "to Mar 14", muted, after the name (the name already carries the asset; the
@@ -612,6 +613,8 @@ export default function SessionTopBar({
   menu: SessionMenuProps
   playback: PlaybackProps
   actions: TopBarActionsProps
+  // Optional passive chip at the start of the right group (the "Synthetic demo data" badge); the workspace supplies it.
+  badge?: ReactNode
 }) {
   return (
     <header className="relative flex h-10 shrink-0 items-center gap-2 bg-bg px-2" aria-label="Session">
@@ -647,6 +650,7 @@ export default function SessionTopBar({
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+        {badge}
         {/* The one primary action on the bar, and only once a position tool is on
             the chart (then it is the next step); otherwise a quiet secondary. */}
         <button

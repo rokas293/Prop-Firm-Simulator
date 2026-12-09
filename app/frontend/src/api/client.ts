@@ -15,6 +15,7 @@ import type {
   CreateManualTradeRequest,
   CreateSessionRequest,
   DailyRiskPoint,
+  HealthResponse,
   HomeOverview,
   EquityPoint,
   IndicatorResponse,
@@ -157,6 +158,7 @@ export const api = {
   // G5: the same indicators as a replay at `cursor` sees them -- computed by the
   // backend from 1m bars at or before the cursor, the partial candle included.
   getReplayIndicators: (params: QueryParams) => request<IndicatorResponse>('/indicators/replay', params),
+  getHealth: () => request<HealthResponse>('/health'),
   getAiStatus: () => request<AiStatusResponse>('/ai/status'),
   summarizeRun: (runId: string, scope: 'all' | 'is' | 'oos' = 'oos') =>
     postRequest<SummarizeResponse>(`/runs/${runId}/summarize`, { scope }),

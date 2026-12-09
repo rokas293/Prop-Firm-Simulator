@@ -171,6 +171,7 @@ import EmptyState from '../components/EmptyState'
 import { AUTOPILOT_SAVE_WINDOW_MS, createPersistBatcher, type PersistBatcher } from '../chart/persistBatcher'
 import { fmtEtDateTime, fmtEtLongDate, fmtEtLongDateTime } from '../timeFormat'
 import { fmtPrice } from '../format'
+import DemoBadge from '../components/DemoBadge'
 import { OPEN_ENTRY_ID, type OpenJournalEntry } from '../panels/journalEntry'
 
 // "Step to next decision": the gap between bars of the search (each bar also awaits its save).
@@ -2436,6 +2437,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   return (
     <div className="flex h-full w-full flex-col bg-bg">
       <SessionTopBar
+        badge={<DemoBadge />}
         name={sessionDisplayName(session, fmtEtLongDate)}
         subtitle={session.end_date !== null ? `to ${fmtEtLongDate(session.end_date)}` : ''}
         disciplineLock={session.discipline_lock ? { engaged: session.lock_floor_time !== null } : null}

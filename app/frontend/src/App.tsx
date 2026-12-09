@@ -8,6 +8,7 @@ import PerfHud from './components/PerfHud'
 import ShortcutsOverlay from './components/ShortcutsOverlay'
 import { OnboardingDialog } from './components/OnboardingGuide'
 import SettingsPanel from './components/SettingsPanel'
+import DemoBadge from './components/DemoBadge'
 import LiveRegion from './components/LiveRegion'
 import { useUiStore } from './state/uiStore'
 import { MANUAL_ALL_SESSIONS_RUN_ID, isManualRunId } from './api/types'
@@ -125,10 +126,13 @@ export default function App() {
               {run && <span className="text-xs text-text-muted">{(run.instruments?.length ? run.instruments.join(' + ') : run.instrument)}</span>}
             </>
           )}
+          <span className="ml-auto">
+            <DemoBadge />
+          </span>
           <button
             onClick={togglePerf}
             title="Toggle the perf HUD (render/fetch timings)"
-            className={`ml-auto h-7 rounded px-2 text-xs transition-colors ${
+            className={`h-7 rounded px-2 text-xs transition-colors ${
               perfEnabled ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text-muted hover:bg-surface-2-hover'
             }`}
           >

@@ -53,6 +53,22 @@ def test_the_files_are_byte_identical_too(tmp_path):
         assert (a / name).read_bytes() == (b / name).read_bytes(), name
 
 
+def test_the_directory_is_marked_synthetic_and_the_marker_is_reproducible(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    syn.write_data_dir(a)
+    syn.write_data_dir(b)
+    assert syn.is_synthetic_dir(a) and syn.is_synthetic_dir(b)
+    assert (a / syn.SYNTHETIC_MARKER).read_bytes() == (b / syn.SYNTHETIC_MARKER).read_bytes()
+    marker = json.loads((a / syn.SYNTHETIC_MARKER).read_text(encoding="utf-8"))
+    assert marker == {"generator_version": syn.GENERATOR_VERSION, "seed": syn.DEFAULT_SEED, "symbols": ["MNQ", "MES", "ZN"]}
+    assert str(tmp_path) not in json.dumps(marker)
+
+
+def test_a_directory_without_the_marker_is_not_synthetic(tmp_path):
+    assert not syn.is_synthetic_dir(tmp_path)
+    assert not syn.is_synthetic_dir(tmp_path / "missing")
+
+
 def test_the_frozen_fingerprint_still_matches():
     """A change to the generator (or to numpy/pandas arithmetic it relies on) changes every synthetic result,
     so say so here, with its own cause, before any golden fails. Re-record deliberately:

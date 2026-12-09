@@ -63,6 +63,9 @@ COPY app/backend/ ./app/backend/
 
 # Writable state: created and owned by the app user so a named volume mounted here inherits that.
 RUN mkdir -p /app/runs /app/bt_sessions && chown 10001:10001 /app/runs /app/bt_sessions
+# /data is the market-data mount point (empty in the image). Owned by the app user so the demo profile's named volume,
+# which the one-shot init container fills, inherits that on first use; a bind-mounted host directory is unaffected.
+RUN mkdir -p /data && chown 10001:10001 /data
 
 USER 10001:10001
 EXPOSE 8000

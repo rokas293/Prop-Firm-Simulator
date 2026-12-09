@@ -1077,6 +1077,16 @@ export type IndicatorName = 'vwap' | 'ema20' | 'ema50' | 'atr14'
 
 export type IndicatorResponse = Partial<Record<IndicatorName, IndicatorPoint[]>>
 
+// GET /api/health. `demo` is true when the mounted data is the generator's synthetic market (the backend reads a
+// marker file in the data directory); the frontend only renders it.
+export interface HealthResponse {
+  status: string
+  version: string
+  git_sha: string
+  demo: boolean
+  data: { present: boolean; symbols: Record<string, boolean>; news_events: boolean }
+}
+
 export interface AiStatusResponse {
   available: boolean
 }

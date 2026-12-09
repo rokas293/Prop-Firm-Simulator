@@ -135,6 +135,20 @@ Docker host). The controller has no executors; builds run on one inbound agent. 
 `jenkins/` alone. GitHub Actions stays the merge gate. Start here:
 [`jenkins/README.md`](jenkins/README.md).
 
+## Run the demo
+
+No market data needed. One command, then open http://localhost:8080:
+
+```bash
+docker compose up --build frontend-demo
+```
+
+A one-shot container generates the deterministic synthetic market (`propbt/data/synthetic.py`) into a named volume
+(`demo_data`), the backend mounts it read-only, and the app shows a **Synthetic demo data** badge. The prices are
+generated, not real: nothing you see or fit on them says anything about a real market. Same seed, same bytes, every
+time. `docker compose down -v` removes the demo volumes. The demo and the real-data stack below share a port, so run
+one at a time. The real-data setup is unchanged.
+
 ## Run with Docker
 
 ```bash
@@ -147,7 +161,8 @@ PROPBT_HOST_DATA_DIR=/path/to/data docker compose up   # mount your market data 
 - **No market data in any image.** `.dockerignore` excludes it and the Dockerfiles `COPY` explicit paths only.
   `./data` (or `PROPBT_HOST_DATA_DIR`) is mounted at `/data` **read-only**. Without it the app still starts;
   `GET /api/health` reports `data.present: false`.
-- **Health**: `GET /api/health` returns `status`, `version`, `git_sha` and which data files exist (never the path).
+- **Health**: `GET /api/health` returns `status`, `version`, `git_sha`, which data files exist (never the path) and
+  `demo` (true when the data directory holds the synthetic generator's marker file).
   Compose waits for the backend to be healthy before starting the frontend.
 - **State** lives in the named volumes `bt_sessions` and `runs`; `docker compose down -v` deletes them.
 - **Hardening**: both containers run non-root (backend uid 10001, nginx-unprivileged), `cap_drop: [ALL]`,
@@ -156,7 +171,9 @@ PROPBT_HOST_DATA_DIR=/path/to/data docker compose up   # mount your market data 
   empty data dir, smoke-tests `/api/health` and the SPA through nginx, then
   `scripts/check_image_no_data.py` reads **every layer** of both images and fails on any `.parquet`/`.csv`/`.dbn`.
   Only files under `/opt/venv/lib/python3.11/site-packages/` are exempt (third-party test data), and only up to
-  1 MB each; the scan prints how many it exempted and the largest.
+  1 MB each; the scan prints how many it exempted and the largest. The job also runs the **demo profile**: asserts
+  `/api/health` reports `data.present` and `demo` true, that a bars request for MNQ in the synthetic window returns
+  bars, and that the data volume is read-only.
 - **Not covered**: running with real data inside CI (there is none there), image publishing, TLS, multi-arch.
 
 ## Viz app
