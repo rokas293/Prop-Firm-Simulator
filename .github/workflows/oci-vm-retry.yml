@@ -13,6 +13,7 @@ name: OCI VM retry
 # No `set -x`, no `--debug`. Third-party actions: none (actions/checkout only fetches the one parser script).
 #
 # `schedule` fires only from the default branch, so the 10-minute loop starts when this file is merged to main.
+# (2026-12-09: touched again on main so GitHub registers the schedule; the first merge produced no scheduled run.)
 on:
   schedule:
     - cron: "*/10 * * * *"
