@@ -1,8 +1,8 @@
 """The Jenkins-as-code files (jenkins/, Jenkinsfile, vars/, .devcontainer/, scripts/jenkins-up.sh) are consistent.
 
-Nothing here boots Jenkins (the CI job "Jenkins image" does that); it keeps the files honest between boots: plugins
-pinned, no secret in git, the UI on loopback, the Jenkinsfile running the same selections as .github/workflows/ci.yml.
-No market data needed.
+Nothing here boots Jenkins (the CI job "Jenkins" does that); it keeps the files honest between boots: plugins pinned,
+no secret in git, the UI on loopback, a controller that cannot build, one agent with the toolchain and the socket, the
+Jenkinsfile running the same selections as .github/workflows/ci.yml. No market data needed.
 """
 from __future__ import annotations
 
@@ -19,12 +19,24 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 JENKINS = ROOT / "jenkins"
 JENKINSFILE = ROOT / "Jenkinsfile"
+CONTROLLER_IMAGE = JENKINS / "Dockerfile"
+AGENT_IMAGE = JENKINS / "agent.Dockerfile"
+SECRET_SCRIPT = JENKINS / "init.groovy.d" / "agent-secret.groovy"
+AGENT = "propbt-agent"
+SECRET_DIR = "/var/jenkins_agent_secret"
+SOCKET = "/var/run/docker.sock:/var/run/docker.sock"
+# The only lines the secret scan below may pass over: they name where the agent's secret file is, never a value.
+SECRET_PATH_LINES = {
+    f'JENKINS_SECRET: "@{SECRET_DIR}/secret"',
+    f"- agent_secret:{SECRET_DIR}      # written at start by init.groovy.d/agent-secret.groovy",
+    f"- agent_secret:{SECRET_DIR}:ro",
+}
 LIBRARY = ROOT / "vars" / "pythonTests.groovy"
 REQUIRED_PLUGINS = {
     "configuration-as-code", "job-dsl", "workflow-aggregator", "git", "github", "docker-workflow", "junit", "timestamper",
 }
 TEXT_FILES = [
-    JENKINS / "Dockerfile", JENKINS / "casc.yaml", JENKINS / "docker-compose.yml", JENKINS / "env.example",
+    CONTROLLER_IMAGE, AGENT_IMAGE, SECRET_SCRIPT, JENKINS / "casc.yaml", JENKINS / "docker-compose.yml", JENKINS / "env.example",
     JENKINS / "plugins.txt", JENKINS / "plugins.lock.txt", JENKINSFILE, LIBRARY,
     ROOT / "scripts" / "jenkins-up.sh", ROOT / ".devcontainer" / "devcontainer.json", ROOT / ".devcontainer" / "Dockerfile",
 ]
@@ -59,7 +71,7 @@ def test_the_lock_pins_every_direct_plugin_to_the_same_version():
 def test_no_secret_is_written_in_the_jenkins_files():
     for path in (JENKINS / "casc.yaml", JENKINS / "docker-compose.yml", JENKINS / "env.example"):
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if line.lstrip().startswith("#"):
+            if line.lstrip().startswith("#") or line.strip() in SECRET_PATH_LINES:
                 continue
             m = re.search(r"(?i)(password|token|secret)\w*\s*[:=]\s*(.*)$", line)
             if m:
@@ -83,21 +95,87 @@ def test_casc_reads_the_admin_from_the_environment_and_shuts_anonymous_out():
     assert re.search(r"scm\('H/\d+ \* \* \* \*'\)", script), "the job polls: a Codespace cannot receive webhooks"
 
 
+def _compose() -> dict:
+    return yaml.safe_load((JENKINS / "docker-compose.yml").read_text(encoding="utf-8"))
+
+
 def test_compose_keeps_the_ui_on_loopback_with_a_named_home_volume():
-    compose = yaml.safe_load((JENKINS / "docker-compose.yml").read_text(encoding="utf-8"))
+    compose = _compose()
+    assert set(compose["services"]) == {"jenkins", "agent"}
     svc = compose["services"]["jenkins"]
     assert all(str(p).startswith("127.0.0.1:") for p in svc["ports"]), svc["ports"]
     assert "jenkins_home:/var/jenkins_home" in svc["volumes"] and "jenkins_home" in compose["volumes"]
-    assert "/var/run/docker.sock:/var/run/docker.sock" in svc["volumes"]
-    assert not svc.get("privileged")
     assert "${JENKINS_ADMIN_PASSWORD:?" in svc["environment"]["JENKINS_ADMIN_PASSWORD"]
+    assert not any(s.get("privileged") for s in compose["services"].values())
 
 
-# ---- the image ----------------------------------------------------------------------------------------------------
+def test_only_the_agent_gets_the_docker_socket():
+    services = _compose()["services"]
+    controller, agent = services["jenkins"], services["agent"]
+    assert not any("docker.sock" in str(v) for v in controller["volumes"]) and "group_add" not in controller
+    assert SOCKET in agent["volumes"] and agent["group_add"] == ["${DOCKER_GID:-999}"]
 
-def test_the_image_pins_the_same_toolchain_as_the_project():
-    docker = (JENKINS / "Dockerfile").read_text(encoding="utf-8")
-    assert re.search(r"^FROM jenkins/jenkins:\d+\.\d+\.\d+-lts-jdk21$", docker, re.MULTILINE)
+
+def test_the_agent_dials_in_over_websocket_and_holds_no_admin_secret():
+    compose = _compose()
+    agent = compose["services"]["agent"]
+    env = agent["environment"]
+    assert env["JENKINS_AGENT_NAME"] == AGENT and env["JENKINS_WEB_SOCKET"] == "true"
+    assert env["JENKINS_URL"] == "http://jenkins:8080/"
+    assert not any("ADMIN" in key for key in env) and "env_file" not in agent and "ports" not in agent
+    assert agent["depends_on"]["jenkins"]["condition"] == "service_healthy"
+    # The secret is a file the controller writes: read-only here, and never a value in a committed file or variable.
+    assert env["JENKINS_SECRET"] == f"@{SECRET_DIR}/secret"
+    assert f"agent_secret:{SECRET_DIR}:ro" in agent["volumes"]
+    assert f"agent_secret:{SECRET_DIR}" in compose["services"]["jenkins"]["volumes"]
+    # The workspace is inside the agent, in a named volume (nothing from the host but the socket).
+    assert "agent_work:/home/jenkins/agent" in agent["volumes"]
+    binds = [v for v in agent["volumes"] if str(v).startswith("/")]
+    assert binds == [SOCKET]
+    named = {str(v).split(":")[0] for s in compose["services"].values() for v in s["volumes"] if not str(v).startswith("/")}
+    assert named == set(compose["volumes"]), "--wipe removes declared volumes: every volume must be declared"
+
+
+def test_casc_gives_the_controller_no_executors_and_declares_the_one_agent():
+    casc = yaml.safe_load((JENKINS / "casc.yaml").read_text(encoding="utf-8"))["jenkins"]
+    assert casc["numExecutors"] == 0
+    assert casc["slaveAgentPort"] == -1, "no TCP agent port: agents connect over WebSocket"
+    assert len(casc["nodes"]) == 1
+    node = casc["nodes"][0]["permanent"]
+    assert node["name"] == AGENT and node["labelString"] == "propbt" and node["mode"] == "EXCLUSIVE"
+    assert node["remoteFS"] == "/home/jenkins/agent" and node["numExecutors"] >= 1
+    assert node["launcher"]["inbound"]["webSocket"] is True
+
+
+def test_the_controller_hands_the_agent_its_secret_without_printing_it():
+    script = SECRET_SCRIPT.read_text(encoding="utf-8")
+    assert f"'{AGENT}'" in script and f"'{SECRET_DIR}'" in script and "jnlpMac" in script
+    assert "r--------" in script
+    assert not [line for line in script.splitlines() if "println" in line and "jnlpMac" in line]
+    docker = CONTROLLER_IMAGE.read_text(encoding="utf-8")
+    assert "/usr/share/jenkins/ref/init.groovy.d/agent-secret.groovy.override" in docker
+    for path in (CONTROLLER_IMAGE, AGENT_IMAGE):
+        assert f"install -d -o jenkins -g jenkins -m 0700 {SECRET_DIR}" in path.read_text(encoding="utf-8"), path.name
+
+
+# ---- the images ---------------------------------------------------------------------------------------------------
+
+def _instructions(path: Path) -> str:
+    """The Dockerfile without its comment lines."""
+    return "\n".join(x for x in path.read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith("#"))
+
+
+def test_the_controller_image_is_only_jenkins_and_plugins():
+    docker = _instructions(CONTROLLER_IMAGE)
+    assert re.findall(r"^FROM .*$", docker, re.MULTILINE) == ["FROM jenkins/jenkins:2.580.3-lts-jdk21"]
+    assert "plugins.lock.txt" in docker and "casc.yaml" in docker
+    for tool in ("apt-get", "docker-ce", "docker-buildx", "ghcr.io/astral-sh/uv", "FROM node:", "uv python"):
+        assert tool not in docker, f"the build toolchain belongs in agent.Dockerfile: {tool}"
+
+
+def test_the_agent_image_pins_the_same_toolchain_as_the_project():
+    docker = _instructions(AGENT_IMAGE)
+    assert re.search(r"^FROM jenkins/inbound-agent:\d+\.v[0-9a-f_]+-\d+-jdk21$", docker, re.MULTILINE), "pin an exact tag"
     backend = (ROOT / "docker" / "backend.Dockerfile").read_text(encoding="utf-8")
     uv = re.search(r"ghcr\.io/astral-sh/uv:([\d.]+)", backend).group(1)
     assert f"ghcr.io/astral-sh/uv:{uv} AS uv" in docker
@@ -106,7 +184,9 @@ def test_the_image_pins_the_same_toolchain_as_the_project():
     assert f"uv python install {python}" in docker
     node = (ROOT / ".nvmrc").read_text(encoding="utf-8").strip()
     assert re.search(rf"^FROM node:{node}\.\d+\.\d+-bookworm-slim AS node$", docker, re.MULTILINE)
-    assert "plugins.lock.txt" in docker and "casc.yaml" in docker
+    for package in ("docker-ce-cli", "docker-buildx-plugin", "docker-compose-plugin"):
+        assert package in docker
+    assert docker.rstrip().rfind("USER jenkins") > docker.rfind("USER root"), "the agent does not run as root"
 
 
 def test_the_devcontainer_has_docker_python_311_and_node_22():
@@ -128,6 +208,8 @@ def test_the_devcontainer_has_docker_python_311_and_node_22():
 def test_the_jenkinsfile_has_the_required_options_and_the_stages_in_order():
     text = JENKINSFILE.read_text(encoding="utf-8")
     assert text.lstrip().startswith("//") and "@Library('propbt-lib') _" in text
+    # One agent for the whole pipeline, by the label casc.yaml gives it; no stage escapes to "any" node.
+    assert re.findall(r"^\s*agent\b.*$", text, re.MULTILINE) == ["    agent { label 'propbt' }"]
     for option in ("timeout(", "buildDiscarder(", "timestamps()", "disableConcurrentBuilds()"):
         assert option in text, option
     names = re.findall(r"^\s*stage\('([^']+)'\)", text, re.MULTILINE)

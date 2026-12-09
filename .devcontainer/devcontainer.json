@@ -11,7 +11,7 @@
     "ghcr.io/devcontainers/features/node:1": { "version": "22" }
   },
   "hostRequirements": { "cpus": 2, "memory": "8gb", "storage": "15gb" },
-  // The same uv as docker/backend.Dockerfile and jenkins/Dockerfile.
+  // The same uv as docker/backend.Dockerfile and jenkins/agent.Dockerfile.
   "postCreateCommand": "pip install --user uv==0.13.10",
   // Jenkins UI. The forwarded port stays PRIVATE (the default): it is the only thing between the internet and a
   // Jenkins that can start containers on this machine.

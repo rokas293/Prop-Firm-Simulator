@@ -96,9 +96,11 @@ jobs:
           path: junit/*.xml
           if-no-files-found: error
 
-  # Jenkins as code (jenkins/, Jenkinsfile, vars/): the image builds, JCasC creates the job and the shared library,
-  # a wiped JENKINS_HOME comes back from casc.yaml alone, the Jenkinsfile validates, and one full build of this branch
-  # is green. NOT a required check: it re-runs the whole suite inside Jenkins, and GitHub Actions stays the merge gate.
+  # Jenkins as code (jenkins/, Jenkinsfile, vars/), started the way a person starts it (scripts/jenkins-up.sh): both
+  # images build, JCasC creates the job, the shared library and the agent node, the controller has 0 executors and none
+  # of the toolchain, the agent connects, a wiped Jenkins comes back from the repository alone, the Jenkinsfile
+  # validates, and one full build of this branch is green on the agent.
+  # NOT a required check: it re-runs the whole suite inside Jenkins, and GitHub Actions stays the merge gate.
   jenkins:
     name: Jenkins (image, JCasC boot, full build)
     runs-on: ubuntu-latest
@@ -111,37 +113,48 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Throwaway admin secret and the Docker socket's group
+      - name: Throwaway admin secret
         run: |
           pw="$(openssl rand -hex 16)"
           echo "::add-mask::$pw"
           echo "JENKINS_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
-          echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
 
-      - name: Build the Jenkins image
-        run: docker compose -f jenkins/docker-compose.yml build
+      - name: Build and start Jenkins (one command)
+        run: scripts/jenkins-up.sh
 
-      - name: Start Jenkins
-        run: docker compose -f jenkins/docker-compose.yml up -d --wait --wait-timeout 300
-
-      - name: Toolchain inside the controller (docker reaches the host daemon)
+      - name: The toolchain is on the agent (docker reaches the host daemon)
         run: |
-          docker compose -f jenkins/docker-compose.yml exec -T jenkins sh -c             'uv --version && node --version && npm --version && git --version && docker --version && docker compose version && docker buildx version && docker ps >/dev/null && uv python find 3.11'
+          docker compose -f jenkins/docker-compose.yml exec -T agent sh -ec '
+            uv --version; node --version; npm --version; git --version
+            docker --version; docker compose version; docker buildx version; docker ps >/dev/null
+            uv python find 3.11'
 
-      - name: Job and shared library exist (from casc.yaml alone)
+      - name: The controller has no toolchain and no Docker socket
+        run: |
+          docker compose -f jenkins/docker-compose.yml exec -T jenkins sh -ec '
+            if [ -e /var/run/docker.sock ]; then echo "the controller can see the Docker socket"; exit 1; fi
+            for tool in docker uv node npm; do
+              if command -v "$tool" >/dev/null; then echo "the controller has $tool"; exit 1; fi
+            done
+            git --version'
+
+      - name: 0 controller executors, agent online, job and shared library (from jenkins/ alone)
         run: python3 scripts/jenkins_check.py config
 
       - name: The Jenkinsfile validates
         run: python3 scripts/jenkins_check.py lint
 
-      - name: Wipe JENKINS_HOME and start again
+      - name: Wipe every volume and start again; job, library and agent reappear
         run: |
-          docker compose -f jenkins/docker-compose.yml down --volumes
-          ! docker volume ls -q | grep -q jenkins_home   # really gone
-          docker compose -f jenkins/docker-compose.yml up -d --wait --wait-timeout 300
+          volumes() { docker volume ls -q --filter label=com.docker.compose.project=propbt-jenkins; }
+          test -n "$(volumes)"                       # the filter does see them
+          scripts/jenkins-up.sh --wipe
+          left="$(volumes)"
+          if [ -n "$left" ]; then echo "volumes survived the wipe: $left"; exit 1; fi
+          scripts/jenkins-up.sh
           python3 scripts/jenkins_check.py config
 
-      - name: One full build of this branch
+      - name: One full build of this branch, on the agent
         run: python3 scripts/jenkins_check.py build
 
       - name: Upload the build log
@@ -152,13 +165,13 @@ jobs:
           path: jenkins-build.log
           if-no-files-found: ignore
 
-      - name: Controller log (on failure)
+      - name: Controller and agent logs (on failure)
         if: ${{ failure() }}
         run: docker compose -f jenkins/docker-compose.yml logs --no-color --tail 300
 
       - name: Tear down
         if: ${{ always() }}
-        run: docker compose -f jenkins/docker-compose.yml down --volumes
+        run: scripts/jenkins-up.sh --wipe
 
   # The Codespace definition (.devcontainer/) must keep building: the base image's Yarn apt source once broke it.
   # Builds the dev container (Dockerfile + docker-in-docker + node features) and runs two commands inside it.

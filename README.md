@@ -129,9 +129,10 @@ git config core.hooksPath scripts/hooks      # undo: git config --unset core.hoo
 
 ## Jenkins
 
-`Jenkinsfile`, `vars/` (shared library), `jenkins/` (image, JCasC, compose) and `.devcontainer/` define a self-hosted
-Jenkins that mirrors the CI above: `scripts/jenkins-up.sh` builds and starts it (Codespace or any Docker host), and a
-wiped Jenkins comes back from `jenkins/casc.yaml` alone. GitHub Actions stays the merge gate. Start here:
+`Jenkinsfile`, `vars/` (shared library), `jenkins/` (controller and agent images, JCasC, compose) and `.devcontainer/`
+define a self-hosted Jenkins that mirrors the CI above: `scripts/jenkins-up.sh` builds and starts it (Codespace or any
+Docker host). The controller has no executors; builds run on one inbound agent. A wiped Jenkins comes back from
+`jenkins/` alone. GitHub Actions stays the merge gate. Start here:
 [`jenkins/README.md`](jenkins/README.md).
 
 ## Run with Docker
