@@ -186,12 +186,15 @@ jobs:
           echo "::add-mask::$job_id"
           echo "Apply job created; waiting for it (up to 10 minutes)."
 
-          oci resource-manager job get --job-id "$job_id" --wait-for-state SUCCEEDED --wait-for-state FAILED --wait-for-state CANCELED --max-wait-seconds 600 --wait-interval-seconds 15 > "$work/job.json" 2> "$work/err.txt" || true
-          # If the wait timed out or errored, read the state once more by hand.
-          if ! jq -e '.data."lifecycle-state"' "$work/job.json" > /dev/null 2>&1; then
-            oci resource-manager job get --job-id "$job_id" > "$work/job.json" 2> "$work/err.txt" || true
-          fi
-          state="$(jq -r '.data."lifecycle-state" // "UNKNOWN"' "$work/job.json" 2> /dev/null || echo UNKNOWN)"
+          # Our own poll (every 15 s, 10 min at most): a transient read error just means "ask again".
+          state=UNKNOWN
+          for _ in $(seq 1 40); do
+            if oci resource-manager job get --job-id "$job_id" > "$work/job.json" 2> "$work/err.txt"; then
+              state="$(jq -r '.data."lifecycle-state" // "UNKNOWN"' "$work/job.json" 2> /dev/null || echo UNKNOWN)"
+              case "$state" in SUCCEEDED|FAILED|CANCELED) break ;; esac
+            fi
+            sleep 15
+          done
 
           case "$state" in
             SUCCEEDED)
