@@ -4,7 +4,7 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 
 ## [Unreleased]
 
-## [0.2.0] - TBD (the date is the day the tag is cut) - Containers, Jenkins as code, demo mode
+## [0.2.0] - 2026-12-09 - Containers, Jenkins as code, demo mode
 
 The platform now runs from two small images, tests the important `needs_data` checks in CI without licensed data,
 rebuilds its own Jenkins from the repo, and starts on generated data with one command. Not deployed anywhere yet.
