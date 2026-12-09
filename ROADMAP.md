@@ -68,17 +68,22 @@ Only add a CV line once the release is done.
 - **Done when:** a broken test blocks a PR; no market data anywhere in CI. **Done, v0.1.0 (2026-11-30):** PR #22 broke one engine test on purpose, CI went red and GitHub refused the merge.
 - **Skill:** CI, test strategy under licensed-data constraints.
 
-### v0.2 — Containers, Jenkins, private deploy (weeks 3–5)
-- [ ] Python type checking in CI (mypy or pyright), baselined like ruff.
+### v0.2 — Containers, Jenkins as code, demo mode (weeks 3–5)
 - [x] Multi-stage Dockerfiles, `.dockerignore`, Compose, `/api/health` with version + data status, data mounted read-only.
 - [x] Synthetic market fixture: runs golden/causality/parity tests in CI (`propbt/data/synthetic.py`, `tests/synthetic/`).
-- [ ] Synthetic market as a demo mode (the app on generated data, no licensed files).
-- [ ] Jenkins in Docker on a cloud VM: declarative Jenkinsfile, shared-library step, JCasC. (As code, in the repo: done, `jenkins/`, with builds on a separate inbound agent; build #1 green in a Codespace on the earlier single-container setup. The agent setup and the wipe and rebuild from JCasC are so far proven only in the CI Jenkins job, see `jenkins/README.md`; the Oracle ARM VM is pending.)
-- [ ] Deploy to the VM, reachable only by me (e.g. Tailscale).
-- **Done when:** push → Jenkins builds, tests, tags and deploys; a wiped Jenkins comes back from JCasC alone.
-- **Skill:** Docker, Jenkins/Groovy, JCasC, deployment.
+- [x] Synthetic market as a demo mode (the app on generated data, no licensed files): `docker compose up --build frontend-demo`, `demo: true` in `/api/health`, a badge in the UI, run in CI.
+- [x] Jenkins as code, in the repo: declarative Jenkinsfile, shared-library step, JCasC, builds on a separate inbound agent (`jenkins/`, `.devcontainer/`). Proven in the CI Jenkins job (boot from JCasC, wipe and boot again, one full build on the agent); build #1 was green in a Codespace on the earlier single-container setup.
+- **Done (v0.2.0):** images, compose, health, a synthetic market in CI, Jenkins that comes back from JCasC alone (in CI's Jenkins job, not yet on a VM), demo mode. **Moved to v0.3:** the cloud VM, deploy, Python type checking.
+- **Skill:** Docker, Jenkins/Groovy, JCasC.
 
-### v0.3 — TradingView bridge (weeks 6–8)
+### v0.3 — Deploy + TradingView bridge (weeks 6–8)
+Moved from v0.2:
+- [ ] Jenkins on a cloud VM (the Oracle ARM VM, pending): the same `jenkins/` setup, wiped and rebuilt from JCasC there, and the agent socket question (the agent has the Docker socket; see `jenkins/README.md`) settled for a machine that is on a network.
+- [ ] Deploy to the VM, reachable only by me (e.g. Tailscale); push → Jenkins builds, tests, tags and deploys.
+- [ ] Python type checking in CI (mypy or pyright), baselined like ruff.
+- [ ] Dependency upgrade (pandas 3 / numpy 2.4) proven by CI.
+
+TradingView bridge:
 - [ ] Import a Strategy Tester trade list (CSV/XLSX).
 - [ ] Re-simulate those trades on Databento bars under Topstep rules; flag differences from TradingView's P&L (fill optimism).
 - [ ] One-click report: pass rate vs random entries, by year, by sizing.
