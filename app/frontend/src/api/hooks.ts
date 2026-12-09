@@ -213,6 +213,11 @@ export function useIndicators(
 // button up front instead of only finding out on click. A long staleTime
 // is fine: this only flips when the backend's ANTHROPIC_API_KEY changes,
 // which never happens mid-session.
+// Which data is mounted is fixed for the life of the backend process, so one fetch per page load is enough.
+export function useHealth() {
+  return useQuery({ queryKey: ['health'], queryFn: api.getHealth, staleTime: Infinity, retry: false })
+}
+
 export function useAiStatus() {
   return useQuery({ queryKey: ['ai-status'], queryFn: api.getAiStatus, staleTime: 5 * 60 * 1000 })
 }

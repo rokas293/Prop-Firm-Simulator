@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -45,6 +46,9 @@ import pandas as pd
 
 GENERATOR_VERSION = 1
 DEFAULT_SEED = 20230307
+# Written last into every directory this module fills. The backend reads its mere presence (and nothing else) to
+# tell synthetic data from licensed data, so a deployment flag can never mislabel which one is mounted.
+SYNTHETIC_MARKER = ".synthetic_market.json"
 NY = ZoneInfo("America/New_York")
 
 MINUTES_PER_SESSION = 23 * 60            # 18:00 ET -> 17:00 ET
@@ -490,7 +494,18 @@ def write_data_dir(directory: Path | str, spec: SyntheticSpec | None = None) -> 
         df.to_parquet(paths[symbol])
     news_path = out / "news_events.csv"
     news_events(spec).to_csv(news_path, index=False, lineterminator="\n")
+    # No timestamp, no path: the directory stays a pure function of the spec. Last, so a half-written dir is unmarked.
+    marker = {"generator_version": GENERATOR_VERSION, "seed": spec.seed, "symbols": list(spec.symbols)}
+    (out / SYNTHETIC_MARKER).write_bytes((json.dumps(marker, indent=2) + "\n").encode("utf-8"))   # LF on every OS
     return WrittenData(out, paths, news_path)
+
+
+def is_synthetic_dir(directory: Path | str) -> bool:
+    """True iff `directory` holds the marker `write_data_dir` leaves. Existence check only; never raises."""
+    try:
+        return (Path(directory) / SYNTHETIC_MARKER).is_file()
+    except OSError:
+        return False
 
 
 def main(argv: list[str] | None = None) -> int:

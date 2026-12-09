@@ -1,4 +1,4 @@
-"""`/api/health`: liveness plus build identity plus whether market data is mounted.
+"""`/api/health`: liveness plus build identity plus whether market data is mounted and whether it is the synthetic demo market.
 
 Existence checks only: no data file is opened and nothing here raises. No data is a normal state (the
 container image ships without any), so it is reported as `data.present: false`, never as an error.
@@ -11,6 +11,7 @@ from importlib import metadata
 
 from app.backend.services import news_service
 from propbt.config import data_dir, load_data_paths
+from propbt.data.synthetic import is_synthetic_dir
 
 UNKNOWN = "unknown"
 SYMBOLS = ("MNQ", "MES", "ZN")
@@ -60,5 +61,13 @@ def _is_dir(path) -> bool:
         return False
 
 
+def is_demo() -> bool:
+    """True when the mounted data is the generator's synthetic market, read from its marker file (never from config)."""
+    try:
+        return is_synthetic_dir(data_dir())
+    except Exception:  # noqa: BLE001 - health must never fail on a broken config
+        return False
+
+
 def health() -> dict:
-    return {"status": "ok", "version": app_version(), "git_sha": git_sha(), "data": data_status()}
+    return {"status": "ok", "version": app_version(), "git_sha": git_sha(), "demo": is_demo(), "data": data_status()}

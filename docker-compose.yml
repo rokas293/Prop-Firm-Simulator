@@ -1,5 +1,7 @@
 # propbt viz: backend (FastAPI) + frontend (nginx). `docker compose up --build`, then http://localhost:8080
 # Market data is never baked into an image: mount it read-only with PROPBT_HOST_DATA_DIR (default ./data).
+# Demo (no licensed data needed): `docker compose up --build frontend-demo` generates a synthetic market into a named
+# volume and serves it; the real-data services above stay the default. Run one stack or the other, not both.
 name: propbt
 
 services:
@@ -52,6 +54,80 @@ services:
     cap_drop:
       - ALL
 
+  # ---- demo profile: synthetic data in a named volume, never in an image -------------------------------------
+  # Naming a profiled service on the command line enables its profile, so `up frontend-demo` starts exactly these three.
+  demo-init:
+    profiles: ["demo"]
+    image: propbt-backend:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-unknown}
+        GIT_SHA: ${GIT_SHA:-unknown}
+    command: ["python", "-m", "propbt.data.synthetic", "--out", "/data"]   # deterministic, so re-running is harmless
+    volumes:
+      - demo_data:/data
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  backend-demo:
+    profiles: ["demo"]
+    image: propbt-backend:${TAG:-dev}
+    environment:
+      PROPBT_DATA_DIR: /data
+    volumes:
+      - demo_data:/data:ro
+      - demo_sessions:/app/bt_sessions
+      - demo_runs:/app/runs
+    depends_on:
+      demo-init:
+        condition: service_completed_successfully
+    networks:
+      default:
+        aliases:
+          - backend   # nginx.conf proxies to `backend:8000`; the real backend is not running in demo mode
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  frontend-demo:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    image: propbt-frontend:${TAG:-dev}
+    ports:
+      - "127.0.0.1:${PROPBT_PORT:-8080}:8080"   # loopback only
+    depends_on:
+      backend-demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
 volumes:
   bt_sessions:
   runs:
+  demo_data:
+  demo_sessions:
+  demo_runs:

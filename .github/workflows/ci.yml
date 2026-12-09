@@ -329,6 +329,40 @@ jobs:
           test -z "$(docker compose exec -T backend ls -A /data)"
           echo "smoke ok"
 
+      # The demo profile: a one-shot init container writes the synthetic market into a named volume, the backend
+      # mounts it read-only, and the app reports demo: true. The data exists only in that volume, never in an image,
+      # so the layer scan below still passes on the same images.
+      - name: Demo profile (synthetic data in a volume)
+        run: |
+          docker compose down -v
+          docker compose up -d --no-build --wait --wait-timeout 240 frontend-demo
+          base="http://127.0.0.1:${PROPBT_PORT}"
+          curl -fsS "$base/api/health" | tee demo-health.json
+          echo
+          python3 - <<'PY'
+          import json
+          body = json.load(open("demo-health.json"))
+          assert body["status"] == "ok", body
+          assert body["demo"] is True, body
+          assert body["data"]["present"] is True, body
+          assert all(body["data"]["symbols"].values()), body
+          assert body["data"]["news_events"] is True, body
+          print("demo health ok")
+          PY
+          # MNQ, Monday 2025-03-10 14:30-15:30 UTC (10:30 ET, regular hours), inside the generator's 2025-03 block.
+          curl -fsS "$base/api/bars?instrument=MNQ&tf=1min&from=1741617000&to=1741620600" | tee demo-bars.json | head -c 300
+          echo
+          python3 - <<'PY'
+          import json
+          bars = json.load(open("demo-bars.json"))
+          assert isinstance(bars, list) and len(bars) >= 30, f"expected about 60 one-minute bars, got {len(bars)}"
+          print("demo bars ok:", len(bars))
+          PY
+          test "$(docker compose exec -T backend-demo id -u)" = "10001"
+          if docker compose exec -T backend-demo touch /data/should-not-write; then echo "demo data volume is writable"; exit 1; fi
+          docker compose down -v
+          echo "demo ok"
+
       # Every layer of both images, not just the final filesystem: a data file a later layer deleted still counts.
       - name: Layer scan (no market data in any layer)
         run: |
@@ -373,8 +407,8 @@ jobs:
 
       - name: Compose logs (on failure)
         if: ${{ failure() }}
-        run: docker compose logs --no-color --tail 200
+        run: docker compose --profile demo logs --no-color --tail 200
 
       - name: Tear down
         if: ${{ always() }}
-        run: docker compose down -v
+        run: docker compose --profile demo down -v
