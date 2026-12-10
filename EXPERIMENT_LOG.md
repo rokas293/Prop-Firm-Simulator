@@ -35,6 +35,14 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 - **E2's frozen root paths no longer apply (2026-11-30).** After E2 closed, the market data moved from the project root to the git-ignored `data/` folder (`PROPBT_DATA_DIR`), and `propbt/config`, `propbt/data` and `propbt/research/pass_lab/freeze.py` changed with it. So the hashes and root file paths in `docs/experiments/E2_inputs.json` and `E2_prereg.md` describe the E2 checkout (`02e0550`), not the current tree, and the live "repo matches the manifest" test was removed. Those files are history and are not edited.
 - **E2 stays a data version 1 result (decided 2026-12-10, #47).** Today's data (version 1) holds each MNQ/MES contract until it expires, so expiry-week bars are thin and expiry Friday has no New York session; 7.2% (MNQ) and 7.3% (MES) of the in-sample signals fall in expiry weeks. E2 will not be re-run on the planned volume-rolled version 2, and the effect on its pass rates was not measured.
 
+## Data version 2 re-run (#47) — logged 2026-12-10, before any version 2 result
+
+- **One change: the bars.** Data version 2 (MNQ/MES rolled by volume, `docs/data/DATA_V2_CHECK.md`) against version 1. No strategy, config or rule changes.
+- **Re-run, in-sample only, both versions side by side:** A1 (the logged rule, and the TradingView-aligned timing); the R2 strategy and session-open configs (one backtest with the Combine rules and one that cannot end, the 90-day attempts, the sampled 365-day MNQ attempts, the walk-forward's in-sample grid). Out of sample and the lockbox are not run.
+- **Expectation:** numbers move only through the 13 in-sample expiry weeks (thin expiring contract before, no New York session on expiry Friday).
+- **Fixed in advance:** A1's kill stands whatever version 2 shows, and nothing is tuned or revived from this comparison.
+- **E2 is not re-run** (decided earlier). Version 2 does not become the default with this.
+
 ## Data disclosures
 
 - **2026-12-10, #47: volume figures from out-of-sample and lockbox dates were seen** while data version 2 was being planned and checked (Claude, in a session with the owner).
