@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Sequence
 import pandas as pd
 
 from propbt.config import SessionsConfig, load_sessions
+from propbt.data import versions
 from propbt.data.loader import _path_for, validate_schema
 from propbt.data.sessions import add_trading_day, session_anchor_utc
 
@@ -34,10 +35,12 @@ def in_sample_cut(sessions_config: Optional[SessionsConfig] = None) -> pd.Timest
     return session_anchor_utc(OOS_FIRST_TRADING_DAY, "globex_reopen", sessions)
 
 
-def load_in_sample(symbol: str, data_paths: Optional[Dict[str, Path]] = None) -> pd.DataFrame:
+def load_in_sample(
+    symbol: str, data_paths: Optional[Dict[str, Path]] = None, data_version: int = 1,
+) -> pd.DataFrame:
     """One symbol's in-sample 1-minute bars. Rows at or after the cut are filtered at the parquet
     read, so they are never handed to any E2 code."""
-    path = _path_for(symbol, data_paths)
+    path = _path_for(symbol, data_paths if data_paths is not None else versions.data_paths(data_version))
     if not path.exists():
         raise FileNotFoundError(f"No data file for {symbol!r} at {path}")
     df = pd.read_parquet(path, filters=[("ts_event", "<", in_sample_cut())])

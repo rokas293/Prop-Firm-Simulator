@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useRun, useTrades } from '../api/hooks'
 import type { TradeRecord } from '../api/types'
+import { exitTypeLabel } from '../chart/rollRule'
 import { EXIT_TYPE_OPTIONS, SIDE_OPTIONS, filtersToParams, useTradeStore, type ResultFilter } from '../state/tradeStore'
 import { useChartViewStore } from '../state/chartViewStore'
 import { useUiStore } from '../state/uiStore'
@@ -359,7 +360,7 @@ export default function TradeListPanel() {
               <option value="">All</option>
               {EXIT_TYPE_OPTIONS.map((v) => (
                 <option key={v} value={v}>
-                  {v}
+                  {exitTypeLabel(v)}
                 </option>
               ))}
             </select>
@@ -513,7 +514,7 @@ export default function TradeListPanel() {
                   <div className="num truncate px-2 text-text">{t.size_contracts}</div>
                   <div className="num truncate px-2 text-text">{fmtPrice(t.entry_price, t.instrument)}</div>
                   <div className="num truncate px-2 text-text">{fmtPrice(t.exit_price, t.instrument)}</div>
-                  <div className="truncate px-2 text-text">{t.exit_type}</div>
+                  <div className="truncate px-2 text-text">{exitTypeLabel(t.exit_type)}</div>
                   <div className={`num truncate px-2 ${t.pnl_usd >= 0 ? 'text-positive-fg' : 'text-negative-fg'}`}>
                     {fmtUsd(t.pnl_usd)}
                   </div>

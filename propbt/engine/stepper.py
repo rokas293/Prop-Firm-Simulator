@@ -35,6 +35,7 @@ from typing import Dict, List, Optional, Sequence
 import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
+from propbt.data.rolls import RollSchedule, RollSwitch
 from propbt.data.sessions import tag_sessions
 from propbt.engine.broker import Broker, Rejection
 from propbt.engine.convention import V3, EngineConvention
@@ -108,6 +109,7 @@ class EngineStepper:
         overlay: Optional[AccountOverlay] = None,
         prop_rules: Optional[PropRulesTracker] = None,
         convention: EngineConvention = V3,
+        roll_schedule: Optional[RollSchedule] = None,
     ):
         self.symbol = symbol
         self.convention = convention
@@ -125,6 +127,10 @@ class EngineStepper:
         self._next_close: Optional[pd.Timestamp] = None   # the close the position must be flat by
         self._close_ready = False
         self._prev_bar: Optional[Bar] = None
+        # Data version 2 only (None = every run on version 1): the contract switches nothing is held across.
+        self.roll_schedule = roll_schedule
+        self._roll: Optional[RollSwitch] = None
+        self._roll_ready = False
 
         self.broker = Broker(
             contracts=contracts,
@@ -251,6 +257,21 @@ class EngineStepper:
                         bar_fills.append(f)
                 self._next_close = next_close_after(holding, self._next_close)
 
+        # 0b. (data version 2 only) this bar is on the new contract: anything still held was last priced on
+        # the old one, and a working order's levels are the old contract's prices.
+        schedule = self.roll_schedule
+        if schedule is not None:
+            if not self._roll_ready:
+                self._roll = schedule.next_after(ts)
+                self._roll_ready = True
+            while self._roll is not None and ts >= self._roll.open_at:
+                if self._prev_bar is not None:
+                    for f in broker.flatten(self._prev_bar, FillType.CLOSED_FOR_ROLL):
+                        portfolio.apply_fill(f)
+                        bar_fills.append(f)
+                broker.cancel_pending(symbol)
+                self._roll = schedule.next_after(self._roll.open_at)
+
         # 1. fills for decisions made on earlier bars, using only bar i's OHLC
         worst_point = self.convention.worst_point
         start_positions = dict(broker.open_positions) if worst_point else None
@@ -317,6 +338,12 @@ class EngineStepper:
                     portfolio.apply_fill(f)
                     bar_fills.append(f)
                 self._next_close = next_close_after(holding, self._next_close)
+
+        # 3c. (data version 2 only) the last session on the old contract ends with this bar: flat at its close.
+        if self._roll is not None and ts + _ONE_BAR >= self._roll.close_at:
+            for f in broker.flatten(bar, FillType.CLOSED_FOR_ROLL):
+                portfolio.apply_fill(f)
+                bar_fills.append(f)
 
         # 4. strategy sees bar i (and everything before it) only
         orders: List[Order] = []

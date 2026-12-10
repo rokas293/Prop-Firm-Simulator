@@ -13,6 +13,7 @@ export interface BarsWorkerParams {
   from: number
   to: number
   max_points: number
+  data_version: number
 }
 
 let worker: Worker | null = null

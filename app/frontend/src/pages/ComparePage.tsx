@@ -1,5 +1,6 @@
 import ConventionNotice from '../components/ConventionNotice'
 import { mixedConventionNotice } from '../analytics/engineConvention'
+import { mixedDataNotice } from '../analytics/dataVersion'
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useEquity, useRun, useStats, type StatsScope } from '../api/hooks'
@@ -110,6 +111,7 @@ export default function ComparePage() {
         <ConventionNotice
           message={mixedConventionNotice([runA?.engine_convention, runB?.engine_convention], 'These two runs')}
         />
+        {runA && runB && <ConventionNotice title="Data versions differ. " message={mixedDataNotice([runA.data_version, runB.data_version], 'These two runs')} />}
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-4 text-sm">

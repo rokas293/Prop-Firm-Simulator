@@ -1,5 +1,6 @@
 import ConventionNotice from '../components/ConventionNotice'
 import { conventionLabel, conventionOf, mixedConventionNotice } from '../analytics/engineConvention'
+import { mixedDataNotice } from '../analytics/dataVersion'
 import { useState } from 'react'
 import { usePrefetchRun, useRuns } from '../api/hooks'
 import { useUiStore } from '../state/uiStore'
@@ -87,6 +88,7 @@ export default function RunsListPage() {
         )}
       </div>
       <ConventionNotice message={mixedConventionNotice(runs.map((r) => r.engine_convention), 'The runs listed here')} />
+      <ConventionNotice title="Data versions differ. " message={mixedDataNotice(runs.map((r) => r.data_version), 'The runs listed here')} />
       <table className="mt-3 w-full border-collapse text-xs">
         <thead>
           <tr className="h-8 border-b border-border text-left">

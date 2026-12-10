@@ -68,19 +68,19 @@ class _Bars:
         self.close = frame["close"].to_numpy(dtype=float)
 
 
-_BARS_CACHE: Dict[str, Tuple[int, _Bars]] = {}
+_BARS_CACHE: Dict[Tuple[str, int], Tuple[int, _Bars]] = {}
 
 
-def _bars(symbol: str) -> Optional[_Bars]:
+def _bars(symbol: str, data_version: int) -> Optional[_Bars]:
     try:
-        frame = bar_service.raw_bars(symbol)
+        frame = bar_service.raw_bars(symbol, data_version)
     except Exception:  # noqa: BLE001 -- an instrument with no data: marked from the journal's MAE
         return None
-    hit = _BARS_CACHE.get(symbol)
+    hit = _BARS_CACHE.get((symbol, data_version))
     if hit is not None and hit[0] == id(frame):
         return hit[1]
     b = _Bars(frame)
-    _BARS_CACHE[symbol] = (id(frame), b)
+    _BARS_CACHE[(symbol, data_version)] = (id(frame), b)
     return b
 
 
@@ -91,7 +91,10 @@ def _unix_ns(t: int) -> int:
 class ManualBook:
     """The session's manual trades and open positions, as an `AccountOverlay`."""
 
-    def __init__(self, contracts: Dict[str, ContractSpec], primary: str, micro_weight: float = 1.0):
+    def __init__(
+        self, contracts: Dict[str, ContractSpec], primary: str, micro_weight: float = 1.0, *, data_version: int,
+    ):
+        self._data_version = data_version        # the session's bars
         self._specs = contracts
         self._primary = primary
         self._micro_weight = micro_weight       # what a micro counts for against the cap (1.0 = a plain count)
@@ -176,7 +179,7 @@ class ManualBook:
 
     def _extremes(self, x: _Trade, t: int, n: int, point_value: float) -> Tuple[float, float]:
         """(worst, best) open P&L of one alive position over the bar that opens at `t`."""
-        bars = _bars(x.instrument)
+        bars = _bars(x.instrument, self._data_version)
         if bars is None:                               # nothing to mark against: the journal's own MAE
             return -x.mae_points * point_value * n, 0.0
         j = int(np.searchsorted(bars.ns, t, side="right")) - 1
@@ -203,7 +206,7 @@ class ManualBook:
             if x.entry_ns >= u:
                 continue
             last = x.end_ns if x.end_ns is not None else u
-            bars = _bars(x.instrument)
+            bars = _bars(x.instrument, self._data_version)
             if bars is not None:
                 lo = int(np.searchsorted(bars.ns, x.entry_ns, side="right"))
                 hi = int(np.searchsorted(bars.ns, min(last, u - 1), side="right"))

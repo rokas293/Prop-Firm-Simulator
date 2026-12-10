@@ -493,7 +493,7 @@ def test_the_progress_hook_changes_no_result(api, mnq, compare_session):
 
 def test_the_window_cap_is_about_two_years(monkeypatch):
     base = 1_600_000_000
-    monkeypatch.setattr(compare_service.bar_service, "last_bar_time_at_or_before", lambda sym, t: int(t))
+    monkeypatch.setattr(compare_service.bar_service, "last_bar_time_at_or_before", lambda sym, t, data_version: int(t))
     data = {"cursor_time": base + 800 * 86400, "start_time": base}
 
     def req(days):

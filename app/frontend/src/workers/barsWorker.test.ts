@@ -33,7 +33,7 @@ const REQUEST: BarsRequestMessage = {
   tf: '1min',
   from: 1000,
   to: 2000,
-  max_points: 5000,
+  max_points: 5000, data_version: 1,
 }
 
 function lastPostedMessage(): BarsResponseMessage {

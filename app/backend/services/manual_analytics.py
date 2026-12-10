@@ -246,11 +246,13 @@ def _units(rows: List) -> List[List[int]]:
     return units
 
 
-def _minute_marks(instrument: str, start: pd.Timestamp, end: pd.Timestamp) -> Optional[pd.DataFrame]:
+def _minute_marks(
+    instrument: str, start: pd.Timestamp, end: pd.Timestamp, data_version: int,
+) -> Optional[pd.DataFrame]:
     """The instrument's 1m bars over [start, end] (high / low / close), or None
     when there is no data to mark against."""
     try:
-        raw = bar_service._load_raw(instrument)
+        raw = bar_service._load_raw(instrument, data_version)
     except bar_service.UnknownInstrument:
         return None
     return raw.loc[start:end, ["high", "low", "close"]]
@@ -261,6 +263,8 @@ def replay_prop_rules(
     instrument: str,
     cfg: PropRulesConfig,
     mark: Optional[Tuple[pd.Timestamp, float]] = None,
+    *,
+    data_version: int,
 ) -> PropReplay:
     """Feeds a session's manual trades through the SAME PropRulesTracker the
     automated backtest uses (propbt/engine/prop_rules.py) -- no rule is
@@ -342,7 +346,8 @@ def replay_prop_rules(
     rows = list(df.itertuples(index=False))
     for unit in _units(rows):
         if len(unit) > 1:
-            balance, resolved_by = _replay_overlap([(i, rows[i]) for i in unit], spec_of, cfg, balance, observe, sessions_cfg)
+            balance, resolved_by = _replay_overlap(
+                [(i, rows[i]) for i in unit], spec_of, cfg, balance, observe, sessions_cfg, data_version)
             if resolved_by is not None:
                 i, t, ts = resolved_by
                 last = replay.samples[-1]
@@ -427,6 +432,8 @@ def replay_prop_rules_per_bar(
     bot_rows: List[Tuple[int, float, float, str]],
     bot_balance: float,
     mark: Optional[Tuple[pd.Timestamp, float]] = None,
+    *,
+    data_version: int,
 ) -> PropReplay:
     """The verdict of a session with an Autopilot run on it (G10): ONE account walked bar
     by bar through the SAME PropRulesTracker, per source.
@@ -480,7 +487,7 @@ def replay_prop_rules_per_bar(
             "t": t, "spec": specs[sym], "legs": legs, "sign": 1 if t.side == "long" else -1,
             "entry": t.entry_time, "end": end, "size": int(t.size_contracts),
             "entry_price": float(t.entry_price), "mark": float(t.entry_price),
-            "bars": _minute_marks(sym, t.entry_time, end),
+            "bars": _minute_marks(sym, t.entry_time, end, data_version),
         })
 
     bot_by_ts = {pd.Timestamp(r[0], unit="s", tz="UTC"): r for r in bot_rows}
@@ -672,7 +679,7 @@ def replay_prop_rules_coupled(
     return replay
 
 
-def _replay_overlap(members, spec_of, cfg, balance, observe, sessions_cfg):
+def _replay_overlap(members, spec_of, cfg, balance, observe, sessions_cfg, data_version: int):
     """Walks trades in different instruments that were open at the same time, one
     1m bar at a time, as ONE account. `members` is [(position in the frame, trade)].
 
@@ -704,7 +711,7 @@ def _replay_overlap(members, spec_of, cfg, balance, observe, sessions_cfg):
     for x in infos:
         sym = getattr(x["t"], "instrument", None)
         if sym not in by_symbol:
-            by_symbol[sym] = _minute_marks(sym, start, end)
+            by_symbol[sym] = _minute_marks(sym, start, end, data_version)
         x["bars"] = by_symbol[sym]
 
     grid = {x["entry"] for x in infos} | {l.ts for x in infos for l in x["legs"]}
@@ -813,13 +820,14 @@ def replay_for_session(session: models.BacktestSessionDetail, df: pd.DataFrame, 
         else:
             replay = replay_prop_rules_per_bar(
                 df, session.instrument, cfg, autopilot_service.read_equity_rows(session.id), ap.bot_balance, mark=mark,
+                data_version=session.data_version,
             )
         if key is not None:
             if len(_WALK_CACHE) >= 16:
                 _WALK_CACHE.pop(next(iter(_WALK_CACHE)))
             _WALK_CACHE[key] = replay
         return replay
-    return replay_prop_rules(df, session.instrument, cfg, mark=mark)
+    return replay_prop_rules(df, session.instrument, cfg, mark=mark, data_version=session.data_version)
 
 
 _WALK_CACHE: Dict[tuple, PropReplay] = {}
@@ -913,6 +921,8 @@ def get_meta(run_id: str) -> models.RunMetaResponse:
         autopilot_interruptions=sum(max(0, len(x.autopilot.segments) - 1) for x in sessions if x.autopilot is not None),
         engine_convention=min([session_convention(x) for x in sessions], default=3),
         engine_conventions=sorted({session_convention(x) for x in sessions}),
+        data_version=min([x.data_version for x in sessions], default=1),
+        data_versions=sorted({x.data_version for x in sessions}),
     )
 
 

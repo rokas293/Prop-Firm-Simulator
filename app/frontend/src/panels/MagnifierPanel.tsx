@@ -16,6 +16,7 @@ import { fmtEtDateTime } from '../timeFormat'
 import type { Bar } from '../api/types'
 
 interface MagnifierPanelProps {
+  dataVersion: number | null
   instrument: string
   timeframe: string
   tfSeconds: number
@@ -37,9 +38,9 @@ const toKLineData = (b: Bar): KLineData => ({
   volume: b.volume,
 })
 
-export default function MagnifierPanel({ instrument, timeframe, tfSeconds, barTime, cursorTime, onClose }: MagnifierPanelProps) {
+export default function MagnifierPanel({ dataVersion, instrument, timeframe, tfSeconds, barTime, cursorTime, onClose }: MagnifierPanelProps) {
   const range = magnifierRange(barTime, tfSeconds, cursorTime)
-  const { data, isFetching } = useBars(range ? instrument : null, MAGNIFIER_SOURCE_TF, range?.from ?? null, range?.to ?? null, 200)
+  const { data, isFetching } = useBars(dataVersion, range ? instrument : null, MAGNIFIER_SOURCE_TF, range?.from ?? null, range?.to ?? null, 200)
   const shown = useMemo(() => clampMagnifierBars(data ?? [], barTime, tfSeconds, cursorTime), [data, barTime, tfSeconds, cursorTime])
 
   const colors = useThemeStore((s) => s.colors)

@@ -43,7 +43,7 @@ def _synthetic(seed: int = 7) -> pd.DataFrame:
 @pytest.fixture()
 def dataset(monkeypatch):
     df = _synthetic()
-    monkeypatch.setattr(indicator_service, "_load_raw", lambda instrument: df)
+    monkeypatch.setattr(indicator_service, "_load_raw", lambda instrument, data_version: df)
     return df
 
 
@@ -52,7 +52,7 @@ def _ts(t: pd.Timestamp) -> int:
 
 
 def _as_of(tf: str, cursor: pd.Timestamp, since: pd.Timestamp, from_: pd.Timestamp = START + pd.Timedelta(days=2)):
-    return indicator_service.get_indicators_as_of("MNQ", tf, _ts(from_), _ts(cursor), _ts(since), ALL)
+    return indicator_service.get_indicators_as_of("MNQ", tf, _ts(from_), _ts(cursor), _ts(since), ALL, data_version=1)
 
 
 def _flat(result) -> dict:
@@ -69,13 +69,13 @@ def test_a_value_on_the_partial_candle_never_uses_a_later_bar(monkeypatch):
         cursor = START + pd.Timedelta(days=2) + pd.Timedelta(minutes=int(rng.integers(30, 1500)))
         since = cursor - pd.Timedelta(hours=int(rng.integers(0, 6)))
 
-        monkeypatch.setattr(indicator_service, "_load_raw", lambda instrument: clean)
+        monkeypatch.setattr(indicator_service, "_load_raw", lambda instrument, data_version: clean)
         expected = _flat(_as_of(tf, cursor, since))
 
         poisoned = clean.copy()
         after = poisoned.index > cursor
         poisoned.loc[after, ["open", "high", "low", "close"]] = rng.choice([1e7, -5e6, 1.0], size=(int(after.sum()), 4))
-        monkeypatch.setattr(indicator_service, "_load_raw", lambda instrument: poisoned)
+        monkeypatch.setattr(indicator_service, "_load_raw", lambda instrument, data_version: poisoned)
         got = _flat(_as_of(tf, cursor, since))
 
         assert got == expected, (tf, cursor)
@@ -127,7 +127,7 @@ def test_it_matches_the_history_endpoint_bit_for_bit_wherever_both_have_a_bar(da
     cursor = pd.Timestamp("2025-03-12 14:59:00", tz="UTC")  # the end of a candle on every timeframe
     since = cursor - pd.Timedelta(hours=3)
     tail = _flat(_as_of(tf, cursor, since, from_))
-    full = indicator_service.get_indicators("MNQ", tf, _ts(from_), _ts(cursor), ALL)
+    full = indicator_service.get_indicators("MNQ", tf, _ts(from_), _ts(cursor), ALL, data_version=1)
     for name in ALL:
         reference = {p.time: p.value for p in full[name] if p.time >= _ts(since)}
         got = dict(tail[name])
@@ -147,7 +147,7 @@ def test_only_points_at_or_after_since_come_back(dataset):
 
 def test_unknown_indicator_is_refused(dataset):
     with pytest.raises(indicator_service.UnknownIndicator):
-        indicator_service.get_indicators_as_of("MNQ", "1h", 0, 100, 0, ["rsi"])
+        indicator_service.get_indicators_as_of("MNQ", "1h", 0, 100, 0, ["rsi"], data_version=1)
 
 
 def test_the_replay_endpoint_serves_the_same_points(client, dataset):
@@ -161,7 +161,7 @@ def test_the_replay_endpoint_serves_the_same_points(client, dataset):
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"ema20", "atr14"}
-    direct = indicator_service.get_indicators_as_of("MNQ", "1h", _ts(from_), _ts(cursor), _ts(since), ["ema20", "atr14"])
+    direct = indicator_service.get_indicators_as_of("MNQ", "1h", _ts(from_), _ts(cursor), _ts(since), ["ema20", "atr14"], data_version=1)
     for name in body:
         assert [(p["time"], p["value"]) for p in body[name]] == [(p.time, p.value) for p in direct[name]]
     bad = client.get(

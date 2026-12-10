@@ -99,7 +99,10 @@ export function useTrades(runId: string | null, filters?: TradeQueryParams) {
 // back the last window's bars (same instrument only) instead of nothing, so the replay
 // neither blanks nor loses its cursor mid-swap. A new array arriving is how callers
 // notice the swap.
+// `dataVersion` is first and required: the bars of a stored session or run are its own version's
+// (null while that is still loading, so nothing is fetched on a guess).
 export function useBars(
+  dataVersion: number | null,
   instrument: string | null,
   tf: string,
   from: number | null,
@@ -108,19 +111,26 @@ export function useBars(
   keepPrevious = false,
 ) {
   return useQuery({
-    queryKey: ['bars', instrument, tf, from, to, maxPoints],
+    queryKey: ['bars', instrument, tf, from, to, maxPoints, dataVersion],
     queryFn: () =>
-      fetchBarsInWorker({ instrument: instrument as string, tf, from: from as number, to: to as number, max_points: maxPoints }),
-    enabled: instrument !== null && from !== null && to !== null,
-    placeholderData: keepPrevious ? (previous, previousQuery) => (previousQuery?.queryKey[1] === instrument ? previous : undefined) : undefined,
+      fetchBarsInWorker({
+        instrument: instrument as string, tf, from: from as number, to: to as number, max_points: maxPoints,
+        data_version: dataVersion as number,
+      }),
+    enabled: dataVersion !== null && instrument !== null && from !== null && to !== null,
+    placeholderData: keepPrevious
+      ? (previous, previousQuery) =>
+          previousQuery?.queryKey[1] === instrument && previousQuery?.queryKey[6] === dataVersion ? previous : undefined
+      : undefined,
   })
 }
 
-export function useSessions(instrument: string | null, from: number | null, to: number | null) {
+export function useSessions(dataVersion: number | null, instrument: string | null, from: number | null, to: number | null) {
   return useQuery({
-    queryKey: ['sessions', instrument, from, to],
-    queryFn: () => api.getSessions({ instrument: instrument as string, from: from as number, to: to as number }),
-    enabled: instrument !== null && from !== null && to !== null,
+    queryKey: ['sessions', instrument, from, to, dataVersion],
+    queryFn: () =>
+      api.getSessions({ instrument: instrument as string, from: from as number, to: to as number, data_version: dataVersion as number }),
+    enabled: dataVersion !== null && instrument !== null && from !== null && to !== null,
   })
 }
 
@@ -188,6 +198,7 @@ export function useDailyRisk(runId: string | null) {
 // Computed server-side by reusing propbt.data.indicators directly (VIZ_SPEC
 // section 6/8) -- never recomputed in the browser.
 export function useIndicators(
+  dataVersion: number | null,
   instrument: string | null,
   tf: string,
   from: number | null,
@@ -195,7 +206,7 @@ export function useIndicators(
   which: IndicatorName[],
 ) {
   return useQuery({
-    queryKey: ['indicators', instrument, tf, from, to, which],
+    queryKey: ['indicators', instrument, tf, from, to, which, dataVersion],
     queryFn: () =>
       api.getIndicators({
         instrument: instrument as string,
@@ -203,8 +214,9 @@ export function useIndicators(
         from: from as number,
         to: to as number,
         which: which.join(','),
+        data_version: dataVersion as number,
       }),
-    enabled: instrument !== null && from !== null && to !== null && which.length > 0,
+    enabled: dataVersion !== null && instrument !== null && from !== null && to !== null && which.length > 0,
   })
 }
 

@@ -10,6 +10,10 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - **Stop-entry orders** the engine can run a breakout with: one-cancels-other groups, expiry, and absolute SL/TP levels.
 - A trade-by-trade comparison with a TradingView export (`propbt/research/a1_tv_compare.py`), reading XLSX or CSV.
 - `scripts/fetch_contracts.py`: per-contract MNQ/MES bars from Databento, cost shown first (new `fetch` extra).
+- **Data versions** (#47): results, sessions and runs record which data they were made on, and a volume-rolled version 2
+  can sit next to the original files. With version 2, nothing is held across a contract switch ("closed for roll").
+  Version 1 stays the default and its results do not change.
+- `scripts/fetch_dataset_condition.py`: the days Databento marks as degraded.
 
 ### Changed
 - A stop **entry** that the bar gaps through now fills at the open instead of the trigger. No earlier strategy used stop

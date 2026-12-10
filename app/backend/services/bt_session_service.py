@@ -35,6 +35,7 @@ from app.backend import models
 from app.backend.config import get_bt_sessions_dir
 from app.backend.services import bar_service, news_service, prop_presets
 from propbt.config import CAP_EPSILON, contract_weight, load_contracts
+from propbt.data import versions
 
 # FXR_SPEC.md section 1: "scoped to MNQ + MES (expandable later)" -- this
 # platform's own restriction, independent of data.yaml's active symbols
@@ -180,13 +181,18 @@ def _resolve_assets(req: models.CreateSessionRequest) -> List[str]:
     return assets
 
 
-def _resolve_window(assets: List[str], req: models.CreateSessionRequest) -> tuple:
+def data_version_of(data: dict) -> int:
+    """The bars a stored session replays (absent = 1: created before #47)."""
+    return int(data.get("data_version", 1))
+
+
+def _resolve_window(assets: List[str], req: models.CreateSessionRequest, data_version: int) -> tuple:
     """(start_time, end_date) for the new session; end_date is None for an open-ended one.
 
     The assets share one cursor, so the window must lie inside the data every one
     of them has: the latest first bar to the earliest last bar (G7)."""
     try:
-        ranges = [bar_service.get_instrument_range(a) for a in assets]
+        ranges = [bar_service.get_instrument_range(a, data_version) for a in assets]
     except bar_service.UnknownInstrument as e:
         raise InvalidSessionRequest(str(e))
     lo = max(r[0] for r in ranges)
@@ -490,14 +496,15 @@ def _check_lock_flat(data: dict, req: models.UpdateCursorRequest) -> None:
     from app.backend.services import bar_service, manual_analytics  # lazy: they import this module
 
     primary = data["instrument"]
+    version = data_version_of(data)
     pnl = 0.0
     specs = None
     for p in req.positions:
         sym = p.instrument or primary
-        t = bar_service.last_bar_time_at_or_before(sym, req.cursor_time)
+        t = bar_service.last_bar_time_at_or_before(sym, req.cursor_time, version)
         if t is None:
             continue
-        frame = bar_service.raw_bars(sym)
+        frame = bar_service.raw_bars(sym, version)
         close = float(frame.loc[pd.Timestamp(t, unit="s", tz="UTC"), "close"])
         if specs is None:
             from propbt.config import load_contracts
@@ -510,6 +517,28 @@ def _check_lock_flat(data: dict, req: models.UpdateCursorRequest) -> None:
     status = manual_analytics.prop_rules_status(data["id"], pnl, req.cursor_time)
     if status.daily_locked and status.status == "incomplete":
         raise InvalidSessionRequest(LOCK_NOT_FLAT_MESSAGE)
+
+
+ROLL_HELD_MESSAGE = (
+    "a position or working order cannot be carried across a contract switch: the two contracts trade at different "
+    "prices. Close the position (it is closed for roll on the last bar of the old contract)"
+)
+
+
+def _check_roll(data: dict, req: models.UpdateCursorRequest) -> None:
+    """Data version 2 (#47): the browser's sim broker closes and cancels at the last bar before a contract
+    switch (chart/rollRule.ts, the twin of the engine's rule); this is the server's cross-check."""
+    version = data_version_of(data)
+    if version == 1:
+        return
+    primary = data["instrument"]
+    held = [(p.instrument or primary, p.entry_time) for p in req.positions]
+    held += [(o.instrument or primary, o.placed_time) for o in req.working_orders]
+    cursor = pd.Timestamp(req.cursor_time, unit="s", tz="UTC")
+    for symbol, since in held:
+        switch = versions.roll_schedule(symbol, version).next_after(pd.Timestamp(since, unit="s", tz="UTC"))
+        if switch is not None and cursor >= switch.open_at:
+            raise InvalidSessionRequest(ROLL_HELD_MESSAGE)
 
 
 def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
@@ -538,6 +567,7 @@ def _check_book(data: dict, req: models.UpdateCursorRequest) -> None:
         _check_cap(data, _cap_weight(data, sym, o.contracts), "working order", contracts=o.contracts)
 
     _check_daily_lock(data, req)
+    _check_roll(data, req)
     _check_lock_flat(data, req)
     total = sum(_cap_weight(data, p.instrument or primary, p.contracts) for p in req.positions)
     # A position the book already holds (open before Autopilot reserved room) is grandfathered:
@@ -685,7 +715,8 @@ def create_session(req: models.CreateSessionRequest) -> models.BacktestSessionDe
     step_size = req.step_size or req.base_timeframe
     _validate_timeframe(chart_timeframe, "chart_timeframe")
     _validate_timeframe(step_size, "step_size")
-    start_time, end_date = _resolve_window(assets, req)
+    data_version = req.data_version if req.data_version is not None else versions.default_version()
+    start_time, end_date = _resolve_window(assets, req, data_version)
     account = _account_from_request(req, assets)
 
     checklist = _clean_checklist(req.checklist)
@@ -697,6 +728,7 @@ def create_session(req: models.CreateSessionRequest) -> models.BacktestSessionDe
         "name": (req.name or "").strip() or None,
         "instrument": instrument,
         "assets": assets,
+        "data_version": data_version,
         "base_timeframe": req.base_timeframe,
         "chart_timeframe": chart_timeframe,
         "step_size": step_size,

@@ -47,6 +47,12 @@ def _path_for(symbol: str, data_paths: Optional[Dict[str, Path]] = None) -> Path
     return paths[symbol]
 
 
+def _version_paths(data_version: int) -> Dict[str, Path]:
+    from propbt.data.versions import data_paths  # versions -> rolls -> this module
+
+    return data_paths(data_version)
+
+
 def validate_schema(df: pd.DataFrame, *, symbol: str = "") -> None:
     """Raise SchemaError if `df` doesn't match the expected loader format."""
     label = f" ({symbol})" if symbol else ""
@@ -72,14 +78,16 @@ def validate_schema(df: pd.DataFrame, *, symbol: str = "") -> None:
             )
 
 
-def load_ohlcv(symbol: str, data_paths: Optional[Dict[str, Path]] = None) -> pd.DataFrame:
+def load_ohlcv(
+    symbol: str, data_paths: Optional[Dict[str, Path]] = None, data_version: int = 1,
+) -> pd.DataFrame:
     """Load one symbol's 1-minute bars as a tidy, tz-aware UTC DataFrame.
 
     Raises SchemaError if the file doesn't match the expected format, and
     ValueError if timestamps aren't strictly monotonic increasing (a real
     data problem -- we don't silently re-sort and mask it).
     """
-    path = _path_for(symbol, data_paths)
+    path = _path_for(symbol, data_paths if data_paths is not None else _version_paths(data_version))
     if not path.exists():
         raise FileNotFoundError(f"No data file for {symbol!r} at {path}")
 

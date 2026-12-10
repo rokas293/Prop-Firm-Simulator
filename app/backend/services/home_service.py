@@ -12,6 +12,7 @@ import pandas as pd
 from app.backend import models
 from app.backend.services import bar_service, bt_session_service as bts, prop_presets
 from propbt.config import load_sessions
+from propbt.data import versions
 from propbt.data.sessions import trading_day as trading_day_of
 
 WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
@@ -20,7 +21,7 @@ WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 def setup_options() -> models.SessionSetupOptions:
     ranges: Dict[str, models.InstrumentRange] = {}
     for sym in bts.ALLOWED_INSTRUMENTS:
-        lo, hi = bar_service.get_instrument_range(sym)
+        lo, hi = bar_service.get_instrument_range(sym, versions.default_version())     # for a NEW session
         ranges[sym] = models.InstrumentRange(min=lo, max=hi)
     return models.SessionSetupOptions(
         ranges=ranges,
@@ -51,9 +52,9 @@ def session_progress(session: models.BacktestSessionSummary) -> models.SessionPr
     out.fraction = 1.0 if span <= 0 else min(1.0, max(0.0, (session.cursor_time - session.start_time) / span))
     # Complete once the cursor sits on the last bar the end date allows (what the
     # workspace calls "ended"): the cursor is a bar's open time, the end an instant.
-    last = bar_service.last_bar_time_at_or_before(session.instrument, session.end_date)
+    last = bar_service.last_bar_time_at_or_before(session.instrument, session.end_date, session.data_version)
     out.complete = last is not None and session.cursor_time >= last
-    days = list(bar_service.get_trading_days(session.instrument))
+    days = list(bar_service.get_trading_days(session.instrument, session.data_version))
     first_day, cursor_day, end_day = _day_of(session.start_time), _day_of(session.cursor_time), _day_of(session.end_date)
     lo = bisect.bisect_left(days, first_day)
     hi = bisect.bisect_right(days, end_day)

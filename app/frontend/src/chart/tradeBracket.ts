@@ -4,6 +4,7 @@
 // narrow to show a full box", and the tooltip text are all unit-testable
 // without mounting a Lightweight Charts instance. Every value comes
 // straight off the TradeRecord -- no recomputation (VIZ_SPEC section 0).
+import { exitTypeLabel } from './rollRule'
 import type { TradeRecord } from '../api/types'
 import { fmtEtDateTime } from '../timeFormat'
 import type { ReplayTradeView } from './replay'
@@ -92,7 +93,7 @@ export function formatBracketTooltip(t: TradeRecord): string {
   const rows = [
     `#${t.trade_id}  ${t.side}  ·  ${t.leg ?? '-'}  ·  ${t.session ?? '-'}`,
     `Entry ${t.entry_price.toFixed(2)} @ ${formatClock(t.entry_time)}`,
-    `Exit  ${t.exit_price.toFixed(2)} @ ${formatClock(t.exit_time)}  (${t.exit_type})`,
+    `Exit  ${t.exit_price.toFixed(2)} @ ${formatClock(t.exit_time)}  (${exitTypeLabel(t.exit_type)})`,
     `SL ${t.sl_price !== null ? t.sl_price.toFixed(2) : '-'}  ·  TP ${t.tp_price !== null ? t.tp_price.toFixed(2) : '-'}`,
     `PnL ${pnlSign}$${Math.abs(t.pnl_usd).toFixed(2)}${rText}`,
     `MAE ${t.mae_points.toFixed(2)} pts  ·  MFE ${t.mfe_points.toFixed(2)} pts`,

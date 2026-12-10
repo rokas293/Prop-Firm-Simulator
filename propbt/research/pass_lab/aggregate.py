@@ -297,6 +297,7 @@ def results_document(
             "git_commit": commit,
             "pre_grid_commit": pre_grid_commit,
             "engine_convention": V3.version,
+            "data_version": 1,      # Pass Lab reads version 1 only (E2 stays a version 1 result, #47)
             "rules_version": load_prop_rules().rules_version,
             "inputs_sha256": hashlib.sha256(MANIFEST_PATH.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
             "in_sample_only": True,

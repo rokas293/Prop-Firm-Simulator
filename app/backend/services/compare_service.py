@@ -33,6 +33,7 @@ from app.backend.services import autopilot_service as ap_svc
 from app.backend.services import bar_service
 from app.backend.services import bt_session_service as bts
 from propbt.config import load_execution
+from propbt.data import versions
 from propbt.data.sessions import tag_sessions
 from propbt.engine.backtester import run_backtest
 from propbt.engine.decisions import DecisionLog
@@ -110,8 +111,9 @@ def _window(data: dict, symbol: str, req: models.CompareRequest) -> Tuple[pd.Tim
             "the compare window cannot run past the session's cursor: it would show bars the replay has not revealed")
     if start_req < int(data["start_time"]):
         raise bts.InvalidSessionRequest("the compare window cannot start before the session does")
-    first = bar_service.last_bar_time_at_or_before(symbol, start_req)
-    last = bar_service.last_bar_time_at_or_before(symbol, end_req)
+    version = bts.data_version_of(data)
+    first = bar_service.last_bar_time_at_or_before(symbol, start_req, version)
+    last = bar_service.last_bar_time_at_or_before(symbol, end_req, version)
     if first is None or last is None or last <= first:
         raise bts.InvalidSessionRequest(
             "nothing to compare yet: the window needs at least two bars (step the replay forward first)")
@@ -159,7 +161,7 @@ def _run_one(
     if symbol not in data["assets"]:
         raise bts.InvalidSessionRequest(
             f"{config_id}.yaml trades {symbol}, which is not one of this session's assets {data['assets']}")
-    frame = bar_service.raw_bars(symbol)
+    frame = bar_service.raw_bars(symbol, bts.data_version_of(data))
     warm_from = max(frame.index[0], warm_from)
     df = frame.loc[warm_from:end]
 
@@ -170,6 +172,7 @@ def _run_one(
         df, symbol=symbol, strategy=strategy, contracts=ap_svc._contracts(), prop_rules_config=prop_cfg,
         sessions_config=ap_svc._sessions_cfg(), slippage_ticks=int(load_execution().slippage_ticks),
         trading_start_ts=start, decisions=log, news_events=ap_svc.news_events_for(data), on_bars=on_bars,
+        roll_schedule=versions.roll_schedule(symbol, bts.data_version_of(data)),
     )
     session_by_ts = tag_sessions(df, ap_svc._sessions_cfg())["session"]
     trades: List[Trade] = pair_trades(res.fills, session_by_ts, ap_svc._risk_by_leg(run_cfg, symbol))
@@ -249,7 +252,7 @@ def _plan(session_id: str, req: models.CompareRequest) -> _Plan:
         raise bts.InvalidSessionRequest(
             f"the configs trade {symbol}, which is not one of this session's assets {data['assets']}")
     start, end, warm_from = _window(data, symbol, req)
-    window_bars = int(len(bar_service.raw_bars(symbol).loc[start:end]))
+    window_bars = int(len(bar_service.raw_bars(symbol, bts.data_version_of(data)).loc[start:end]))
     return _Plan(session_id, data, texts, symbol, start, end, warm_from, window_bars)
 
 
@@ -333,8 +336,9 @@ def _execute(plan: _Plan, prog: Optional[_Progress]) -> models.CompareResult:
         records[key] = recs
 
     cid = f"{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:6]}"
-    frame = bar_service.raw_bars(plan.symbol)
+    frame = bar_service.raw_bars(plan.symbol, bts.data_version_of(plan.data))
     result = models.CompareResult(
+        data_version=bts.data_version_of(plan.data),
         id=cid, session_id=plan.session_id, created_at=dt.datetime.now(dt.timezone.utc).isoformat(),
         window=models.CompareWindow(
             symbol=plan.symbol, start=ap_svc._unix(plan.start), end=ap_svc._unix(plan.end),
@@ -507,6 +511,7 @@ def open_as_replay(session_id: str, cid: str, key: str) -> models.BacktestSessio
     win = raw["window"]
     rules = acct.get("prop_rules")
     req = models.CreateSessionRequest(
+        data_version=bts.data_version_of(src),     # the compared runs read these bars; so does the replay
         assets=list(src["assets"]), instrument=src["instrument"], name=f"{run['label']} · replay of {src.get('name') or session_id}",
         base_timeframe=src["base_timeframe"], chart_timeframe=src.get("chart_timeframe"), step_size=src.get("step_size"),
         start_time=int(win["start"]), end_date=int(win["end"]),

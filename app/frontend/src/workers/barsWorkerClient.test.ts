@@ -12,7 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const PARAMS: BarsWorkerParams = { instrument: 'MNQ', tf: '1min', from: 1000, to: 2000, max_points: 5000 }
+const PARAMS: BarsWorkerParams = { instrument: 'MNQ', tf: '1min', from: 1000, to: 2000, max_points: 5000, data_version: 1 }
 
 // Web Workers aren't available in vitest/happy-dom (confirmed by the
 // module's own comment) -- `typeof Worker === 'undefined'` is true here,

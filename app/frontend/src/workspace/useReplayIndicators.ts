@@ -15,6 +15,7 @@ import { foldTail, tailRequest } from '../chart/replayIndicators'
 export type ReplayIndicatorTail = Partial<Record<IndicatorName, IndicatorPoint[]>>
 
 interface Options {
+  dataVersion: number
   instrument: string | null
   timeframe: string
   tfSeconds: number
@@ -25,10 +26,10 @@ interface Options {
   which: IndicatorName[]
 }
 
-export function useReplayIndicators({ instrument, timeframe, tfSeconds, historyFrom, historyEnd, cursorTime, which }: Options): ReplayIndicatorTail {
+export function useReplayIndicators({ dataVersion, instrument, timeframe, tfSeconds, historyFrom, historyEnd, cursorTime, which }: Options): ReplayIndicatorTail {
   const [tail, setTail] = useState<ReplayIndicatorTail>({})
   const active = instrument !== null && historyFrom !== null && historyEnd !== null && which.length > 0
-  const key = `${instrument}|${timeframe}|${historyFrom}|${historyEnd}|${which.join(',')}`
+  const key = `${instrument}|${timeframe}|${historyFrom}|${historyEnd}|${which.join(',')}|${dataVersion}`
 
   const state = useRef({
     key,
@@ -37,8 +38,8 @@ export function useReplayIndicators({ instrument, timeframe, tfSeconds, historyF
     inFlight: false,
     pending: null as number | null,
   })
-  const latest = useRef({ instrument, timeframe, tfSeconds, historyFrom, historyEnd, which })
-  latest.current = { instrument, timeframe, tfSeconds, historyFrom, historyEnd, which }
+  const latest = useRef({ dataVersion, instrument, timeframe, tfSeconds, historyFrom, historyEnd, which })
+  latest.current = { dataVersion, instrument, timeframe, tfSeconds, historyFrom, historyEnd, which }
 
   const request = (cursor: number) => {
     const s = state.current
@@ -60,6 +61,7 @@ export function useReplayIndicators({ instrument, timeframe, tfSeconds, historyF
         cursor,
         since: req.since,
         which: o.which.join(','),
+        data_version: o.dataVersion,
       })
       .then((res) => {
         const cur = state.current

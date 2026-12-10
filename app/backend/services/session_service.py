@@ -15,8 +15,8 @@ from propbt.config import load_sessions
 from propbt.data.sessions import fair_value, session_windows
 
 
-def get_sessions(instrument: str, ts_from: int, ts_to: int) -> List[models.SessionWindow]:
-    df = _load_raw(instrument)
+def get_sessions(instrument: str, ts_from: int, ts_to: int, *, data_version: int) -> List[models.SessionWindow]:
+    df = _load_raw(instrument, data_version)
     sessions_cfg = load_sessions()
 
     start = pd.Timestamp(ts_from, unit="s", tz="UTC")

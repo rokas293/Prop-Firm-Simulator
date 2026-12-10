@@ -39,7 +39,21 @@ Topstep $50k Combine rules the `propbt` engine models. See also
 - **Per-contract download:** `scripts/fetch_contracts.py` fetches each MNQ/MES
   contract from Databento to `<data dir>/contracts/` (the `fetch` extra; key
   from `DATABENTO_API_KEY` only). It shows the cost and stops unless run with
-  `--download`.
+  `--download`. `scripts/fetch_dataset_condition.py` saves which days
+  Databento marks as degraded (a free metadata call).
+- **Data versions (#47).** Version **1** is the files above. Version **2** is
+  MNQ/MES rolled by volume, in `<data dir>/v2/`, built from the contract files
+  (`propbt/data/rolls.py`). It exists only with `v2/manifest.json`.
+  - Roll rule: switch at the open (18:00 ET) of the first trading day after one
+    on which the next contract traded more than the current one. Never back,
+    never forced. Prices unadjusted. Switch dates: the committed
+    `propbt/config/roll_calendar.yaml`.
+  - Nothing is carried across a switch: a position is closed on the last bar of
+    the old contract (**closed for roll**) and working orders are cancelled, in
+    the engine and in manual replay. Version 1 has no switches.
+  - Every result records `data_version` (absent = 1). A stored session or run
+    stays on its own version. The default for new work is `default_version` in
+    `propbt/config/data.yaml` (1), never 2 without the manifest.
 - **Sparse bars** (Databento emits a bar only when a trade occurs).
   MES/MNQ are dense; **ZN has ~10x more small intra-session gaps** in thin
   hours because it simply doesn't trade every minute. Do NOT forward-fill
