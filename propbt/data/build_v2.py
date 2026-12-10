@@ -7,7 +7,7 @@ Writes `propbt/config/roll_calendar.yaml` and `docs/data/DATA_V2_CHECK.md` (both
 the manifest nothing serves version 2. The version 1 files are only read.
 
 The check criteria were fixed before the contract files were looked at. The report holds dates, counts,
-volume ratios, hashes and pass/fail: no prices and no results.
+volume ratios, hashes and pass/fail: no prices and no results, and no volume figure for a lockbox date.
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from propbt.data.rolls import ET, Contract, Segment
 REPORT_PATH = PROJECT_ROOT / "docs" / "data" / "DATA_V2_CHECK.md"
 CONDITION_FILE = "dataset_condition.json"
 OOS_FIRST_TRADING_DAY = dt.date(2024, 10, 14)     # propbt/research/pass_lab/guard.py
+LOCKBOX_FIRST_DAY = dt.date(2026, 1, 15)          # docs/experiments/E2_prereg.md: bar counts and gaps only
 RTH_MINUTES = 390                                 # 09:30-16:00 ET
 LONG_GAP_MINUTES = 60                             # the proposed exclusion rule
 # Named in the download's warnings; used only while the full list has not been fetched.
@@ -321,7 +322,8 @@ def utc_volume(frames: Sequence[pd.DataFrame]) -> pd.Series:
 def _against_peers(volume: pd.Series, date: dt.date, excluded: set) -> int | None:
     """Percent of the median of the same weekday in the four weeks either side."""
     days = [date + dt.timedelta(weeks=w) for w in range(-4, 5) if w]
-    peers = [volume.get(pd.Timestamp(d, tz="UTC")) for d in days if d not in excluded and holiday_name(d) is None]
+    peers = [volume.get(pd.Timestamp(d, tz="UTC")) for d in days
+             if d < LOCKBOX_FIRST_DAY and d not in excluded and holiday_name(d) is None]
     peers = [p for p in peers if p]
     today = volume.get(pd.Timestamp(date, tz="UTC"), 0)
     return round(100 * today / pd.Series(peers).median()) if peers else None
@@ -349,9 +351,23 @@ def load_degraded(path: Path) -> tuple[list[tuple[dt.date, str]], bool]:
     return [(dt.date.fromisoformat(d), "degraded (named in the download warnings)") for d in NAMED_DEGRADED], False
 
 
+def sample_of(date: dt.date) -> str:
+    if date < OOS_FIRST_TRADING_DAY:
+        return "in-sample"
+    return "out of sample" if date < LOCKBOX_FIRST_DAY else "lockbox"
+
+
 def roll_role(date: dt.date, calendar: Sequence[Segment], contracts: Sequence[Contract]) -> list[str]:
-    """Whether a day decided a switch (signal) or was the first day on the new contract."""
+    """Whether a day decided a switch (signal) or was the first day on the new contract. For a lockbox date this
+    is read from the calendar's dates alone: no volume."""
     out = []
+    if date >= LOCKBOX_FIRST_DAY:
+        for new in calendar[1:]:
+            if date == new.first_trading_day:
+                out.append(f"first day on {new.symbol}")
+            if date == rolls.close_before(new.first_trading_day).date():
+                out.append(f"the trading day before the switch to {new.symbol}")
+        return out
     volumes = {c.symbol: rolls.daily_volume(c.bars) for c in contracts}
     for old, new, day in switches(calendar, contracts):
         both = volumes[old.symbol].index.intersection(volumes[new.symbol].index)
@@ -390,10 +406,11 @@ def degraded_section(condition_path: Path, v1: dict, v2: dict, contracts: dict, 
               "| regular session, min | volume %, v2 series | volume %, all contracts |"),
               "|---|---|---|---|---|---|---|---|---|---|"]
     for date, condition in degraded:
-        sample = "in-sample" if date < OOS_FIRST_TRADING_DAY else "out of sample"
+        sample = sample_of(date)
         for root, bars in v2.items():
             f = day_facts(date, bars, v1[root])
-            percents = [_against_peers(v, date, flagged) for v in (series_volume[root], all_volume[root])]
+            percents = [None, None] if date >= LOCKBOX_FIRST_DAY else [
+                _against_peers(v, date, flagged) for v in (series_volume[root], all_volume[root])]
             lines.append("| " + " | ".join(str(c) for c in (
                 f"{date:%a} {date}" + ("" if condition.startswith("degraded") else f" ({condition})"), sample, root,
                 f"{f['bars']} / {f['expected']}", f["v1_bars"], f["differs_from_v1"], f["longest"],
@@ -404,6 +421,7 @@ def degraded_section(condition_path: Path, v1: dict, v2: dict, contracts: dict, 
               "- Rows differing from v1 mean the day is inside a roll window, where v2 is on the next contract.",
               ("- Volume % is against the median of the same weekday in the four weeks either side. In a roll week the "
               "series holds one of two contracts, so \"all contracts\" is the fairer figure."),
+              f"- Lockbox dates (from {LOCKBOX_FIRST_DAY}) show bar counts and gaps only, no volume figures.",
               "- Odd bars: check 5 found no unsound, zero-volume or duplicate bar anywhere in v2, these days included.",
               "", "### Each degraded weekday", ""]
     for date, _ in degraded:
@@ -417,7 +435,7 @@ def degraded_section(condition_path: Path, v1: dict, v2: dict, contracts: dict, 
         for root in v2:
             notes += [f"{root}: {note}" for note in roll_role(date, calendars[root], contracts[root])]
         if date >= OOS_FIRST_TRADING_DAY:
-            notes.append("TradingView: not compared (out of sample)")
+            notes.append(f"TradingView: not compared ({sample_of(date)})")
         else:
             notes.append(f"TradingView: {tv_days.get(date, 'no A1 trade on either side, nothing to compare')}")
         lines.append(f"- **{date}**: " + "; ".join(notes) + ".")
@@ -439,9 +457,9 @@ def policy_section(v2: dict, condition_path: Path) -> list[str]:
             flag = "yes" if d in degraded or d - dt.timedelta(days=1) in degraded else "not on the list used here"
             lines.append("| " + " | ".join(
                 [f"{d:%a} {d}", *(str(gaps[r].get(d, "-")) for r in gaps), holiday_name(d) or "-", flag,
-                 "in-sample" if d < OOS_FIRST_TRADING_DAY else "out of sample"]) + " |")
+                 sample_of(d)]) + " |")
     lines += [
-        "", "## Proposed policy (your decision)", "",
+        "", "## Policy (approved 2026-12-10)", "",
         "1. **Never edit or delete bars.** Version 2 stays exactly what the source gives.",
         ("2. **Flag every degraded date**: commit the list (dates and condition only), and have research reports "
         "count how many trades fall on flagged days."),
@@ -449,8 +467,7 @@ def policy_section(v2: dict, condition_path: Path) -> list[str]:
         "missing** (the table above): no new entries that day, and its overnight levels are not used. The rule "
         "reads only the bars' timestamps, so it can be fixed now, before any version 2 result exists."),
         "4. Do not exclude a day for the flag alone: that would drop FOMC days, which are real trading days.",
-        ("5. Keep the committed roll calendar as built, even where a flagged day decided a switch. On 2026-03-16 MNQ "
-        "stayed by 0.1% and MES crossed by 16%; had that day's volume been wrong, a switch would move by one day."),
+        "5. Keep the committed roll calendar as built, even where a flagged day decided a switch.",
     ]
     return lines
 
@@ -516,7 +533,7 @@ def build(tv_export: Path | None, tv_tz: str | None, report_path: Path = REPORT_
     report = [
         "# Data version 2: check report (#47)", "",
         ("Generated by `python -m propbt.data.build_v2`. Dates, counts, volume ratios, hashes and pass/fail only: no "
-        "prices and no results. Nothing uses version 2 by default; goldens, A1 and R2 are untouched."), "",
+        "prices and no results, and no volume figure for a lockbox date. Version 2 is not the default."), "",
         f"**{'All checks pass' if passed else 'FAILED: check ' + ', '.join(failed)}.** "
         + ("`v2/manifest.json` was written, so version 2 can be asked for." if passed
            else "No manifest was written, so version 2 cannot be asked for."), "",

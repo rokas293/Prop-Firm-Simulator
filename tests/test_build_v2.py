@@ -88,6 +88,16 @@ def test_the_manifest_is_written_when_every_check_passes_and_removed_when_one_st
     assert not versions.v2_ready()
 
 
+def test_a_lockbox_date_gets_counts_and_gaps_but_no_volume_figure(data, monkeypatch):
+    monkeypatch.setattr(build_v2, "LOCKBOX_FIRST_DAY", D(2025, 3, 18))
+    _build(data)
+    report = (data / "report.md").read_text(encoding="utf-8")
+    row = next(line for line in report.splitlines() if line.startswith("| Tue 2025-03-18 | lockbox | MNQ |"))
+    assert row.endswith("| - | - |") and "1380 / 1380" in row
+    assert "next/current volume" not in report
+    assert "the trading day before the switch to MNQM5" in report
+
+
 def test_a_download_that_does_not_reproduce_version_1_builds_nothing(data):
     path = data / "data" / "MNQ_1m.parquet"
     pd.read_parquet(path).iloc[1:].to_parquet(path)
