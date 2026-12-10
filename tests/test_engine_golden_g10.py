@@ -3,13 +3,16 @@
 trades, per-bar equity log, run-bundle files and Combine verdicts, with exact
 float equality (no tolerance). See tests/engine_golden.py.
 
-`test_historical_run_bundle_reproduces` additionally replays the full default
-backtest and compares it with a bundle written by the engine weeks earlier. It
-reads `runs/` (git-ignored, so present only on the author's machine) and takes
-a couple of minutes, so it is opt-in: PROPBT_SLOW=1.
+`test_historical_run_bundle_reproduces` additionally replays the full configured
+backtest, under the convention and rules it was recorded with, and compares it
+with a bundle written by the engine weeks earlier. It reads `runs/` (git-ignored,
+so present only on the author's machine) and takes a couple of minutes, so it is
+opt-in: PROPBT_SLOW=1.
 """
 from __future__ import annotations
 
+import dataclasses
+import functools
 import json
 import os
 from pathlib import Path
@@ -17,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from propbt.config import PROJECT_ROOT
+from propbt.config import PROJECT_ROOT, load_prop_rules
 from propbt.engine.convention import V1, V2
 from tests.engine_golden import (
     CASES, FIXTURE_DIR, FIXTURE_DIR_R1, FIXTURE_DIR_V1, R1_CASES, RULES_R1, V1_CASES, data_available, dumps, run_case,
@@ -128,10 +131,16 @@ def test_reference_covers_the_engine_paths_the_refactor_could_break():
 @pytest.mark.needs_data
 @pytest.mark.skipif(os.environ.get("PROPBT_SLOW") != "1", reason="opt-in: slow, set PROPBT_SLOW=1")
 @pytest.mark.skipif(not HISTORICAL_BUNDLE.exists(), reason="opt-in: needs the historical run bundle (runs/ is git-ignored); only checked with PROPBT_SLOW=1")
-def test_historical_run_bundle_reproduces(tmp_path):
+def test_historical_run_bundle_reproduces(tmp_path, monkeypatch):
     import run as run_cli  # the same code path as `python run.py review`
     from propbt.reporting.run_bundle import write_run_bundle
     from propbt.sim.config import load_evaluate_config
+
+    # The bundle predates R1, so replay it as V1_CASES are replayed: close-marked convention, no holding rule,
+    # R1 rule values. `run.py review` itself always uses today's defaults.
+    rules = dataclasses.replace(load_prop_rules(RULES_R1), no_overnight=False, close_time=None)
+    monkeypatch.setattr(run_cli, "load_prop_rules", lambda: rules)
+    monkeypatch.setattr(run_cli, "run_backtest", functools.partial(run_cli.run_backtest, convention=V1))
 
     config = str(PROJECT_ROOT / "propbt" / "config" / "strategy.yaml")
     cb = run_cli._run_configured_backtest(config)
@@ -141,11 +150,16 @@ def test_historical_run_bundle_reproduces(tmp_path):
         config_path=config, run_cfg=cb.run_cfg, news_cfg=cb.news_cfg, is_oos_split_date=oos, runs_dir=str(tmp_path),
     )
     new = tmp_path / meta.run_id
-    for name in ("trades.parquet", "equity.parquet"):
-        _assert_frames_identical(pd.read_parquet(HISTORICAL_BUNDLE / name), pd.read_parquet(new / name), name)
+    _assert_frames_identical(pd.read_parquet(HISTORICAL_BUNDLE / "trades.parquet"), pd.read_parquet(new / "trades.parquet"), "trades.parquet")
+    equity = pd.read_parquet(new / "equity.parquet")
+    if "equity_low" in equity.columns:   # R1's additive column; the legacy convention leaves it empty
+        assert equity["equity_low"].isna().all()
+        equity = equity.drop(columns=["equity_low"])
+    _assert_frames_identical(pd.read_parquet(HISTORICAL_BUNDLE / "equity.parquet"), equity, "equity.parquet")
     assert json.loads((HISTORICAL_BUNDLE / "stats.json").read_text()) == json.loads((new / "stats.json").read_text())
     old_meta = json.loads((HISTORICAL_BUNDLE / "meta.json").read_text())
     new_meta = json.loads((new / "meta.json").read_text())
     for volatile in ("run_id", "created_at"):
         old_meta.pop(volatile), new_meta.pop(volatile)
+    assert new_meta.pop("engine_convention") == 1
     assert old_meta == new_meta
