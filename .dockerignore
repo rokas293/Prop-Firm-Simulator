@@ -5,6 +5,7 @@
 **/*.csv
 **/*.xlsx
 **/*.dbn
+**/*.dbn.zst
 reports/
 runs/
 bt_sessions/

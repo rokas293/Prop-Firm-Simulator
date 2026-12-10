@@ -4,7 +4,7 @@ The repo is public and the 1-minute bars are licensed, so CI and an optional pre
 It looks at what git TRACKS (the index), not at the working tree, so it sees what a CI checkout sees.
 It exits 1 and lists every offender when any of these hold:
 
-  1. a tracked .parquet / .csv / .dbn / .xlsx file (extension compared case-insensitively) is outside tests/fixtures/;
+  1. a tracked .parquet / .csv / .dbn / .dbn.zst / .xlsx file (extension compared case-insensitively) is outside tests/fixtures/;
   2. a tracked file of any kind is larger than 5 MB;
   3. a tracked parquet (tests/fixtures included) has open, high, low, close AND volume columns --
      read from the parquet footer only, never the rows. A parquet that cannot be read is a failure too.
@@ -22,7 +22,7 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-DATA_SUFFIXES = (".parquet", ".csv", ".dbn", ".xlsx")
+DATA_SUFFIXES = (".parquet", ".csv", ".dbn", ".dbn.zst", ".xlsx")
 FIXTURE_DIR = "tests/fixtures/"
 MAX_BYTES = 5 * 1024 * 1024
 OHLCV = frozenset({"open", "high", "low", "close", "volume"})
@@ -64,8 +64,9 @@ def problems(root: Path) -> list[str]:
     found: list[str] = []
     for path, sha, size in tracked_blobs(root):
         suffix = PurePosixPath(path).suffix.lower()
-        if suffix in DATA_SUFFIXES and not path.startswith(FIXTURE_DIR):
-            found.append(f"{path}: a {suffix} file is tracked outside {FIXTURE_DIR} (market data must stay out of git)")
+        kind = next((s for s in DATA_SUFFIXES if path.lower().endswith(s)), None)   # ".dbn.zst" is two suffixes
+        if kind and not path.startswith(FIXTURE_DIR):
+            found.append(f"{path}: a {kind} file is tracked outside {FIXTURE_DIR} (market data must stay out of git)")
         if size > MAX_BYTES:
             found.append(f"{path}: {size:,} bytes is over the {MAX_BYTES:,}-byte limit")
         elif suffix == ".parquet":
