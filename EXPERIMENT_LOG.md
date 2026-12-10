@@ -54,6 +54,7 @@ Every idea is logged here **before** it is tested, including the ones that die. 
   - stop = opposite side of the range, target = range edge ± 2 × range (measured from the trigger, not the fill). The port uses the same.
 - **Native port:** the logged rule (09:45 and 15:55). A second, "TV-aligned" setting (09:50, 11:35, 16:00) exists only to compare with the screen.
 - **Real bars:** in-sample only, 2R only. Other targets or sizes are run on synthetic bars only until logged here.
+- **Result (2026-12-10, `docs/experiments/A1_native_validation.md`):** the port matches the screen (TV-aligned, outside roll weeks: 768 of 769 days, 100% same direction, every entry within 1 tick). The **logged rule** gives 821 trades, profit factor **1.104**, net +$7,231, weaker than the screen's 1.141. **Stays killed.**
 
 ## How to fill a row (daily loop)
 

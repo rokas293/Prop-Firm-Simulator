@@ -54,3 +54,21 @@ three sessions plus news.
 Every strategy parameter (windows, thresholds, RR, SL points, contracts,
 which legs are enabled) lives in a config file. Nothing hardcoded in
 strategy logic.
+
+## A1: New York opening-range breakout (separate from the three legs)
+
+The first idea of the strategy funnel (`EXPERIMENT_LOG.md`), **killed at the
+Pine screen** and ported as the Eval Lab's first strategy.
+Code `propbt/strategy/opening_range.py`, config `propbt/config/strategy_a1.yaml`.
+
+- Range: high/low of 09:30-09:45 ET.
+- One breakout a day: a buy stop at the high and a sell stop at the low, one
+  cancelling the other, live 09:45-11:30. The first edge reached ends the day.
+- Stop at the other edge; target = the broken edge + `target_r` ranges.
+- Flat by 15:55 ET (the engine's holding rule; early closes flatten at the
+  last bar).
+- Size: fixed contracts (default 1) or a dollar risk per trade.
+
+`python run.py a1` runs it on in-sample bars under the Topstep rules.
+`python -m propbt.research.a1_tv_compare --export FILE --tz ZONE` compares it
+with the TradingView screen (results: `docs/experiments/A1_native_validation.md`).

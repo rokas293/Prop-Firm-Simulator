@@ -81,7 +81,7 @@ Only add a CV line once the release is done.
 
 ### v0.3 — Eval Lab
 - [ ] **TradingView import:** parse a Strategy Tester export (XLSX/CSV) with an explicit chart timezone; summary that matches TradingView's own report.
-- [ ] **A1 in the engine:** the opening-range breakout as a native strategy, so reward:risk can be swept on real bars with Topstep rules.
+- [x] **A1 in the engine:** the opening-range breakout as a native strategy, so reward:risk can be swept on real bars with Topstep rules.
 - [ ] **Eval Lab engine:** generalise the Pass Lab to any strategy (native or imported) × risk per trade × reward:risk × DLL on/off; random-entry baseline at the same sizing; pass rate, days to pass, accounts per pass, CI.
 - [ ] **Eval Lab UI:** strategy picker, sweep heatmap, strategy vs random, the "accounts until a pass" curve; Strategies page with funnel status.
 - [ ] Python type checking in CI, baselined like ruff.

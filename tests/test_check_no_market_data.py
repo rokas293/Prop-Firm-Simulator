@@ -51,7 +51,7 @@ def test_an_empty_repo_passes(repo):
     assert guard.problems(repo) == []
 
 
-@pytest.mark.parametrize("name", ["MNQ_1m.parquet", "data/news_events.csv", "x.dbn", "deep/er/Bars.PARQUET", "NEWS.CSV"])
+@pytest.mark.parametrize("name", ["MNQ_1m.parquet", "data/news_events.csv", "x.dbn", "deep/er/Bars.PARQUET", "NEWS.CSV", "tv_export.xlsx"])
 def test_data_extensions_outside_the_fixtures_dir_fail_whatever_the_case(repo, name):
     _track(repo, name, b"not really data")
     found = guard.problems(repo)

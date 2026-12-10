@@ -4,7 +4,7 @@ The repo is public and the 1-minute bars are licensed, so CI and an optional pre
 It looks at what git TRACKS (the index), not at the working tree, so it sees what a CI checkout sees.
 It exits 1 and lists every offender when any of these hold:
 
-  1. a tracked .parquet / .csv / .dbn file (extension compared case-insensitively) is outside tests/fixtures/;
+  1. a tracked .parquet / .csv / .dbn / .xlsx file (extension compared case-insensitively) is outside tests/fixtures/;
   2. a tracked file of any kind is larger than 5 MB;
   3. a tracked parquet (tests/fixtures included) has open, high, low, close AND volume columns --
      read from the parquet footer only, never the rows. A parquet that cannot be read is a failure too.
@@ -22,7 +22,7 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-DATA_SUFFIXES = (".parquet", ".csv", ".dbn")
+DATA_SUFFIXES = (".parquet", ".csv", ".dbn", ".xlsx")
 FIXTURE_DIR = "tests/fixtures/"
 MAX_BYTES = 5 * 1024 * 1024
 OHLCV = frozenset({"open", "high", "low", "close", "volume"})
