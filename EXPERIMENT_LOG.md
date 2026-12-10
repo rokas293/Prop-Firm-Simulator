@@ -35,6 +35,14 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 - **E2's frozen root paths no longer apply (2026-11-30).** After E2 closed, the market data moved from the project root to the git-ignored `data/` folder (`PROPBT_DATA_DIR`), and `propbt/config`, `propbt/data` and `propbt/research/pass_lab/freeze.py` changed with it. So the hashes and root file paths in `docs/experiments/E2_inputs.json` and `E2_prereg.md` describe the E2 checkout (`02e0550`), not the current tree, and the live "repo matches the manifest" test was removed. Those files are history and are not edited.
 - **E2 stays a data version 1 result (decided 2026-12-10, #47).** Today's data (version 1) holds each MNQ/MES contract until it expires, so expiry-week bars are thin and expiry Friday has no New York session; 7.2% (MNQ) and 7.3% (MES) of the in-sample signals fall in expiry weeks. E2 will not be re-run on the planned volume-rolled version 2, and the effect on its pass rates was not measured.
 
+## Data disclosures
+
+- **2026-12-10, #47: volume figures from out-of-sample and lockbox dates were seen** while data version 2 was being planned and checked (Claude, in a session with the owner).
+  - Next/current-contract volume ratios on the day that decided each roll from December 2024 to June 2026, and day by day around the September 2025 and March 2026 rolls (2025-09-15 to 19, 2026-03-16 to 20). March and June 2026 are lockbox dates.
+  - Volume as a percentage of a typical day for the degraded weekdays 2025-09-17, 2025-09-24, 2025-11-28 and 2026-03-16 (lockbox). The 2026-03-16 figures were also in the first version of the check report (kept in the history of PR #51).
+  - Not read: prices, trades or results. The roll calendar is built from volume over the whole range, lockbox included; only its dates are committed.
+  - Nothing was tuned on these figures: the volume rule was chosen before the contract files were downloaded, and the degraded-day rule reads timestamps only. The check report now gives lockbox dates as bar counts and gaps only.
+
 ## Strategy funnel (ROADMAP Track A)
 
 Every idea is logged here **before** it is tested, including the ones that die. Stages: Pine screen (in-sample only) → platform judge vs random entries → fresh-data test → paper trade → eval gate.

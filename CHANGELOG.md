@@ -14,6 +14,8 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   can sit next to the original files. With version 2, nothing is held across a contract switch ("closed for roll").
   Version 1 stays the default and its results do not change.
 - `scripts/fetch_dataset_condition.py`: the days Databento marks as degraded.
+- `python -m propbt.data.build_v2`: builds version 2 from the contract files and checks it; the committed roll calendar
+  and the check report (`docs/data/DATA_V2_CHECK.md`).
 
 ### Changed
 - A stop **entry** that the bar gaps through now fills at the open instead of the trigger. No earlier strategy used stop

@@ -32,7 +32,8 @@ Topstep $50k Combine rules the `propbt` engine models. See also
   expiry: last bar 09:29 ET on the third Friday, next bar Sunday 18:00 ET).
   So expiry week runs on the thinning contract, that Friday has no New York
   session, and the price jumps by the calendar spread over the weekend. How
-  the files were downloaded is not recorded. ZN is stitched the same way and
+  the files were downloaded is not recorded, but the per-contract download
+  stitched hold-to-expiry reproduces them bar for bar. ZN is stitched the same way and
   is far worse, because its liquidity moves weeks before expiry, so **the app
   does not serve ZN** for now. `estimate_roll_days` in the loader is only a
   guess and does not describe these files.
@@ -44,6 +45,9 @@ Topstep $50k Combine rules the `propbt` engine models. See also
 - **Data versions (#47).** Version **1** is the files above. Version **2** is
   MNQ/MES rolled by volume, in `<data dir>/v2/`, built from the contract files
   (`propbt/data/rolls.py`). It exists only with `v2/manifest.json`.
+  - Build: `python -m propbt.data.build_v2 --tv-export FILE --tv-tz ZONE`. It
+    writes the manifest only if every check passes; the committed report is
+    [data/DATA_V2_CHECK.md](data/DATA_V2_CHECK.md).
   - Roll rule: switch at the open (18:00 ET) of the first trading day after one
     on which the next contract traded more than the current one. Never back,
     never forced. Prices unadjusted. Switch dates: the committed
