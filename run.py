@@ -1,23 +1,30 @@
 """CLI entry point. `python run.py --help` for commands."""
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
 import typer
+import yaml
 
 from propbt.config import ContractSpec, load_contracts, load_execution, load_prop_rules, load_sessions
 from propbt.data.loader import compute_integrity_report, estimate_roll_days, load_ohlcv
 from propbt.data.sessions import fair_value, session_anchor_utc, session_windows, tag_sessions
 from propbt.engine.backtester import BacktestResult, run_backtest
-from propbt.reporting.metrics import BacktestSummary, Trade, pair_trades, summarize
+from propbt.reporting.metrics import BacktestSummary, Trade, compute_stats, pair_trades, summarize
 from propbt.reporting.run_bundle import DEFAULT_RUNS_DIR, write_run_bundle
+from propbt.research.a1 import run_a1
+from propbt.research.pass_lab.guard import OOS_FIRST_TRADING_DAY, load_in_sample
 from propbt.sim.config import load_evaluate_config
 from propbt.sim.walk_forward import run_walk_forward
 from propbt.strategy.combined import build_combined_strategy_factory
 from propbt.strategy.news_spike import NewsSpikeConfig, load_news_spike_config
+from propbt.strategy.opening_range import DEFAULT_CONFIG_PATH as DEFAULT_A1_CONFIG
+from propbt.strategy.opening_range import N_FREE_PARAMETERS, load_opening_range_config
 from propbt.strategy.session_open import SessionOpenRunConfig, load_session_open_config
 
 app = typer.Typer(add_completion=False)
@@ -296,6 +303,48 @@ def review(
     typer.echo(f"run_id: {meta.run_id}")
     typer.echo(f"result: {'PASSED' if meta.result.passed else 'failed (' + str(meta.result.fail_reason) + ')'}")
     typer.echo("open it in the viz app (see app/README or run `npm run dev`)")
+
+
+@app.command()
+def a1(
+    config: str = typer.Option(str(DEFAULT_A1_CONFIG), "--config", help="An opening_range_breakout config"),
+    target_r: Optional[float] = typer.Option(
+        None, "--target-r", help="Override target_r. Log a new target in EXPERIMENT_LOG.md before running it",
+    ),
+    runs_dir: str = typer.Option(str(DEFAULT_RUNS_DIR), "--runs-dir", help="Where to write runs/<run_id>/"),
+) -> None:
+    """Run A1, the opening-range breakout, under the Topstep rules on IN-SAMPLE bars and write a run
+    bundle. One Combine attempt from the start date: it ends when the Combine passes or fails."""
+    cfg = load_opening_range_config(config)
+    if target_r is not None:
+        cfg = dataclasses.replace(cfg, target_r=target_r)
+
+    sliced = load_in_sample(cfg.symbol).loc[cfg.start: cfg.end]
+    if len(sliced) == 0:
+        typer.echo(f"No in-sample data in range {cfg.start} -> {cfg.end}")
+        raise typer.Exit(code=1)
+    run = run_a1(sliced, cfg)
+
+    # The bundle hashes what actually ran (an override included), not the file it started from.
+    with tempfile.TemporaryDirectory() as tmp:
+        effective = Path(tmp) / "strategy_a1.yaml"
+        effective.write_text(yaml.safe_dump(dataclasses.asdict(cfg)), encoding="utf-8", newline="\n")
+        meta = write_run_bundle(
+            run.result, run.trades, sliced, cfg.symbol, load_sessions(), run.prop_rules,
+            config_path=effective, run_cfg=cfg, is_oos_split_date=OOS_FIRST_TRADING_DAY.isoformat(),
+            runs_dir=runs_dir, config_name=f"a1_orb_{cfg.target_r:g}R", params_count=N_FREE_PARAMETERS,
+        )
+
+    c, o = run.result.combine, compute_stats(run.trades)
+    typer.echo(f"=== A1 opening-range breakout: {cfg.symbol}, target {cfg.target_r:g}R, flat {cfg.flat_by} ET ===")
+    typer.echo(f"  combine: {c.status.upper()}" + (f"  reason={c.fail_reason}" if c.fail_reason else ""))
+    typer.echo(f"  trading days: {len(c.day_logs)}   final balance: ${c.final_balance:,.2f}")
+    if o.n_trades:
+        typer.echo(f"  trades: {o.n_trades}  win rate: {o.win_rate:.1%}  "
+                   f"expectancy: ${o.expectancy_dollars:,.2f} ({o.expectancy_r:.3f}R)")
+    else:
+        typer.echo("  trades: 0")
+    typer.echo(f"run_id: {meta.run_id}  ({Path(runs_dir) / meta.run_id})")
 
 
 def _format_mc(mc, label: str) -> List[str]:

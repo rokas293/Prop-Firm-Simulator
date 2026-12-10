@@ -284,7 +284,10 @@ def write_run_bundle(
     is_oos_split_date: Optional[str] = None,
     runs_dir: Union[str, Path] = DEFAULT_RUNS_DIR,
     config_name: Optional[str] = None,
+    params_count: Optional[int] = None,
 ) -> RunMeta:
+    """`params_count` is for a strategy that is not made of legs (A1), whose `run_cfg` only needs
+    `start` and `end`; None counts the legs' free parameters, as before."""
     runs_dir = Path(runs_dir)
     config_path = Path(config_path)
     config_hash = hash_config_file(config_path)
@@ -318,7 +321,7 @@ def write_run_bundle(
             fail_reason=result.combine.fail_reason,
             days_to_fail=days_to_fail,
         ),
-        params_count=count_free_parameters(run_cfg, news_cfg),
+        params_count=count_free_parameters(run_cfg, news_cfg) if params_count is None else params_count,
         engine_convention=int(getattr(result, "engine_convention", 2)),
     )
     (run_dir / "meta.json").write_text(json.dumps(meta.to_dict(), indent=2), encoding="utf-8")

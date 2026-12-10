@@ -1,0 +1,21 @@
+# A1: the New York opening-range breakout (EXPERIMENT_LOG.md, "A1"; propbt/strategy/opening_range.py).
+# KILLED at the Pine screen; ported as the Eval Lab's first strategy. `python run.py a1`.
+# All times are America/New_York wall clock. No top-level `legs` key on purpose: Autopilot cannot run this.
+strategy: opening_range_breakout
+symbol: MNQ
+
+run:                      # in-sample only: `run.py a1` cannot load bars from 2024-10-14 on
+  start: "2021-07-16"
+  end: "2024-10-13"
+
+or_minutes: 15            # the range is the high/low of 09:30 to 09:30 + this
+window_end: "11:30"       # no entry on a bar opening at or after this
+target_r: 2.0             # target = the broken edge + this many ranges (the stop is the other edge)
+
+sizing:                   # give exactly one of contracts / risk_dollars
+  contracts: 1
+  risk_dollars: null      # $ from trigger to stop; contracts = floor(risk / (range x point value)), 0 = no trade
+  max_contracts: 50       # clamp for risk sizing (Topstep $50K: 50 micros)
+
+flat_by: "15:55"          # flat by this time (the account's own 16:10 rule still applies)
+window_start: null        # null = entry orders go live when the range closes (09:45)
