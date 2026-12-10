@@ -81,7 +81,7 @@ def test_clean_image_passes(tmp_path, build):
 
 
 @BUILDERS
-@pytest.mark.parametrize("name", ["data/MNQ_1m.parquet", "app/news_events.csv", "x/y.DBN", "tmp/Upper.CSV"])
+@pytest.mark.parametrize("name", ["data/MNQ_1m.parquet", "app/news_events.csv", "x/y.DBN", "tmp/Upper.CSV", "app/tv_export.XLSX"])
 def test_data_file_outside_the_venv_is_an_offender(tmp_path, build, name):
     build(tmp_path / "i.tar", [{"app/main.py": b"x"}, {name: b"rows"}])
     _, offenders, exempted = scan.scan_image(str(tmp_path / "i.tar"))

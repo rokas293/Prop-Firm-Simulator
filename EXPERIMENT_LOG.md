@@ -45,6 +45,17 @@ Every idea is logged here **before** it is tested, including the ones that die. 
 - **Kill if:** < 200 trades, profit factor < 1.15 after costs, or one year carries the result.
 - **Stage 1 result (Pine screen, MNQ1!, run 2026-12-09):** **KILLED by the pre-registered rule.** 833 trades, profit factor **1.141** (< 1.15), net +$9,914 on 1 contract, expectancy +$11.90/trade (bootstrap 95% CI −$2.21 to +$26.43, includes zero), 44.3% win rate, max drawdown $3,833 (intrabar). By year: 2021 (5.5 months) PF 1.54, +$3,886; 2022 PF 1.08; 2023 PF 1.06; 2024 PF 1.16 — the short 2021 stretch carries ~39% of the profit, 2022–23 are near breakeven. TradingView fills are optimistic (default 4-ticks-per-bar intrabar model), so the true edge is likely smaller. Not ported to the platform. Variants (other targets, ranges, windows) are new ideas and must be logged before testing. MES not run.
 
+#### A1 native port (#37) — logged 2026-12-10, before any native run on real bars
+- **Why port a killed idea:** it is the first strategy through the Eval Lab (building and testing the machinery).
+- **The kill stands, whatever the native numbers say.** A native profit factor at or above 1.15 does not revive A1; a revival is logged here as a new test first.
+- **The Pine screen did not run the logged rule exactly** (read from its trade list, the Pine source was not checked):
+  - entry orders went live at **09:50 ET**, not 09:45 (no entry at 09:45; 551 of 833 trades entered on the 09:50 bar);
+  - "flat by 15:55" filled at **16:00 ET** (all 207 flat exits);
+  - stop = opposite side of the range, target = range edge ± 2 × range (measured from the trigger, not the fill). The port uses the same.
+- **Native port:** the logged rule (09:45 and 15:55). A second, "TV-aligned" setting (09:50, 11:35, 16:00) exists only to compare with the screen.
+- **Real bars:** in-sample only, 2R only. Other targets or sizes are run on synthetic bars only until logged here.
+- **Result (2026-12-10, `docs/experiments/A1_native_validation.md`):** the port matches the screen (TV-aligned, outside roll weeks: 768 of 769 days, 100% same direction, every entry within 1 tick). The **logged rule** gives 821 trades, profit factor **1.104**, net +$7,231, weaker than the screen's 1.141. **Stays killed.**
+
 ## How to fill a row (daily loop)
 
 1. Edit `propbt/config/strategy.yaml` — one change.

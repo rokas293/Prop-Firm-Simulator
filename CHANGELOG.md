@@ -4,6 +4,17 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 
 ## [Unreleased]
 
+### Added
+- **A1, the New York opening-range breakout, as a native strategy** (`python run.py a1`, in-sample only): range, window,
+  reward:risk, size (contracts or $ risk) and flat time are config. Killed at the Pine screen; ported for the Eval Lab.
+- **Stop-entry orders** the engine can run a breakout with: one-cancels-other groups, expiry, and absolute SL/TP levels.
+- A trade-by-trade comparison with a TradingView export (`propbt/research/a1_tv_compare.py`), reading XLSX or CSV.
+
+### Changed
+- A stop **entry** that the bar gaps through now fills at the open instead of the trigger. No earlier strategy used stop
+  entries, so no recorded result moves.
+- The data-leak guards (repo and image) now refuse `.xlsx` as well.
+
 ## [0.2.0] - 2026-12-09 - Containers, Jenkins as code, demo mode
 
 The platform now runs from two small images, tests the important `needs_data` checks in CI without licensed data,

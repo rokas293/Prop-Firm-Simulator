@@ -16,7 +16,7 @@ Default calendar: three blocks, `2023-02-27..03-24` (US DST 2023-03-12), `2024-0
 closed, 2024-02-19) and `2025-03-03..03-21` (US DST 2025-03-09), each with one outage. They sit where the real tests'
 hardcoded dates sit; nothing is committed (the leak guard refuses OHLCV parquets), the bars are regenerated per run.
 
-## How the 292 `needs_data` tests are handled
+## How the `needs_data` tests are handled
 
 `classification.json` has an entry for **every** `needs_data` test (`test_classification.py` fails if one is added,
 removed or left unexplained). It was made by running them all on the synthetic market:

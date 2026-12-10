@@ -70,6 +70,12 @@ class Order:
     sl_points: Optional[float] = None      # static distance from fill price, in points
     tp_points: Optional[float] = None
     reason: str = ""
+    # Absolute SL/TP levels, instead of the distances above, for a strategy whose stop and target are
+    # prices (the other side of a range) wherever the entry fills.
+    sl_price: Optional[float] = None
+    tp_price: Optional[float] = None
+    oco_group: Optional[str] = None            # one order of a group fills, the broker cancels the rest
+    expire_ts: Optional[pd.Timestamp] = None   # never fills on a bar opening at or after this instant
 
     def __post_init__(self) -> None:
         if self.contracts <= 0:
@@ -80,6 +86,15 @@ class Order:
             raise ValueError("Order.sl_points must be positive (a distance)")
         if self.tp_points is not None and self.tp_points <= 0:
             raise ValueError("Order.tp_points must be positive (a distance)")
+        if self.sl_price is not None and self.sl_points is not None:
+            raise ValueError("give Order.sl_price or Order.sl_points, not both")
+        if self.tp_price is not None and self.tp_points is not None:
+            raise ValueError("give Order.tp_price or Order.tp_points, not both")
+        if self.limit_price is not None:   # a level on the wrong side of the trigger is a typo, not a plan
+            if self.sl_price is not None and self.side.sign * (self.limit_price - self.sl_price) <= 0:
+                raise ValueError("Order.sl_price must be on the losing side of limit_price")
+            if self.tp_price is not None and self.side.sign * (self.tp_price - self.limit_price) <= 0:
+                raise ValueError("Order.tp_price must be on the winning side of limit_price")
 
 
 @dataclass(frozen=True)

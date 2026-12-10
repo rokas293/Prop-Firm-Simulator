@@ -1486,6 +1486,10 @@
    "result": "clear"
   }
  },
+ "tests/test_a1_tv_compare.py::test_the_tv_aligned_port_matches_the_screen": {
+  "class": "c",
+  "reason": "compares the licensed bars with a TradingView export in the git-ignored data folder; the synthetic analogues are tests/synthetic/test_a1_synth.py and tests/test_tv_export.py"
+ },
  "tests/test_backtester.py::test_always_flat_strategy_keeps_equity_exactly_at_start_balance": {
   "class": "a",
   "reason": "passes unchanged on the synthetic market",

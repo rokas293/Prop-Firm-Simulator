@@ -25,6 +25,7 @@ app/frontend/dist/
 !tests/fixtures/synthetic_golden/*.parquet
 *.dbn
 *.csv
+*.xlsx
 /data/
 .env
 .env.*

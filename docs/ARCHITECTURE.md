@@ -33,6 +33,7 @@ propbt/
     base.py          # Strategy interface: on_bar(state) -> orders
     session_open.py  # continuation + mean-reversion legs
     news_spike.py
+    opening_range.py # A1: opening-range breakout (stop entries)
   sim/
     combine.py       # simulate a full Combine attempt from a start date
     monte_carlo.py   # many attempts over rolling/sampled start dates -> pass %;
@@ -55,6 +56,25 @@ deterministic and seedable.
 - All times tz-aware UTC internally; convert only at session boundaries
   and for display.
 - Config-driven, no magic numbers in logic.
+- **Orders live for one bar.** A resting order is one the strategy submits again
+  at each close. `oco_group` orders cancel each other (both reached in one bar:
+  the trigger nearer the open fills). When one bar could have gone either way
+  the worse result is booked: a stop beats a target, and an entry bar can stop
+  the position out.
+- **A stop entry the market gaps through fills at the bar's open**, not at the
+  trigger, then takes the usual adverse slippage (`Broker._try_fill_entry`;
+  pinned by `tests/test_stop_entry_gap.py`).
+  - Changed in v0.3 (#37). Before, it filled at the trigger, a price the market
+    never traded. No strategy used stop entries then, so no recorded result
+    moved.
+  - A stop-**loss** the market gaps through still fills at the stop price. This
+    is a known optimism, left alone because changing it would move recorded
+    results.
+  - **The manual (FXR) sim broker does not share this code** and did not change.
+    `app/frontend/src/chart/simBroker.ts` is a separate TypeScript
+    implementation that fills a stop at its order price, gap or not, with no
+    slippage (its documented F3 convention). A manual stop entry over a gap is
+    therefore filled more kindly than the engine would fill it.
 - Every engine/strategy change ships with a test. No-look-ahead and
   prop-rule tests are mandatory and must stay green (run via the
   `verifier` subagent — see `CLAUDE.md`).
