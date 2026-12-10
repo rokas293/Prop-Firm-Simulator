@@ -172,3 +172,106 @@ def test_flatten_closes_position_and_cancels_pending(mes_spec):
     assert flatten_fills[0].fill_type is FillType.MLL_BREACH_FLATTEN
     assert "MES" not in broker.open_positions
     assert broker._pending == []  # cancelled, not carried into the next bar
+
+
+# ---- stop entries (A1 opening-range breakout) -------------------------------------------------------------
+
+DECIDED = "2025-01-06 14:44"
+NEXT = "2025-01-06 14:45"
+
+
+def stop_broker(spec, slippage_ticks=1):
+    return Broker(contracts={"MES": spec}, slippage_ticks=slippage_ticks, commissions={"MES": 0.0}, max_open_contracts=5)
+
+
+def stop_order(side, trigger, **kw):
+    return Order(ts=pd.Timestamp(DECIDED, tz="UTC"), symbol="MES", side=side, order_type=OrderType.STOP,
+                 contracts=1, limit_price=trigger, **kw)
+
+
+def bracket(group="g", **kw):
+    """Buy stop at 5010 and sell stop at 4990, each stopped at the other and aiming one more range beyond."""
+    return (stop_order(Side.LONG, 5010, sl_price=4990, tp_price=5050, oco_group=group, **kw),
+            stop_order(Side.SHORT, 4990, sl_price=5010, tp_price=4950, oco_group=group, **kw))
+
+
+def run_orders(broker, orders, *bar):
+    for o in orders:
+        broker.submit_order(o)
+    return broker.process_bar(make_bar(NEXT, *bar))
+
+
+@pytest.mark.parametrize("side,trigger,bar,price", [
+    (Side.LONG, 5010, (5000, 5012, 4999, 5011), 5010.25),   # trigger + 1 tick, not the bar's high
+    (Side.SHORT, 4990, (5000, 5001, 4988, 4989), 4989.75),
+    (Side.LONG, 5010, (5000, 5010, 4999, 5005), 5010.25),   # a touch is enough
+])
+def test_stop_entry_fills_inside_the_bar_at_the_trigger(mes_spec, side, trigger, bar, price):
+    fills = run_orders(stop_broker(mes_spec), [stop_order(side, trigger)], *bar)
+    assert [(f.fill_type, f.price) for f in fills] == [(FillType.ENTRY, price)]
+
+
+@pytest.mark.parametrize("side,trigger,bar,price", [
+    (Side.LONG, 5010, (5016, 5018, 5014, 5017), 5016.25),
+    (Side.SHORT, 4990, (4981, 4983, 4979, 4980), 4980.75),
+])
+def test_stop_entry_gapped_through_fills_at_the_open_not_the_trigger(mes_spec, side, trigger, bar, price):
+    fills = run_orders(stop_broker(mes_spec), [stop_order(side, trigger)], *bar)
+    assert fills[0].price == price
+
+
+def test_untouched_stop_entry_is_gone_after_one_bar(mes_spec):
+    broker = stop_broker(mes_spec)
+    assert run_orders(broker, [stop_order(Side.LONG, 5010)], 5000, 5005, 4995, 5001) == []
+    assert broker.pending_orders == [] and broker.rejections == []
+
+
+def test_price_level_sl_and_tp_do_not_move_with_the_fill(mes_spec):
+    broker = stop_broker(mes_spec)
+    fills = run_orders(broker, [stop_order(Side.LONG, 5010, sl_price=4990, tp_price=5050)], 5016, 5018, 5014, 5017)
+    assert (fills[0].price, fills[0].sl_price, fills[0].tp_price) == (5016.25, 4990, 5050)
+    assert (broker.open_positions["MES"].sl_price, broker.open_positions["MES"].tp_price) == (4990, 5050)
+
+
+def test_oco_cancels_the_other_side(mes_spec):
+    broker = stop_broker(mes_spec)
+    fills = run_orders(broker, bracket(), 5000, 5012, 4998, 5011)
+    assert [(f.fill_type, f.side) for f in fills] == [(FillType.ENTRY, Side.LONG)]
+    assert broker.pending_orders == [] and broker.rejections == []   # cancelled, not "position_already_open"
+
+
+@pytest.mark.parametrize("bar,side,entry,stop", [
+    ((5008, 5012, 4988, 5000), Side.LONG, 5010.25, 4989.75),    # opened near the top: the long side first
+    ((4992, 5012, 4988, 5000), Side.SHORT, 4989.75, 5010.25),   # opened near the bottom: the short side first
+    ((5000, 5012, 4988, 5000), Side.LONG, 5010.25, 4989.75),    # exactly between: submission order
+])
+def test_one_bar_over_both_sides_is_one_stopped_trade_not_two(mes_spec, bar, side, entry, stop):
+    broker = stop_broker(mes_spec)
+    fills = run_orders(broker, bracket(), *bar)
+    assert [(f.fill_type, f.side, f.price) for f in fills] == [
+        (FillType.ENTRY, side, entry), (FillType.STOP_LOSS, side, stop),
+    ]
+    assert fills[1].realized_pnl == -20.5 * mes_spec.point_value   # the range plus a tick each way
+    assert broker.open_positions == {} and broker.pending_orders == []
+
+
+def test_stop_entry_bar_that_reaches_the_target_takes_profit(mes_spec):
+    fills = run_orders(stop_broker(mes_spec), bracket(), 5000, 5052, 4998, 5051)
+    assert [(f.fill_type, f.price) for f in fills] == [(FillType.ENTRY, 5010.25), (FillType.TAKE_PROFIT, 5050)]
+
+
+def test_order_never_fills_on_a_bar_at_or_after_its_expiry(mes_spec):
+    for expire, n_fills in ((NEXT, 0), ("2025-01-06 14:46", 1)):
+        broker = stop_broker(mes_spec)
+        order = stop_order(Side.LONG, 5010, expire_ts=pd.Timestamp(expire, tz="UTC"))
+        assert len(run_orders(broker, [order], 5000, 5012, 4999, 5011)) == n_fills
+        assert broker.pending_orders == []
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"sl_price": 4990, "sl_points": 5}, {"tp_price": 5050, "tp_points": 5},
+    {"sl_price": 5010}, {"tp_price": 5000},
+])
+def test_order_rejects_contradictory_or_wrong_side_levels(kwargs):
+    with pytest.raises(ValueError):
+        stop_order(Side.LONG, 5010, **kwargs)

@@ -7,7 +7,16 @@ fills orders with `order.ts < bar.ts` -- i.e. decided on a STRICTLY earlier
 bar. This is enforced by the broker itself, not just by caller discipline,
 so a market order decided on bar t fills at bar t+1's open (or a limit/stop
 order fills within bar t+1 if its range crosses the level), never using bar
-t's own close.
+t's own close. An order lives for one bar: filled or not, it is gone after it
+(a resting order is one the strategy submits again each bar).
+
+Stop entries fill at the trigger, or at the bar's open when the bar opens
+beyond it, plus adverse slippage. Orders sharing an `oco_group` are
+one-cancels-other: if one bar reaches several, the one whose trigger is nearest
+the open fills (a tie goes to the order submitted first) and the rest are
+cancelled. A position can be stopped out on its own entry bar even when that
+extreme may have come before the fill: the bar's path is unknown, so the worse
+case is assumed. A stop-LOSS the market gaps through still fills at the stop.
 
 Simplification for Phase 1 (no real strategy legs yet): at most one open
 position per symbol at a time; a new entry order for a symbol that already
@@ -116,14 +125,34 @@ class Broker:
                 del self.open_positions[bar.symbol]
 
         still_pending: List[Order] = []
+        eligible: List[Order] = []
         for order in self._pending:
             if order.symbol != bar.symbol or order.ts >= bar.ts:
                 still_pending.append(order)  # not this symbol, or not yet eligible
+            elif order.expire_ts is None or bar.ts < order.expire_ts:
+                eligible.append(order)
+
+        if any(o.oco_group is not None for o in eligible):
+            eligible.sort(key=lambda o: self._distance_from_open(bar, o))   # stable: ties keep submission order
+        filled_groups = set()
+        for order in eligible:
+            if order.oco_group is not None and order.oco_group in filled_groups:
                 continue
-            fills.extend(self._try_fill_entry(bar, order))
-        self._pending = still_pending
+            new_fills = self._try_fill_entry(bar, order)
+            if new_fills and order.oco_group is not None:
+                filled_groups.add(order.oco_group)
+            fills.extend(new_fills)
+        self._pending = [o for o in still_pending if o.oco_group is None or o.oco_group not in filled_groups]
 
         return fills
+
+    @staticmethod
+    def _distance_from_open(bar: Bar, order: Order) -> float:
+        """How far price had to travel from this bar's open to reach the order's level (0 = already there)."""
+        if order.order_type is OrderType.MARKET:
+            return 0.0
+        toward = order.side.sign if order.order_type is OrderType.STOP else -order.side.sign
+        return max(0.0, toward * (order.limit_price - bar.open))
 
     def flatten(self, bar: Bar, fill_type: FillType, price: Optional[float] = None) -> List[Fill]:
         """Force-close any open position in `bar.symbol` at this bar's close
@@ -186,7 +215,11 @@ class Broker:
             )
             if not triggered:
                 return []  # expires unfilled within this bar
-            fill_price = self._apply_slippage(bar.symbol, order.side.sign, order.limit_price, adverse=True)
+            # a bar that opens beyond the trigger never traded at it: the stop fills at the open
+            worse = max if order.side is Side.LONG else min
+            fill_price = self._apply_slippage(
+                bar.symbol, order.side.sign, worse(order.limit_price, bar.open), adverse=True,
+            )
         elif order.order_type is OrderType.LIMIT:
             triggered = (
                 (order.side is Side.LONG and bar.low <= order.limit_price)
@@ -198,8 +231,8 @@ class Broker:
         else:
             raise ValueError(f"Unknown order type {order.order_type}")
 
-        sl_price = fill_price - order.side.sign * order.sl_points if order.sl_points is not None else None
-        tp_price = fill_price + order.side.sign * order.tp_points if order.tp_points is not None else None
+        sl_price = fill_price - order.side.sign * order.sl_points if order.sl_points is not None else order.sl_price
+        tp_price = fill_price + order.side.sign * order.tp_points if order.tp_points is not None else order.tp_price
 
         entry_fill = Fill(
             ts=bar.ts, symbol=bar.symbol, side=order.side, contracts=order.contracts,
