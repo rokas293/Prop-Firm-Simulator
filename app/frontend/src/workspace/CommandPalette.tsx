@@ -9,6 +9,7 @@ import { isShortcut } from '../keyboard/shortcuts'
 import { PRESETS } from './presets'
 import { CHART_PANEL_ID, PANEL_DEFS } from './panelIds'
 import { fmtUsd } from '../format'
+import { findInstrument } from '../chart/kl/instruments'
 
 // Global fuzzy command palette (POLISH_ROADMAP Phase P1), opened with
 // Cmd/Ctrl-K from anywhere in the app. A flat, single-level list rather
@@ -48,7 +49,10 @@ export default function CommandPalette() {
     setSearch('')
   }
 
-  const instruments = useMemo(() => [...new Set((runs ?? []).map((r) => r.instrument))].sort(), [runs])
+  const instruments = useMemo(
+    () => [...new Set((runs ?? []).map((r) => r.instrument))].filter((i) => !findInstrument(i)?.unavailable).sort(),
+    [runs],
+  )
 
   // Recognizes "trade 42" or "#42" as a request to jump to that trade_id
   // in the current run. Requires an explicit "trade"/"#" marker (not a

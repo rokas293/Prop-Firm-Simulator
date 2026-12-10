@@ -16,6 +16,8 @@ export interface InstrumentSpec {
   // per PART_A_REVISED_klinecharts.md Phase A0' step 3.
   pricescale: number
   minmov: number
+  // The backend refuses to serve this instrument's bars for now (bar_service.UNAVAILABLE): listed, not selectable.
+  unavailable?: boolean
 }
 
 export const INSTRUMENTS: InstrumentSpec[] = [
@@ -51,6 +53,7 @@ export const INSTRUMENTS: InstrumentSpec[] = [
     // scope for A0'.
     pricescale: 64,
     minmov: 1,
+    unavailable: true,
   },
 ]
 
@@ -94,6 +97,12 @@ export function tfToSeconds(tf: string): number | null {
 
 export function findInstrument(symbol: string): InstrumentSpec | undefined {
   return INSTRUMENTS.find((i) => i.symbol === symbol)
+}
+
+// What the symbol search lists: instruments with a run to jump to, plus the unavailable ones (shown disabled,
+// so their absence is explained rather than silent).
+export function symbolMenu(runInstruments: readonly string[]): InstrumentSpec[] {
+  return INSTRUMENTS.filter((i) => i.unavailable || runInstruments.includes(i.symbol))
 }
 
 // Derives the number of decimal digits needed to render a tick size

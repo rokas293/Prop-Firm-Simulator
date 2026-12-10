@@ -291,6 +291,10 @@
   background: var(--color-selection);
   color: var(--color-text);
 }
+[cmdk-item][data-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 /* Secondary text on the selected row: --color-text-muted over the accent
    selection tint measured 4.04:1 in the dark theme. Pull it 35% toward the
    primary text color so it clears 4.5:1 in both themes and still reads as

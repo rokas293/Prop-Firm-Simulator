@@ -26,8 +26,20 @@ Topstep $50k Combine rules the `propbt` engine models. See also
   positions across a roll boundary and flag roll days. If using a
   continuous/back-adjusted series, remember back-adjustment preserves
   *point distances* (which is what static SL/TP care about) but shifts
-  absolute levels; raw stitching creates phantom gaps. Confirm which
-  Databento product is in use before trusting overnight moves.
+  absolute levels; raw stitching creates phantom gaps.
+- **What today's MNQ/MES files do (known defect, #47):** they are unadjusted
+  and **hold each contract until it expires** (checked on every in-sample
+  expiry: last bar 09:29 ET on the third Friday, next bar Sunday 18:00 ET).
+  So expiry week runs on the thinning contract, that Friday has no New York
+  session, and the price jumps by the calendar spread over the weekend. How
+  the files were downloaded is not recorded. ZN is stitched the same way and
+  is far worse, because its liquidity moves weeks before expiry, so **the app
+  does not serve ZN** for now. `estimate_roll_days` in the loader is only a
+  guess and does not describe these files.
+- **Per-contract download:** `scripts/fetch_contracts.py` fetches each MNQ/MES
+  contract from Databento to `<data dir>/contracts/` (the `fetch` extra; key
+  from `DATABENTO_API_KEY` only). It shows the cost and stops unless run with
+  `--download`.
 - **Sparse bars** (Databento emits a bar only when a trade occurs).
   MES/MNQ are dense; **ZN has ~10x more small intra-session gaps** in thin
   hours because it simply doesn't trade every minute. Do NOT forward-fill

@@ -51,6 +51,16 @@ def test_bars_unknown_instrument_404(client):
     assert r.status_code == 404
 
 
+@pytest.mark.parametrize("path", ["/api/bars", "/api/indicators", "/api/sessions"])
+def test_zn_is_refused_as_not_available_wherever_bars_are_served(client, path):
+    """With or without a ZN file mounted: the refusal comes before any file is opened (#47)."""
+    ts_from = int(pd.Timestamp("2023-03-06", tz="UTC").timestamp())
+    ts_to = int(pd.Timestamp("2023-03-07", tz="UTC").timestamp())
+    r = client.get(path, params={"instrument": "ZN", "tf": "1min", "from": ts_from, "to": ts_to, "which": "ema20"})
+    assert r.status_code == 404
+    assert r.json()["detail"] == "ZN is not available: its contract rolls are not handled yet"
+
+
 def test_bars_missing_required_params_422(client):
     r = client.get("/api/bars", params={"instrument": "MES"})
     assert r.status_code == 422

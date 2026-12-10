@@ -3,7 +3,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { ChevronDown } from 'lucide-react'
 import { useRuns } from '../api/hooks'
 import { useUiStore } from '../state/uiStore'
-import { INSTRUMENTS } from '../chart/kl/instruments'
+import { symbolMenu } from '../chart/kl/instruments'
 import { POPOVER_SHELL } from '../components/popoverStyles'
 
 // REPLICA_ROADMAP.md Batch 4's symbol search -- TradingView-style: a
@@ -29,7 +29,7 @@ export default function SymbolSearch() {
   const selectRun = useUiStore((s) => s.selectRun)
 
   const currentRun = (runs ?? []).find((r) => r.run_id === selectedRunId)
-  const availableSymbols = INSTRUMENTS.filter((i) => (runs ?? []).some((r) => r.instrument === i.symbol))
+  const symbols = symbolMenu((runs ?? []).map((r) => r.instrument))
 
   useEffect(() => {
     if (!open) return
@@ -79,16 +79,17 @@ export default function SymbolSearch() {
           <CommandList className="max-h-72 overflow-y-auto p-2">
             <CommandEmpty className="propbt-cmdk-empty">No matching symbol.</CommandEmpty>
             <CommandGroup heading="Symbols">
-              {availableSymbols.map((inst) => {
+              {symbols.map((inst) => {
                 return (
                   <CommandItem
                     key={inst.symbol}
                     value={`${inst.symbol} ${inst.description}`}
+                    disabled={inst.unavailable}
                     onSelect={() => pick(inst.symbol)}
                     className="!flex !items-center !justify-between !gap-3"
                   >
                     <span className="font-medium">{inst.symbol}</span>
-                    <span className="flex-1 truncate text-right text-text-muted">{inst.description}</span>
+                    <span className="flex-1 truncate text-right text-text-muted">{inst.unavailable ? 'Not available' : inst.description}</span>
                   </CommandItem>
                 )
               })}

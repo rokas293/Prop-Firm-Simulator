@@ -9,11 +9,13 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   reward:risk, size (contracts or $ risk) and flat time are config. Killed at the Pine screen; ported for the Eval Lab.
 - **Stop-entry orders** the engine can run a breakout with: one-cancels-other groups, expiry, and absolute SL/TP levels.
 - A trade-by-trade comparison with a TradingView export (`propbt/research/a1_tv_compare.py`), reading XLSX or CSV.
+- `scripts/fetch_contracts.py`: per-contract MNQ/MES bars from Databento, cost shown first (new `fetch` extra).
 
 ### Changed
 - A stop **entry** that the bar gaps through now fills at the open instead of the trigger. No earlier strategy used stop
   entries, so no recorded result moves.
-- The data-leak guards (repo and image) now refuse `.xlsx` as well.
+- The data-leak guards (repo and image) now refuse `.xlsx` and `.dbn.zst` as well.
+- **ZN is not available in the app** for now: the file holds each contract past the point where trading leaves it (#47).
 
 ## [0.2.0] - 2026-12-09 - Containers, Jenkins as code, demo mode
 
