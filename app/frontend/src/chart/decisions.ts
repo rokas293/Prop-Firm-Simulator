@@ -108,6 +108,7 @@ const EXIT_NAMES: Record<string, string> = {
   daily_lock_flatten: 'Daily loss lock',
   mll_breach_flatten: 'Max loss limit breached',
   session_close_flatten: 'Session close',
+  closed_for_roll: 'Closed for roll',
 }
 export const exitName = (t: string): string => EXIT_NAMES[t] ?? t
 

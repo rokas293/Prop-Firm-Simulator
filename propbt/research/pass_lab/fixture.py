@@ -334,6 +334,7 @@ def build_fixture(seed: int = SEED) -> dict:
             "git_commit": "synthetic",
             "pre_grid_commit": "synthetic",
             "engine_convention": 3,
+            "data_version": 1,
             "rules_version": 3,
             "inputs_sha256": "synthetic",
             "in_sample_only": True,

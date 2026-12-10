@@ -50,6 +50,7 @@ import yaml
 from app.backend import models
 from app.backend.services import account_book, bar_service, prop_presets
 from app.backend.services import bt_session_service as bts
+from propbt.data import versions
 from propbt.config import CONFIG_DIR, PropRulesConfig, contract_weight, load_contracts, load_execution, load_sessions
 from propbt.engine.decisions import DecisionLog
 from propbt.engine.events import Fill, FillType
@@ -279,8 +280,9 @@ def is_coupled(ap: Optional[dict]) -> bool:
 def _book_for(session_id: str, data: dict) -> account_book.ManualBook:
     """The session's manual book as of what is journaled and saved right now."""
     micro_weight = float(((data["account"].get("prop_rules") or {}).get("micro_weight")) or 1.0)
-    return account_book.ManualBook(_contracts(), data["instrument"], micro_weight).refresh(
-        bts._read_trades(session_id), data.get("positions") or [])
+    return account_book.ManualBook(
+        _contracts(), data["instrument"], micro_weight, data_version=bts.data_version_of(data),
+    ).refresh(bts._read_trades(session_id), data.get("positions") or [])
 
 
 def _seeded(data: dict, book: account_book.ManualBook, trading_start: pd.Timestamp):
@@ -305,6 +307,7 @@ def _new_stepper(
         strategy=None, trading_start_ts=trading_start, decisions=decisions,
         news_events=news_events_for(data), overlay=book, prop_rules=tracker,
         convention=convention_for(ap),
+        roll_schedule=versions.roll_schedule(ap["symbol"], bts.data_version_of(data)),
     )
 
 
@@ -531,6 +534,7 @@ def _trade_dict(session_id: str, ap: dict, stepper: EngineStepper, trade: Trade,
     exit_price = float(trade.exit_price)
     exit_t = _unix(trade.exit_ts)
     # a no-overnight / no-weekend flatten journals as the manual broker's `session_close`
+    # (a contract switch is `closed_for_roll` for both brokers: the engine's own value)
     exit_type = "session_close" if trade.exit_type is FillType.SESSION_CLOSE_FLATTEN else trade.exit_type.value
     t = models.ManualTrade(
         trade_id=trade_id, session_id=session_id, source="bot", bot_segment=_segment_of(ap, entry.order_ts),
@@ -669,7 +673,7 @@ def _rebuild(session_id: str, data: dict) -> _Live:
     segment start and detaching (cancelling pending orders) at each end -- exactly what
     the live toggles did. Then check it against the journal."""
     ap = data["autopilot"]
-    frame = bar_service.raw_bars(ap["symbol"])
+    frame = bar_service.raw_bars(ap["symbol"], bts.data_version_of(data))
     end = _ts(ap["processed_to"])
     start = _ts(ap["warmup_from"])
     first = frame.index.searchsorted(start, side="left")
@@ -781,7 +785,7 @@ def advance(session_id: str, data: dict, cursor: int) -> int:
     if live is None:
         return 0
     try:
-        frame = bar_service.raw_bars(ap["symbol"])
+        frame = bar_service.raw_bars(ap["symbol"], bts.data_version_of(data))
         chunk = _reveal(frame, _ts(ap["processed_to"]), _ts(cursor))
         if len(chunk) == 0:
             return 0
@@ -846,8 +850,9 @@ def _enable(
                 f"Autopilot cannot start: this strategy trades {snap['symbol']}, "
                 f"which is not one of this session's assets {data['assets']}"
             )
-        frame = bar_service.raw_bars(snap["symbol"])
-        last_open = bar_service.last_bar_time_at_or_before(snap["symbol"], cursor)
+        version = bts.data_version_of(data)
+        frame = bar_service.raw_bars(snap["symbol"], version)
+        last_open = bar_service.last_bar_time_at_or_before(snap["symbol"], cursor, version)
         if last_open is None:
             raise bts.InvalidSessionRequest("no bars at or before the cursor to start from")
         start = _ts(last_open)

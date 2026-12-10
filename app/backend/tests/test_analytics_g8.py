@@ -45,7 +45,7 @@ def _bars(start: pd.Timestamp, rows) -> pd.DataFrame:
 def fake_bars(monkeypatch):
     holder = {}
 
-    def load(instrument):
+    def load(instrument, data_version):
         if instrument not in holder:
             raise bar_service.UnknownInstrument(instrument)
         return holder[instrument]

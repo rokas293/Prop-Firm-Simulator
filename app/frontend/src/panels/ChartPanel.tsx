@@ -90,6 +90,8 @@ export default function ChartPanel() {
   const resetCursorForNewBars = useChartViewStore((s) => s.resetCursorForNewBars)
 
   const { data: run } = useRun(runId)
+  // The bars the run was made on; null until its metadata is here, so nothing is fetched on a guess.
+  const dataVersion = run ? (run.data_version ?? 1) : null
   const filterParams = useMemo(() => filtersToParams(filters), [filters])
   const { data: rawTrades } = useTrades(runId, filterParams)
   // Compass cross-filters, applied client-side same as TradeListPanel --
@@ -225,6 +227,7 @@ export default function ChartPanel() {
   }, [selectedTrade])
 
   const { data: sessions } = useSessions(
+    dataVersion,
     chartInstrument,
     sessionLookupWindow?.from ?? null,
     sessionLookupWindow?.to ?? null,
@@ -252,6 +255,7 @@ export default function ChartPanel() {
   }, [pendingDayJump])
 
   const { data: dayJumpSessions } = useSessions(
+    dataVersion,
     chartInstrument,
     dayJumpLookupWindow?.from ?? null,
     dayJumpLookupWindow?.to ?? null,
@@ -281,6 +285,7 @@ export default function ChartPanel() {
   const barsWindow = useMemo(() => (targetWindow ? withMargin(targetWindow) : null), [targetWindow])
 
   const { data: bars, isFetching: barsFetching } = useBars(
+    dataVersion,
     chartInstrument,
     timeframe,
     barsWindow?.from ?? null,
@@ -292,6 +297,7 @@ export default function ChartPanel() {
   // gone; kept only for `isFetching`, which feeds the secondary chart's
   // loading indicator with the same timing signal.
   const { isFetching: secondaryBarsFetching } = useBars(
+    dataVersion,
     splitView ? (chartInstrument) : null,
     secondaryTimeframe,
     barsWindow?.from ?? null,
@@ -332,6 +338,7 @@ export default function ChartPanel() {
   // trade-based/day-jump lookups above, which exist only to COMPUTE a day's
   // boundaries, not to display every session in the visible range.
   const { data: visibleSessions } = useSessions(
+    dataVersion,
     chartInstrument,
     barsWindow?.from ?? null,
     barsWindow?.to ?? null,
@@ -367,6 +374,7 @@ export default function ChartPanel() {
   }, [indicatorPrefs.vwap, indicatorPrefs.ema20, indicatorPrefs.ema50, indicatorPrefs.atr14])
 
   const { data: indicatorData } = useIndicators(
+    dataVersion,
     chartInstrument,
     timeframe,
     barsWindow?.from ?? null,
@@ -687,6 +695,7 @@ export default function ChartPanel() {
           <div className={splitView ? 'min-h-0 flex-1 border-b border-border' : 'h-full'}>
             <ChartKL
               ref={klChartRef}
+              dataVersion={dataVersion}
               instrument={chartInstrument}
               timeframe={timeframe}
               from={barsWindow?.from ?? null}
@@ -711,6 +720,7 @@ export default function ChartPanel() {
             <div className="min-h-0 flex-1">
               <ChartKL
                 ref={klSecondaryChartRef}
+                dataVersion={dataVersion}
                 instrument={chartInstrument}
                 timeframe={secondaryTimeframe}
                 from={barsWindow?.from ?? null}

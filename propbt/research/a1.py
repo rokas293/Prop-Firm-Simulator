@@ -13,6 +13,7 @@ from propbt.config import (
     load_prop_rules,
     load_sessions,
 )
+from propbt.data.rolls import RollSchedule
 from propbt.data.sessions import tag_sessions
 from propbt.engine.backtester import BacktestResult, run_backtest
 from propbt.reporting.metrics import Trade, pair_trades
@@ -39,13 +40,18 @@ def limits_off(prop_rules: PropRulesConfig) -> PropRulesConfig:
     )
 
 
-def run_a1(df: pd.DataFrame, config: OpeningRangeConfig, prop_rules: PropRulesConfig | None = None) -> A1Run:
+def run_a1(
+    df: pd.DataFrame, config: OpeningRangeConfig, prop_rules: PropRulesConfig | None = None,
+    roll_schedule: RollSchedule | None = None,
+) -> A1Run:
+    """`roll_schedule` goes with data version 2 bars (propbt/data/versions.py)."""
     contracts, sessions, execution = load_contracts(), load_sessions(), load_execution()
     spec = contracts[config.symbol]
     rules = a1_prop_rules(prop_rules if prop_rules is not None else load_prop_rules(), config)
     result = run_backtest(
         df, symbol=config.symbol, strategy=OpeningRangeBreakout(config, spec), contracts=contracts,
         prop_rules_config=rules, sessions_config=sessions, slippage_ticks=execution.slippage_ticks,
+        roll_schedule=roll_schedule,
     )
     # A1's risk is the day's range, so each trade's R is measured against its own fill-to-stop distance.
     trades = [

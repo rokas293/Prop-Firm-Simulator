@@ -30,11 +30,13 @@ import { DAILY_LOCK_BLOCK } from './dailyLock'
 import { crossingPrice, tradingDayKey, worseOfClose, type DailyLockRule } from './dailyLockRule'
 import { nextCloseAfter, type HoldingRule } from './holdingRestrictions'
 import { lastIndexAtOrBefore } from './replayBars'
+import { nextSwitchAfter, type RollSwitch } from './rollRule'
 
 export type Side = 'long' | 'short'
 // 'session_close': flattened by the session's no-overnight / no-weekend rule (G6).
 // 'daily_lock': flattened because the account reached its daily loss limit (R1).
-export type ExitType = 'manual_close' | 'stop_loss' | 'take_profit' | 'session_close' | 'daily_lock'
+// 'closed_for_roll': closed on the last bar before a contract switch (data version 2, rollRule.ts).
+export type ExitType = 'manual_close' | 'stop_loss' | 'take_profit' | 'session_close' | 'daily_lock' | 'closed_for_roll'
 
 export interface ContractSpec {
   pointValue: number // $ per point
@@ -584,6 +586,8 @@ export interface AdvanceReplayResult {
   // Set when a no-overnight / no-weekend close flattened a position or cancelled
   // working orders in this advance (G6), so the UI can say so.
   flattenedAtClose: boolean
+  // Set when a contract switch closed a position or cancelled working orders in this advance.
+  closedForRoll: boolean
   // Resting orders the entry gate refused at the moment they would have filled (G7:
   // the cross-instrument position cap, the no-news window). They are cancelled.
   rejectedOrders: { id: string; reason: string }[]
@@ -620,6 +624,7 @@ export function advanceReplay(
   commissionPerContract: number,
   holding: HoldingRule | null = null,
   gate: EntryGate | null = null,
+  rolls: readonly RollSwitch[] = [],
 ): AdvanceReplayResult {
   let pos = position
   let orders = workingOrders
@@ -645,12 +650,31 @@ export function advanceReplay(
     nextClose = holding ? nextCloseAfter(holding, nextClose) : Number.POSITIVE_INFINITY
   }
 
+  // Data version 2: nothing held or working before a contract switch survives it (rollRule.ts).
+  let closedForRoll = false
+  const closeForRoll = (exitIndex: number, openTime: number) => {
+    if (pos && exitIndex >= pos.entryIndex && pos.entryTime < openTime) {
+      closedTrades.push(closePositionAt(bars, pos, exitIndex, marketFillPrice(bars[exitIndex]), 'closed_for_roll', spec, commissionPerContract))
+      pos = null
+      closedForRoll = true
+    }
+    const kept = orders.filter((o) => o.placedTime >= openTime)
+    if (kept.length !== orders.length) {
+      orders = kept
+      closedForRoll = true
+    }
+  }
+
   for (let i = fromIndexExclusive + 1; i <= toIndexInclusive; i++) {
     const bar = bars[i]
 
     // The close fell in a gap before this bar (halt, weekend): the position was
     // last priced at the bar before it, and nothing may fill on this one.
     while (holding && bar.time >= nextClose) flattenAt(i - 1)
+    // This bar is the first on a new contract: whatever is still held was last priced on the old one.
+    if (i > 0) {
+      for (const s of rolls) if (bars[i - 1].time < s.open_time && bar.time >= s.open_time) closeForRoll(i - 1, s.open_time)
+    }
 
     // A position only meets bars AFTER the one it was entered on, and an order
     // only bars after the one it was placed on. Moving the cursor back and
@@ -725,9 +749,12 @@ export function advanceReplay(
 
     // The close lands exactly at this bar's end: flatten at its close.
     while (holding && bar.time + 60 >= nextClose) flattenAt(i)
+    // The last session on the old contract ends with this bar: flat at its close.
+    const roll = nextSwitchAfter(rolls, bar.time)
+    if (roll && bar.time + 60 >= roll.close_time) closeForRoll(i, roll.open_time)
   }
 
-  return { position: pos, workingOrders: orders, closedTrades, filledOrderIds, flattenedAtClose, rejectedOrders }
+  return { position: pos, workingOrders: orders, closedTrades, filledOrderIds, flattenedAtClose, closedForRoll, rejectedOrders }
 }
 
 // ---------------------------------------------------------------------------
@@ -777,6 +804,8 @@ export interface AdvanceSessionArgs {
   capMessage?: (contracts: number, openElsewhere: number) => string | null
   // R1: the daily loss lock (see dailyLockRule.ts). null / undefined = nothing to enforce.
   dailyLock?: DailyLockRule | null
+  // Per instrument, the contract switches nothing may be held across (data version 2).
+  rolls?: Record<string, RollSwitch[]>
 }
 
 export interface AdvanceSessionResult {
@@ -787,6 +816,8 @@ export interface AdvanceSessionResult {
   flattenedAtClose: boolean
   // R1: the account reached its daily loss limit inside this step (positions flattened, orders cancelled).
   dailyLockFired: boolean
+  // The instruments a contract switch closed or cancelled something in during this step.
+  closedForRoll: string[]
 }
 
 // Advances every instrument's book from `fromTime` (exclusive) to `toTime`
@@ -812,6 +843,7 @@ export function advanceSession(args: AdvanceSessionArgs): AdvanceSessionResult {
   const rejectedOrders: { instrument: string; id: string; reason: string }[] = []
   let flattenedAtClose = false
   let dailyLockFired = false
+  const closedForRoll = new Set<string>()
 
   // The bars each feed passes over: (index of the last bar at or before fromTime, ... toTime].
   const visits: { time: number; order: number; symbol: string; index: number }[] = []
@@ -886,7 +918,9 @@ export function advanceSession(args: AdvanceSessionArgs): AdvanceSessionResult {
         commissions[v.symbol] ?? 0,
         holding,
         gate,
+        args.rolls?.[v.symbol] ?? [],
       )
+      if (result.closedForRoll) closedForRoll.add(v.symbol)
       books[v.symbol] = { position: result.position, workingOrders: result.workingOrders }
       for (const t of result.closedTrades) {
         closedTrades.push({ ...t, instrument: v.symbol })
@@ -983,7 +1017,7 @@ export function advanceSession(args: AdvanceSessionArgs): AdvanceSessionResult {
       books[symbol] = EMPTY_BOOK
     }
   }
-  return { books, closedTrades, filledOrderIds, rejectedOrders, flattenedAtClose, dailyLockFired }
+  return { books, closedTrades, filledOrderIds, rejectedOrders, flattenedAtClose, dailyLockFired, closedForRoll: [...closedForRoll] }
 }
 
 export interface OpenPositionView {

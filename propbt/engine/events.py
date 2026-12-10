@@ -35,6 +35,8 @@ class FillType(str, Enum):
     MLL_BREACH_FLATTEN = "mll_breach_flatten"
     # no-overnight / no-weekend: flat at the configured close (propbt/engine/restrictions.py)
     SESSION_CLOSE_FLATTEN = "session_close_flatten"
+    # data version 2: no position is carried across a contract switch (propbt/data/rolls.py)
+    CLOSED_FOR_ROLL = "closed_for_roll"
 
 
 @dataclass(frozen=True)

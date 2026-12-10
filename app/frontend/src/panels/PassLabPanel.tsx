@@ -549,7 +549,7 @@ function InstrumentView({ symbol, symbols, onSymbol, status, instrument }: {
 
         <p className="text-[11px] tabular-nums text-text-muted">
           {status.synthetic ? 'Synthetic fixture' : `Commit ${String(status.meta?.git_commit ?? '').slice(0, 7)}`} · generated {String(status.meta?.created_utc ?? '')} ·
-          engine convention v{String(status.meta?.engine_convention ?? '')} · rules v{String(status.meta?.rules_version ?? '')} · in-sample only · {instrument.n_nominal} nominal, {instrument.n_distinct} distinct configs · {instrument.n_starts} starts
+          engine convention v{String(status.meta?.engine_convention ?? '')} · rules v{String(status.meta?.rules_version ?? '')} · data v{String(status.meta?.data_version ?? 1)} · in-sample only · {instrument.n_nominal} nominal, {instrument.n_distinct} distinct configs · {instrument.n_starts} starts
         </p>
       </div>
     </div>

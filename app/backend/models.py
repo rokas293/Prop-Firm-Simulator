@@ -9,6 +9,8 @@ from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
+from propbt.data import versions
+
 
 class RunResultModel(BaseModel):
     passed: bool
@@ -31,6 +33,8 @@ class RunSummary(BaseModel):
     # 2 = worst-point marking + flat by 16:10). A bundle written before R1 has no key: 1.
     # Numbers from different conventions are not comparable, so every side-by-side view warns.
     engine_convention: int = 1
+    # Which bars it was computed on (propbt/data/versions.py, #47). Absent = 1.
+    data_version: int = 1
 
 
 class RunMetaResponse(RunSummary):
@@ -56,11 +60,15 @@ class RunMetaResponse(RunSummary):
     # R1: every convention present in the scope (a manual scope can span sessions of both).
     # `engine_convention` above is the lowest. More than one entry = the scope mixes them.
     engine_conventions: List[int] = Field(default_factory=list)
+    # The same for data versions (#47).
+    data_versions: List[int] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _default_conventions(self) -> "RunMetaResponse":
         if not self.engine_conventions:
             self.engine_conventions = [self.engine_convention]
+        if not self.data_versions:
+            self.data_versions = [self.data_version]
         return self
 
 
@@ -302,6 +310,8 @@ class SimAccountModel(BaseModel):
 
 
 class CreateSessionRequest(BaseModel):
+    # Which bars the session replays, fixed for its life (#47). None = the current default.
+    data_version: Optional[Literal[1, 2]] = None
     # FXR_V2_SPEC.md section 4 (G1): `assets` is the session's instrument
     # list (MNQ/MES); `instrument` stays as the single-asset shorthand and,
     # when both are given, must be one of `assets` (it becomes the primary --
@@ -680,6 +690,7 @@ class CompareWindow(BaseModel):
 
 class CompareResult(BaseModel):
     id: str
+    data_version: int = 1       # the session's bars (#47)
     session_id: str
     created_at: str
     window: CompareWindow
@@ -741,6 +752,8 @@ class SessionProgress(BaseModel):
 
 class BacktestSessionSummary(BaseModel):
     id: str
+    # Which bars the session was created on and always replays (#47). Absent = 1.
+    data_version: int = 1
     # Optional display name; the UI falls back to "<assets> · <start date>".
     name: Optional[str] = None
     # Primary instrument (== assets[0]); kept because the chart/bars/trades
@@ -806,8 +819,34 @@ class BacktestSessionSummary(BaseModel):
         return self.positions[0] if self.positions else None
 
 
+class RollSwitchModel(BaseModel):
+    """A contract switch (data version 2): flat by `close_time`, new contract from `open_time` (unix seconds)."""
+    close_time: int
+    open_time: int
+    from_contract: str
+    to_contract: str
+
+
 class BacktestSessionDetail(BacktestSessionSummary):
-    pass
+    # Per asset, the switches nothing may be held across. Empty for data version 1. Derived, never stored.
+    roll_switches: Dict[str, List[RollSwitchModel]] = Field(default_factory=dict)
+    # The version a NEW session would get, so the workspace can say when this one is older. Derived.
+    current_data_version: int = 1
+
+    @model_validator(mode="after")
+    def _derive_roll_switches(self) -> "BacktestSessionDetail":
+        self.current_data_version = versions.default_version()
+        self.roll_switches = {}
+        for asset in (self.assets or [self.instrument]) if self.data_version != 1 else []:
+            schedule = versions.roll_schedule(asset, self.data_version)
+            self.roll_switches[asset] = [
+                RollSwitchModel(
+                    close_time=int(s.close_at.timestamp()), open_time=int(s.open_at.timestamp()),
+                    from_contract=s.from_contract, to_contract=s.to_contract,
+                )
+                for s in schedule.switches
+            ]
+        return self
 
 
 class UpdateSessionNotesRequest(BaseModel):

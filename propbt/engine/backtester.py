@@ -16,6 +16,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
+from propbt.data.rolls import RollSchedule
 from propbt.engine.broker import Rejection
 from propbt.engine.convention import V3, EngineConvention
 from propbt.engine.decisions import DecisionLog
@@ -52,6 +53,7 @@ def run_backtest(
     news_events: Optional[Sequence[pd.Timestamp]] = None,
     convention: EngineConvention = V3,
     on_bars: Optional[Callable[[int], None]] = None,
+    roll_schedule: Optional[RollSchedule] = None,
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading
     actually starts (e.g. a Combine attempt wants swing/consolidation/fair-
@@ -71,12 +73,15 @@ def run_backtest(
     `news_events` (high-impact event instants, UTC) is only read when the rule set has
     `no_news` on; the holding restrictions need nothing but the config. With every
     restriction off (every existing config) the run is byte-for-byte what it was.
+
+    `roll_schedule` goes with bars of data version 2 (`propbt.data.versions.roll_schedule`): a position is
+    closed on the last bar before a contract switch. None for version 1.
     """
     stepper = EngineStepper(
         symbol=symbol, contracts=contracts, prop_rules_config=prop_rules_config,
         sessions_config=sessions_config, slippage_ticks=slippage_ticks,
         strategy=strategy, trading_start_ts=trading_start_ts, decisions=decisions,
-        news_events=news_events, convention=convention,
+        news_events=news_events, convention=convention, roll_schedule=roll_schedule,
     )
     stepper.append(df)
     if on_bars is None:

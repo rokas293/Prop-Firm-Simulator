@@ -100,7 +100,7 @@ def test_create_session_random_start_lands_inside_data_range(bt_client):
     _skip_if_no_mes_data()
     from app.backend.services import bar_service
 
-    lo, hi = bar_service.get_instrument_range("MES")
+    lo, hi = bar_service.get_instrument_range("MES", data_version=1)
     r = _create(bt_client, start_time=None, random_start=True)
     assert r.status_code == 200
     data = r.json()

@@ -10,7 +10,7 @@ import { etDayEndUnix, etDayStartUnix } from '../timeFormat'
 // in the MNQ run), so those two are derived from the run's own trades
 // instead of hardcoded here -- see TradeListPanel.
 export const SIDE_OPTIONS = ['long', 'short'] as const
-export const EXIT_TYPE_OPTIONS = ['tp', 'sl', 'time', 'eod', 'daily_lock'] as const
+export const EXIT_TYPE_OPTIONS = ['tp', 'sl', 'time', 'eod', 'daily_lock', 'closed_for_roll'] as const
 
 export type ResultFilter = 'win' | 'loss' | null
 

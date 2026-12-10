@@ -13,6 +13,7 @@ import yaml
 
 from propbt.config import ContractSpec, load_contracts, load_execution, load_prop_rules, load_sessions
 from propbt.data.loader import compute_integrity_report, estimate_roll_days, load_ohlcv
+from propbt.data.versions import default_version, roll_schedule
 from propbt.data.sessions import fair_value, session_anchor_utc, session_windows, tag_sessions
 from propbt.engine.backtester import BacktestResult, run_backtest
 from propbt.reporting.metrics import BacktestSummary, Trade, compute_stats, pair_trades, summarize
@@ -28,6 +29,10 @@ from propbt.strategy.opening_range import N_FREE_PARAMETERS, load_opening_range_
 from propbt.strategy.session_open import SessionOpenRunConfig, load_session_open_config
 
 app = typer.Typer(add_completion=False)
+
+DATA_VERSION_OPTION = typer.Option(
+    None, "--data-version", help="1 or 2 (propbt/data/versions.py); default: data.yaml's default_version",
+)
 
 
 @app.callback()
@@ -115,12 +120,13 @@ class ConfiguredBacktest:
     exec_cfg: object
     prop_cfg: object
     sliced_df: object
+    data_version: int
     result: BacktestResult
     trades: List[Trade]
     summary: BacktestSummary
 
 
-def _run_configured_backtest(config: str) -> ConfiguredBacktest:
+def _run_configured_backtest(config: str, data_version: Optional[int] = None) -> ConfiguredBacktest:
     """Shared by `backtest` and `review`: load config, run the backtest,
     pair trades, and summarize. Raises typer.Exit on bad config/data."""
     run_cfg = load_session_open_config(config)
@@ -139,7 +145,8 @@ def _run_configured_backtest(config: str) -> ConfiguredBacktest:
     sessions_cfg = load_sessions()
     exec_cfg = load_execution()
 
-    df = load_ohlcv(symbol)
+    data_version = data_version if data_version is not None else default_version()
+    df = load_ohlcv(symbol, data_version=data_version)
     sliced = df.loc[run_cfg.start: run_cfg.end]
     if len(sliced) == 0:
         typer.echo(f"No data in range {run_cfg.start} -> {run_cfg.end}")
@@ -154,6 +161,7 @@ def _run_configured_backtest(config: str) -> ConfiguredBacktest:
     result = run_backtest(
         sliced, symbol=symbol, strategy=strategy, contracts=contracts,
         prop_rules_config=prop_cfg, sessions_config=sessions_cfg, slippage_ticks=exec_cfg.slippage_ticks,
+        roll_schedule=roll_schedule(symbol, data_version),
     )
 
     spec = contracts[symbol]
@@ -177,6 +185,7 @@ def _run_configured_backtest(config: str) -> ConfiguredBacktest:
     return ConfiguredBacktest(
         config_path=config, symbol=symbol, run_cfg=run_cfg, news_cfg=news_cfg, contracts=contracts,
         spec=spec, sessions_cfg=sessions_cfg, exec_cfg=exec_cfg, prop_cfg=prop_cfg, sliced_df=sliced,
+        data_version=data_version,
         result=result, trades=trades, summary=summary,
     )
 
@@ -184,18 +193,20 @@ def _run_configured_backtest(config: str) -> ConfiguredBacktest:
 @app.command()
 def backtest(
     config: str = typer.Option(..., "--config", help="Path to a strategy run config, e.g. propbt/config/strategy.yaml"),
+    data_version: Optional[int] = DATA_VERSION_OPTION,
 ) -> None:
     """Run whichever legs are enabled in the config -- session-open
     (continuation and/or mean-reversion) and/or news-spike (continuation
     and/or mean-reversion around high-impact events) -- over the configured
     date range and print trade count, win rate, expectancy ($ and R),
     per-session and per-leg breakdowns, and the Topstep Combine result."""
-    cb = _run_configured_backtest(config)
+    cb = _run_configured_backtest(config, data_version)
     run_cfg, news_cfg, result, trades, summary = cb.run_cfg, cb.news_cfg, cb.result, cb.trades, cb.summary
     symbol, exec_cfg = cb.symbol, cb.exec_cfg
 
     typer.echo(f"=== Session-open + news-spike backtest: {symbol}  {run_cfg.start} -> {run_cfg.end} ===")
     typer.echo(f"config: {config}")
+    typer.echo(f"data version: {cb.data_version}")
     if run_cfg.continuation is not None:
         cc = run_cfg.continuation
         typer.echo(
@@ -280,12 +291,13 @@ def review(
         help="Only used to source is_oos_split_date for meta.json; missing/unreadable is fine",
     ),
     runs_dir: str = typer.Option(str(DEFAULT_RUNS_DIR), "--runs-dir", help="Where to write runs/<run_id>/"),
+    data_version: Optional[int] = DATA_VERSION_OPTION,
 ) -> None:
     """Run the same backtest as `backtest`, then write a run bundle
     (runs/<run_id>/meta.json, trades.parquet, equity.parquet, stats.json)
     for the viz app (VIZ_SPEC.md) to read -- no HTML, no recomputation on
     the read side, the engine's own numbers all the way through."""
-    cb = _run_configured_backtest(config)
+    cb = _run_configured_backtest(config, data_version)
     typer.echo(f"backtest: {cb.symbol}  {cb.run_cfg.start} -> {cb.run_cfg.end}  ({len(cb.trades)} trades)")
 
     is_oos_split_date = None
@@ -297,7 +309,7 @@ def review(
     meta = write_run_bundle(
         cb.result, cb.trades, cb.sliced_df, cb.symbol, cb.sessions_cfg, cb.prop_cfg,
         config_path=config, run_cfg=cb.run_cfg, news_cfg=cb.news_cfg,
-        is_oos_split_date=is_oos_split_date, runs_dir=runs_dir,
+        is_oos_split_date=is_oos_split_date, runs_dir=runs_dir, data_version=cb.data_version,
     )
     typer.echo(f"run bundle written to: {Path(runs_dir) / meta.run_id}")
     typer.echo(f"run_id: {meta.run_id}")
@@ -312,6 +324,7 @@ def a1(
         None, "--target-r", help="Override target_r. Log a new target in EXPERIMENT_LOG.md before running it",
     ),
     runs_dir: str = typer.Option(str(DEFAULT_RUNS_DIR), "--runs-dir", help="Where to write runs/<run_id>/"),
+    data_version: Optional[int] = DATA_VERSION_OPTION,
 ) -> None:
     """Run A1, the opening-range breakout, under the Topstep rules on IN-SAMPLE bars and write a run
     bundle. One Combine attempt from the start date: it ends when the Combine passes or fails."""
@@ -319,11 +332,12 @@ def a1(
     if target_r is not None:
         cfg = dataclasses.replace(cfg, target_r=target_r)
 
-    sliced = load_in_sample(cfg.symbol).loc[cfg.start: cfg.end]
+    data_version = data_version if data_version is not None else default_version()
+    sliced = load_in_sample(cfg.symbol, data_version=data_version).loc[cfg.start: cfg.end]
     if len(sliced) == 0:
         typer.echo(f"No in-sample data in range {cfg.start} -> {cfg.end}")
         raise typer.Exit(code=1)
-    run = run_a1(sliced, cfg)
+    run = run_a1(sliced, cfg, roll_schedule=roll_schedule(cfg.symbol, data_version))
 
     # The bundle hashes what actually ran (an override included), not the file it started from.
     with tempfile.TemporaryDirectory() as tmp:
@@ -333,12 +347,13 @@ def a1(
             run.result, run.trades, sliced, cfg.symbol, load_sessions(), run.prop_rules,
             config_path=effective, run_cfg=cfg, is_oos_split_date=OOS_FIRST_TRADING_DAY.isoformat(),
             runs_dir=runs_dir, config_name=f"a1_orb_{cfg.target_r:g}R", params_count=N_FREE_PARAMETERS,
+            data_version=data_version,
         )
 
     c, o = run.result.combine, compute_stats(run.trades)
     typer.echo(f"=== A1 opening-range breakout: {cfg.symbol}, target {cfg.target_r:g}R, flat {cfg.flat_by} ET ===")
     typer.echo(f"  combine: {c.status.upper()}" + (f"  reason={c.fail_reason}" if c.fail_reason else ""))
-    typer.echo(f"  trading days: {len(c.day_logs)}   final balance: ${c.final_balance:,.2f}")
+    typer.echo(f"  trading days: {len(c.day_logs)}   final balance: ${c.final_balance:,.2f}   data version: {data_version}")
     if o.n_trades:
         typer.echo(f"  trades: {o.n_trades}  win rate: {o.win_rate:.1%}  "
                    f"expectancy: ${o.expectancy_dollars:,.2f} ({o.expectancy_r:.3f}R)")
@@ -386,6 +401,7 @@ def _load_plot_saver():
 @app.command()
 def evaluate(
     config: str = typer.Option(..., "--config", help="Path to an evaluate config, e.g. propbt/config/evaluate.yaml"),
+    data_version: Optional[int] = DATA_VERSION_OPTION,
 ) -> None:
     """Monte Carlo + walk-forward evaluation (CLAUDE.md sections 6-7): a
     small in-sample parameter grid, robust-neighbor selection (not just
@@ -413,9 +429,16 @@ def evaluate(
     wf_cfg = eval_cfg.walk_forward
     mc_cfg = eval_cfg.monte_carlo
 
-    df = load_ohlcv(symbol)
+    data_version = data_version if data_version is not None else default_version()
+    # The walk-forward runner takes no roll schedule: under a rule set that is flat every day nothing can be
+    # held across a contract switch. Refuse the combination in which that would not be true.
+    if data_version != 1 and not prop_cfg.no_overnight:
+        typer.echo("evaluate on data version 2 needs a rule set that is flat every day")
+        raise typer.Exit(code=1)
+    df = load_ohlcv(symbol, data_version=data_version)
 
     typer.echo(f"=== Evaluate: {symbol} ===")
+    typer.echo(f"data version: {data_version}")
     typer.echo(f"strategy config: {eval_cfg.strategy_config_path}")
     typer.echo(f"in-sample:     {run_cfg.start} -> {run_cfg.end}")
     typer.echo(f"out-of-sample: {wf_cfg.out_of_sample_start} -> {wf_cfg.out_of_sample_end}  (never used for tuning)")

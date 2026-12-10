@@ -47,6 +47,7 @@ _EXIT_TYPE_MAP = {
     FillType.DAILY_LOCK_FLATTEN.value: "daily_lock",
     FillType.MLL_BREACH_FLATTEN.value: "eod",
     FillType.SESSION_CLOSE_FLATTEN.value: "session_close",
+    FillType.CLOSED_FOR_ROLL.value: "closed_for_roll",
 }
 
 TRADE_COLUMNS = [
@@ -255,6 +256,8 @@ class RunMeta:
     # R1: which account-judging convention produced the run (1 close-marked, 2 worst-point +
     # 16:10 holding). A bundle written before R1 has no key and reads as 1.
     engine_convention: int = 2
+    # Which bars the run read (propbt/data/versions.py). Written only when it is not 1: absent means 1.
+    data_version: int = 1
 
     def to_dict(self) -> dict:
         return {
@@ -268,6 +271,7 @@ class RunMeta:
             },
             "params_count": self.params_count,
             "engine_convention": self.engine_convention,
+            **({} if self.data_version == 1 else {"data_version": self.data_version}),
         }
 
 
@@ -285,8 +289,9 @@ def write_run_bundle(
     runs_dir: Union[str, Path] = DEFAULT_RUNS_DIR,
     config_name: Optional[str] = None,
     params_count: Optional[int] = None,
+    data_version: int = 1,
 ) -> RunMeta:
-    """`params_count` is for a strategy that is not made of legs (A1), whose `run_cfg` only needs
+    """`data_version` is the version of the bars the run read; `params_count` is for a strategy that is not made of legs (A1), whose `run_cfg` only needs
     `start` and `end`; None counts the legs' free parameters, as before."""
     runs_dir = Path(runs_dir)
     config_path = Path(config_path)
@@ -323,6 +328,7 @@ def write_run_bundle(
         ),
         params_count=count_free_parameters(run_cfg, news_cfg) if params_count is None else params_count,
         engine_convention=int(getattr(result, "engine_convention", 2)),
+        data_version=data_version,
     )
     (run_dir / "meta.json").write_text(json.dumps(meta.to_dict(), indent=2), encoding="utf-8")
     return meta

@@ -84,6 +84,8 @@ import MagnifierPanel from '../panels/MagnifierPanel'
 import PlaceOrderDialog from './PlaceOrderDialog'
 import SessionTopBar from './SessionTopBar'
 import { sessionConventionNote } from '../analytics/engineConvention'
+import { sessionDataNote } from '../analytics/dataVersion'
+import { closedForRollNotice } from '../chart/rollRule'
 import SessionBottomBar from './SessionBottomBar'
 import SessionChartToolbar from './SessionChartToolbar'
 import KLDrawingToolbar from '../panels/KLDrawingToolbar'
@@ -698,9 +700,11 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   // shared cursor is a TIME, and each instrument's fills only ever meet its own
   // bars at or before it. The chart shows the active instrument's.
   const primarySymbol = session?.instrument ?? null
+  // The session's own bars, for every request below (null until the session is here).
+  const dataVersion = session ? (session.data_version ?? 1) : null
   const secondarySymbol = session?.assets?.find((a) => a !== session.instrument) ?? null
-  const primaryQuery = useBars(primarySymbol, '1min', barsWindow?.from ?? null, barsWindow?.to ?? null, MAX_POINTS, true)
-  const secondaryQuery = useBars(secondarySymbol, '1min', barsWindow?.from ?? null, barsWindow?.to ?? null, MAX_POINTS, true)
+  const primaryQuery = useBars(dataVersion, primarySymbol, '1min', barsWindow?.from ?? null, barsWindow?.to ?? null, MAX_POINTS, true)
+  const secondaryQuery = useBars(dataVersion, secondarySymbol, '1min', barsWindow?.from ?? null, barsWindow?.to ?? null, MAX_POINTS, true)
   const onSecondary = secondarySymbol !== null && activeInstrument === secondarySymbol
   const bars = onSecondary ? secondaryQuery.data : primaryQuery.data
   const barsFetching = onSecondary ? secondaryQuery.isFetching : primaryQuery.isFetching
@@ -1069,6 +1073,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
       toTime: bars[newIndex].time,
       commissions,
       holding,
+      rolls: session.roll_switches,
       cap: manualMaxContracts,
       newsRefusal: (barTime) => newsWindowRefusal(newsEventsRef.current, newsGate, barTime),
       // R1: the daily loss lock: flatten, cancel, no entries until the next trading day. The numbers
@@ -1089,6 +1094,11 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     if (result.flattenedAtClose && holding) {
       setIsPlaying(false)
       setOrderNotice(flattenNotice(holding, active))
+    }
+    // A contract switch closed a position or cancelled orders: say so, and stop auto-play so it is seen.
+    if (result.closedForRoll.length > 0) {
+      setIsPlaying(false)
+      setOrderNotice(closedForRollNotice(result.closedForRoll))
     }
     // The account reached its daily loss limit inside this step: everything was flattened.
     if (result.dailyLockFired) {
@@ -1327,7 +1337,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     const earliest = Math.max(Math.min(barsWindow.from, chartHistory?.from ?? barsWindow.from), barsWindow.to - SESSION_BANDS_MAX_DAYS * 86400)
     return Math.floor(earliest / 86400) * 86400
   }, [barsWindow?.from, barsWindow?.to, chartHistory?.from])
-  const { data: sessionsInView } = useSessions(activeInstrumentOrNull, sessionsFrom, barsWindow?.to ?? null)
+  const { data: sessionsInView } = useSessions(dataVersion, activeInstrumentOrNull, sessionsFrom, barsWindow?.to ?? null)
   // G7: the economic calendar over the same span -- schedule only. The chart draws it
   // (ahead of the cursor too: a scheduled release is public in advance) and, with a
   // no-news rule, the broker gate and the entry buttons read it.
@@ -1418,6 +1428,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   // the cursor on every step (useReplayIndicators). Nothing is computed in the
   // browser: the two are only spliced where the tail starts.
   const { data: indicatorHistory } = useIndicators(
+    dataVersion,
     activeInstrumentOrNull,
     chartTf,
     chartHistory?.from ?? null,
@@ -1425,6 +1436,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     enabledIndicators,
   )
   const indicatorTail = useReplayIndicators({
+    dataVersion: dataVersion ?? 1,
     instrument: activeInstrumentOrNull,
     timeframe: chartTf,
     tfSeconds: chartTfSeconds,
@@ -2542,6 +2554,11 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
           {sessionConventionNote(session.engine_convention)}
         </p>
       )}
+      {sessionDataNote(session.data_version, session.current_data_version) && (
+        <p role="note" className="border-b border-border bg-surface px-3 py-1 text-xs text-text-muted">
+          {sessionDataNote(session.data_version, session.current_data_version)}
+        </p>
+      )}
 
       <SessionChartToolbar
         assets={session.assets}
@@ -2607,6 +2624,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
         <div className="relative min-h-0 min-w-0 flex-1">
           <ChartKL
             ref={klChartRef}
+            dataVersion={dataVersion}
             instrument={activeInstrument}
             timeframe={chartTf}
             from={chartHistory?.from ?? null}
@@ -2811,6 +2829,7 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
 
       {magnifyActive && magnifyBarTime !== null && (
         <MagnifierPanel
+          dataVersion={dataVersion}
           instrument={activeInstrument}
           timeframe={chartTf}
           tfSeconds={chartTfSeconds}

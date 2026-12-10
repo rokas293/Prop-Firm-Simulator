@@ -207,6 +207,11 @@ def load_execution(path: str = "execution.yaml") -> ExecutionConfig:
     return ExecutionConfig(slippage_ticks=int(raw["slippage_ticks"]))
 
 
+def load_default_data_version(path: str = "data.yaml") -> int:
+    """Which data version NEW results use (propbt/data/versions.py)."""
+    return int(_load_yaml(path).get("default_version", 1))
+
+
 def load_data_paths(path: str = "data.yaml") -> Dict[str, Path]:
     raw = _load_yaml(path)
     paths = {}

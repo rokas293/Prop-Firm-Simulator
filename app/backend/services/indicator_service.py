@@ -68,13 +68,13 @@ def _to_points(series: Dict[str, pd.Series], visible_from: pd.Timestamp) -> Dict
 
 
 def get_indicators(
-    instrument: str, tf: str, ts_from: int, ts_to: int, which: List[str]
+    instrument: str, tf: str, ts_from: int, ts_to: int, which: List[str], *, data_version: int
 ) -> Dict[str, List[models.IndicatorPoint]]:
     unknown = set(which) - KNOWN_INDICATORS
     if unknown:
         raise UnknownIndicator(unknown)
 
-    df = _load_raw(instrument)
+    df = _load_raw(instrument, data_version)
     start = pd.Timestamp(ts_from, unit="s", tz="UTC") - pd.Timedelta(minutes=WARMUP_MINUTES)
     end = pd.Timestamp(ts_to, unit="s", tz="UTC")
     window = df.loc[start:end]
@@ -84,7 +84,7 @@ def get_indicators(
 
 
 def get_indicators_as_of(
-    instrument: str, tf: str, ts_from: int, cursor: int, since: int, which: List[str]
+    instrument: str, tf: str, ts_from: int, cursor: int, since: int, which: List[str], *, data_version: int
 ) -> Dict[str, List[models.IndicatorPoint]]:
     """Indicators as a replay at `cursor` sees them (FXR_V2_SPEC.md section 5,
     G5): computed ONLY from 1-minute bars at or before `cursor` (the cursor bar
@@ -102,7 +102,7 @@ def get_indicators_as_of(
     if unknown:
         raise UnknownIndicator(unknown)
 
-    df = _load_raw(instrument)
+    df = _load_raw(instrument, data_version)
     start = pd.Timestamp(ts_from, unit="s", tz="UTC") - pd.Timedelta(minutes=WARMUP_MINUTES)
     end = pd.Timestamp(cursor, unit="s", tz="UTC")
     # Label slicing is inclusive: bars with open time <= cursor, nothing after.

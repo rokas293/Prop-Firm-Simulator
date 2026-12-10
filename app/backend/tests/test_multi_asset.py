@@ -205,7 +205,7 @@ def bars(monkeypatch):
     """Flat 1m bars for both micros; a test dips one in place."""
     frames = {"MNQ": _flat_bars(20000.0), "MES": _flat_bars(5000.0)}
     for sym, df in frames.items():
-        monkeypatch.setitem(bar_service._RAW_CACHE, sym, df)
+        monkeypatch.setitem(bar_service._RAW_CACHE, (sym, 1), df)
     return frames
 
 

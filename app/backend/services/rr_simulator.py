@@ -45,6 +45,7 @@ from zoneinfo import ZoneInfo
 
 from app.backend import models
 from app.backend.services import bar_service
+from propbt.data import versions
 from propbt.config import load_contracts, load_sessions
 
 MIN_TRADES = 3
@@ -108,16 +109,23 @@ class TradeOutcome:
     drawdown_r: float
 
 
-def _path_for(trade: models.ManualTrade, cursor_time: int, rule: FlattenRule) -> Optional[Tuple[pd.DataFrame, bool]]:
+def _path_for(
+    trade: models.ManualTrade, cursor_time: int, rule: FlattenRule, data_version: int,
+) -> Optional[Tuple[pd.DataFrame, bool]]:
     """The 1m bars a counterfactual of `trade` may use, as (bars, entry_bar_included),
     or None when the instrument has no data for it."""
     try:
-        raw = bar_service._load_raw(trade.instrument)
+        raw = bar_service._load_raw(trade.instrument, data_version)
     except bar_service.UnknownInstrument:
         return None
     entry = pd.Timestamp(trade.entry_time, unit="s", tz="UTC")
     last_allowed = pd.Timestamp(cursor_time, unit="s", tz="UTC")
     close = next_close_after(rule, entry)
+    # Data version 2: a counterfactual cannot hold across a contract switch either (#47).
+    schedule = versions.roll_schedule(trade.instrument, data_version)
+    switch = None if schedule is None else schedule.next_after(entry)
+    if switch is not None:
+        close = min(close, switch.close_at)
 
     idx = raw.index
     start = int(idx.searchsorted(entry, side="left"))
@@ -240,7 +248,7 @@ def simulate(
             if not risk > 0:
                 exclude(EXCLUDE_BAD_STOP)
                 continue
-            path = _path_for(t, s.cursor_time, rule)
+            path = _path_for(t, s.cursor_time, rule, s.data_version)
             if path is None:
                 exclude(EXCLUDE_NO_DATA)
                 continue

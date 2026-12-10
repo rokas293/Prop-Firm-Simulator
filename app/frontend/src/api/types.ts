@@ -4,6 +4,8 @@
 
 import type { PersistedOverlay } from '../chart/kl/drawingOverlays'
 
+import type { RollSwitch } from '../chart/rollRule'
+
 export interface RunResult {
   passed: boolean
   fail_reason: string | null
@@ -169,6 +171,8 @@ export interface RunSummary {
   params_count: number
   // R1: 1 = judged at bar closes, no 16:10 holding; 2 = worst-point marking + flat by 16:10. Absent = 1.
   engine_convention?: number
+  // Which bars it was computed on (analytics/dataVersion.ts). Absent = 1.
+  data_version?: number
 }
 
 export interface RunMeta extends RunSummary {
@@ -188,6 +192,7 @@ export interface RunMeta extends RunSummary {
   autopilot_interruptions?: number
   // R1: every convention present in the scope (a scope of sessions can span both).
   engine_conventions?: number[]
+  data_versions?: number[]
 }
 
 export const MANUAL_RUN_PREFIX = 'bt:'
@@ -775,6 +780,7 @@ export interface CompareResult {
   runs: CompareRun[]
   // R1: the engine convention the runs were made under (absent = 1, stored before R1).
   engine_convention?: number
+  data_version?: number
 }
 
 export interface BacktestSessionSummary {
@@ -810,6 +816,11 @@ export interface BacktestSessionSummary {
   // R1: 2 = judged by the worst-point / 16:10 / daily-lock-flatten convention (a session created after R1).
   // Absent = 1: a session from before, which keeps the rules it was played under.
   engine_convention?: number
+  // The bars the session was created on and always replays (absent = 1).
+  data_version?: number
+  // Detail only: the version new sessions get, and per asset the contract switches (data version 2).
+  current_data_version?: number
+  roll_switches?: Record<string, RollSwitch[]>
   account: SimAccount
   // G7: at most one open position per asset; they share the one cursor and account.
   positions: PersistedPosition[]

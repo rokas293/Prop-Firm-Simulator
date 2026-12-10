@@ -301,7 +301,7 @@ def test_the_daily_loss_limit_is_optional_in_the_equity_timeline(bt_client):
 
 @pytest.mark.needs_data
 def test_end_date_must_be_after_the_start_and_inside_the_data(bt_client):
-    lo, hi = bts.bar_service.get_instrument_range("MES")
+    lo, hi = bts.bar_service.get_instrument_range("MES", data_version=1)
     assert _create(bt_client, end_date=_start() - 60).status_code == 400
     r = _create(bt_client, end_date=hi + DAY)
     assert r.status_code == 400 and "after MES's last available data" in r.json()["detail"]
@@ -310,7 +310,7 @@ def test_end_date_must_be_after_the_start_and_inside_the_data(bt_client):
 
 @pytest.mark.needs_data
 def test_random_start_with_a_duration_derives_the_end_inside_the_data(bt_client):
-    lo, hi = bts.bar_service.get_instrument_range("MES")
+    lo, hi = bts.bar_service.get_instrument_range("MES", data_version=1)
     r = _create(bt_client, random_start=True, start_time=None, random_duration_seconds=7 * DAY)
     assert r.status_code == 200, r.text
     s = r.json()
@@ -345,7 +345,7 @@ def test_setup_options_list_the_ranges_and_presets(bt_client):
     r = bt_client.get("/api/bt-sessions/setup-options")
     assert r.status_code == 200
     body = r.json()
-    lo, hi = bts.bar_service.get_instrument_range("MES")
+    lo, hi = bts.bar_service.get_instrument_range("MES", data_version=1)
     assert body["ranges"]["MES"] == {"min": lo, "max": hi}
     assert set(body["ranges"]) == {"MNQ", "MES"}
     assert [p["id"] for p in body["presets"]] == ["topstep_50k"]
@@ -404,7 +404,7 @@ def test_progress_is_complete_when_the_cursor_reaches_the_last_bar_of_the_end_da
     start = _start()
     end = start + 2 * DAY
     sid = _create(bt_client, end_date=end).json()["id"]
-    last = bts.bar_service.last_bar_time_at_or_before("MES", end)
+    last = bts.bar_service.last_bar_time_at_or_before("MES", end, data_version=1)
     bt_client.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": last, "position": None, "working_orders": []})
     p = next(s for s in bt_client.get("/api/bt-sessions").json() if s["id"] == sid)["progress"]
     assert p["complete"] is True and p["fraction"] > 0.99 and p["trading_days_remaining"] == 0

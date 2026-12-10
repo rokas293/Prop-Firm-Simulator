@@ -169,6 +169,8 @@ export interface PositionToolSpec {
 }
 
 interface ChartKLProps {
+  // The bars of the session or run shown (null while that is loading: nothing is fetched on a guess).
+  dataVersion: number | null
   instrument: string | null
   timeframe: string
   from: number | null
@@ -590,6 +592,7 @@ function withReadyChart(chart: Chart | null, hasData: boolean, fn: (chart: Chart
 // PART_A_REVISED_klinecharts.md's own "sync crosshair if feasible."
 const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   {
+    dataVersion,
     instrument,
     timeframe,
     from,
@@ -816,8 +819,8 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   // what was captured at that time -- refs, updated every render, same
   // pattern as ChartTV/PriceChart use for their own event-subscription
   // closures.
-  const requestRef = useRef({ instrument, timeframe, from, to })
-  requestRef.current = { instrument, timeframe, from, to }
+  const requestRef = useRef({ instrument, timeframe, from, to, dataVersion })
+  requestRef.current = { instrument, timeframe, from, to, dataVersion }
   const tradesRef = useRef(trades)
   tradesRef.current = trades
   const selectedTradeRef = useRef(selectedTrade)
@@ -1591,7 +1594,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     chart.setDataLoader({
       getBars: ({ type, callback }) => {
         const req = requestRef.current
-        if (type !== 'init' || !req.instrument || req.from == null || req.to == null) {
+        if (type !== 'init' || !req.instrument || req.from == null || req.to == null || req.dataVersion == null) {
           callback([], { forward: false, backward: false })
           return
         }
@@ -1615,7 +1618,9 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
         // pan sequence blocked the main thread for ~755ms across 7 tasks,
         // one over 200ms) and after (see this phase's commit message for
         // the re-measured numbers).
-        fetchBarsInWorker({ instrument: req.instrument, tf: req.timeframe, from: req.from, to: req.to, max_points: 5000 })
+        fetchBarsInWorker({
+          instrument: req.instrument, tf: req.timeframe, from: req.from, to: req.to, max_points: 5000, data_version: req.dataVersion,
+        })
           .then((bars) => {
             // A replay chart: an answer for a window/timeframe that has since been
             // replaced is dropped (the replacement's own load is already under way).
@@ -2009,7 +2014,7 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
     if (period) chart.setPeriod(period)
 
     chart.resetData()
-  }, [instrument, timeframe, from, to])
+  }, [instrument, timeframe, from, to, dataVersion])
 
   // Trades/selection/theme/density changed but the window didn't (e.g.
   // picking a different already-visible trade, a theme switch, or toggling
