@@ -20,6 +20,10 @@ from propbt.data.resample import resample_ohlcv
 
 _RAW_CACHE: Dict[str, pd.DataFrame] = {}
 
+# Instruments the app refuses to serve although a data file may exist, and why. ZN: the file holds each contract
+# until expiry, but ZN's liquidity leaves it weeks earlier, so about a quarter of its days are nearly empty (#47).
+UNAVAILABLE = {"ZN": "ZN is not available: its contract rolls are not handled yet"}
+
 # ladder of resample targets to step up through when a window is too wide
 _TF_LADDER = ["1min", "5min", "15min", "1h", "4h", "1D"]
 
@@ -30,7 +34,18 @@ class UnknownInstrument(Exception):
         self.instrument = instrument
 
 
+class InstrumentUnavailable(UnknownInstrument):
+    """A known instrument the app does not serve for now. A subclass, so every caller that handles an unknown
+    instrument handles this one the same way."""
+
+    def __init__(self, instrument: str):
+        Exception.__init__(self, UNAVAILABLE[instrument])
+        self.instrument = instrument
+
+
 def _load_raw(instrument: str) -> pd.DataFrame:
+    if instrument in UNAVAILABLE:
+        raise InstrumentUnavailable(instrument)
     if instrument not in _RAW_CACHE:
         try:
             _RAW_CACHE[instrument] = load_ohlcv(instrument)

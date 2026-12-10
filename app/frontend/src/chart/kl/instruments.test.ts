@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { INSTRUMENTS, findInstrument, pricePrecisionFromTick, tfToPeriod, tfToSeconds } from './instruments'
+import { INSTRUMENTS, findInstrument, pricePrecisionFromTick, symbolMenu, tfToPeriod, tfToSeconds } from './instruments'
 import { SESSION_TIMEFRAMES } from '../replayBars'
 
 describe('kl instruments', () => {
+  it('lists instruments with a run, and ZN as unavailable whether or not one exists (#47)', () => {
+    for (const runs of [[], ['MNQ'], ['MNQ', 'ZN']]) {
+      const menu = symbolMenu(runs)
+      expect(menu.filter((i) => i.unavailable).map((i) => i.symbol), runs.join()).toEqual(['ZN'])
+      expect(menu.filter((i) => !i.unavailable).map((i) => i.symbol)).toEqual(runs.filter((r) => r !== 'ZN'))
+    }
+  })
+
   it('finds a known instrument and returns undefined for an unknown one', () => {
     expect(findInstrument('MNQ')?.description).toBe('Micro E-mini Nasdaq-100')
     expect(findInstrument('ES')).toBeUndefined()

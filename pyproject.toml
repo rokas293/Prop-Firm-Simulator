@@ -18,6 +18,8 @@ plots = ["matplotlib>=3.8"]
 dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.8", "matplotlib>=3.8"]
 viz = ["fastapi>=0.110", "uvicorn>=0.29", "anthropic>=0.40"]
 research = ["numba>=0.60", "psutil>=5.9"]
+# Only for scripts/fetch_contracts.py, which downloads licensed data on the owner's account. Nothing else imports it.
+fetch = ["databento>=0.50"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

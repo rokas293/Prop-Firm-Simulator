@@ -33,6 +33,7 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 - **E2 (Pass Lab), closed 2026-11-30.** Headline: *no in-sample evidence that the strategy beats random entries at any tested sizing.* The best raw pass rate (about 24%) is not the result; the gap to the random-entry null (about 22%) is, and its CI includes zero. Pre-registration: `docs/experiments/E2_prereg.md`. Results and parity: `docs/experiments/`. Commit `02e0550` is the last E2 commit.
 - **E1, dropped 2026-11-30.** Never run.
 - **E2's frozen root paths no longer apply (2026-11-30).** After E2 closed, the market data moved from the project root to the git-ignored `data/` folder (`PROPBT_DATA_DIR`), and `propbt/config`, `propbt/data` and `propbt/research/pass_lab/freeze.py` changed with it. So the hashes and root file paths in `docs/experiments/E2_inputs.json` and `E2_prereg.md` describe the E2 checkout (`02e0550`), not the current tree, and the live "repo matches the manifest" test was removed. Those files are history and are not edited.
+- **E2 stays a data version 1 result (decided 2026-12-10, #47).** Today's data (version 1) holds each MNQ/MES contract until it expires, so expiry-week bars are thin and expiry Friday has no New York session; 7.2% (MNQ) and 7.3% (MES) of the in-sample signals fall in expiry weeks. E2 will not be re-run on the planned volume-rolled version 2, and the effect on its pass rates was not measured.
 
 ## Strategy funnel (ROADMAP Track A)
 

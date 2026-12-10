@@ -24,6 +24,7 @@ app/frontend/dist/
 # ...and the synthetic reference (results derived from generated bars, never market data)
 !tests/fixtures/synthetic_golden/*.parquet
 *.dbn
+*.dbn.zst
 *.csv
 *.xlsx
 /data/

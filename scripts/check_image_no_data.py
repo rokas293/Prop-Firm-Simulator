@@ -2,7 +2,7 @@
 
 Input is the tarball `docker save` writes (legacy `manifest.json` layout or OCI `index.json` + `blobs/`).
 Every layer is read, not just the final filesystem, so a data file that a later layer deletes is still found.
-It exits 1 and lists every offender when a layer holds a .parquet / .csv / .dbn / .xlsx file (compared
+It exits 1 and lists every offender when a layer holds a .parquet / .csv / .dbn / .dbn.zst / .xlsx file (compared
 case-insensitively), with ONE exemption:
 
   * files under /opt/venv/lib/python3.11/site-packages/ (the exact venv path of docker/backend.Dockerfile,
@@ -24,7 +24,7 @@ import sys
 import tarfile
 from pathlib import PurePosixPath
 
-DATA_SUFFIXES = (".parquet", ".csv", ".dbn", ".xlsx")
+DATA_SUFFIXES = (".parquet", ".csv", ".dbn", ".dbn.zst", ".xlsx")
 EXEMPT_PREFIX = "opt/venv/lib/python3.11/site-packages/"
 EXEMPT_MAX_BYTES = 1024 * 1024
 
