@@ -1,6 +1,6 @@
 # OCI VM retry
 
-`.github/workflows/oci-vm-retry.yml` keeps trying to create the Oracle Always Free VM (the future Jenkins host, see `ROADMAP.md` and `jenkins/README.md`) until Oracle has capacity. Always Free ARM capacity is usually "Out of host capacity", so one try rarely works; every 10 minutes it tries again, by itself.
+`.github/workflows/oci-vm-retry.yml` keeps trying to create the Oracle Always Free VM (the future Jenkins host, see `ROADMAP.md` and `jenkins/README.md`) until Oracle has capacity. Always Free ARM capacity is usually "Out of host capacity", so one try rarely works; it is scheduled to try again every 10 minutes (GitHub often skips runs: see [Local trigger](#local-trigger-windows)).
 
 ## What it does
 
@@ -24,10 +24,30 @@ The only thing it can create is that apply job on that stack, so it cannot creat
 
 No OCID, IP address, job id, or instance name is printed. Raw `oci` output goes to files in the runner's temp dir and is never echoed (its errors contain request URLs with OCIDs); ids it reads are masked with `::add-mask::`; there is no `set -x` and no `--debug`. `tests/test_oci_retry_workflow.py` checks these properties, and that every `oci` call is on the allowlist with exactly one mutating call (the apply).
 
+## Local trigger (Windows)
+
+GitHub's schedule is unreliable here: one scheduled run in about 16 hours. `scripts/oci-retry-local.ps1` makes a Windows laptop start the workflow instead. **It is temporary: uninstall it once the VM exists.**
+
+```powershell
+powershell -ExecutionPolicy RemoteSigned -File scripts\oci-retry-local.ps1 install
+powershell -ExecutionPolicy RemoteSigned -File scripts\oci-retry-local.ps1 status
+powershell -ExecutionPolicy RemoteSigned -File scripts\oci-retry-local.ps1 uninstall
+```
+
+How it works:
+
+- `install` registers the Task Scheduler task **"OCI VM retry trigger"**, which runs `gh workflow run oci-vm-retry.yml --repo rokas293/Prop-Firm-Simulator --ref main` every 10 minutes. The first run is 10 minutes after installing; to run one now, `Start-ScheduledTask -TaskName 'OCI VM retry trigger'`.
+- It runs only while you are logged on (a locked screen counts), on battery too. It does not wake the PC and opens no window. A sleeping or switched-off laptop triggers nothing.
+- It uses the `gh` login you already have. No token is created or stored, and no password is saved with the task.
+- The task runs a **copy** of the script in `%LOCALAPPDATA%\OciVmRetry\`. After changing the script, run `install` again.
+- The log is `%LOCALAPPDATA%\OciVmRetry\trigger.log`, one line per run (`ok` or `FAILED`), rotated to `trigger.log.1` at 64 KB. **Read the log, not Task Scheduler's "Last Run Result"**: that is 0 even when `gh` fails.
+- `ok` means GitHub accepted the request, not that a VM was created: see [Reading the runs](#reading-the-runs). The workflow's own schedule stays on; its one-run-at-a-time rule and preflight apply to both.
+
 ## Stop it
 
-- `gh workflow disable oci-vm-retry.yml`, or Actions -> "OCI VM retry" -> **...** -> **Disable workflow**.
-- It also disables itself after it creates the VM.
+- **The local trigger:** `... oci-retry-local.ps1 uninstall` (the log stays). To pause it only: `Disable-ScheduledTask -TaskName 'OCI VM retry trigger'`.
+- **The workflow:** `gh workflow disable oci-vm-retry.yml`, or Actions -> "OCI VM retry" -> **...** -> **Disable workflow**. The local trigger then logs `FAILED` every 10 minutes until it is uninstalled.
+- The workflow also disables itself after it creates the VM. **That does not remove the local task: uninstall it** when the issue "Oracle VM created" appears.
 - A run in progress finishes; an apply job already started at Oracle keeps going, and the next run (if any) skips while it runs.
 
 ## Re-enable it
@@ -60,6 +80,6 @@ Troubleshooting the red ones:
 
 - GitHub runs `schedule` only from the **default branch**: the loop starts when the file is merged to `main`. Until then only **Run workflow** works.
 - GitHub **disables scheduled workflows after 60 days without repository activity**. Re-enable it if that happens.
-- Schedules are best effort: runs can start late or be skipped.
+- Schedules are best effort: runs can start late or be skipped. That is why the [local trigger](#local-trigger-windows) exists.
 - The workflow cannot check that the stack's shape is Always Free eligible; that is the stack's responsibility.
 - The OCI CLI is pinned (`oci-cli==3.98.0`); its dependencies are not hash-locked. Bump the pin on purpose.
