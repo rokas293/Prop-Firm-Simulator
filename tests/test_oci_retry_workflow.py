@@ -53,7 +53,7 @@ def test_triggers_concurrency_permissions_and_timeout():
     assert set(on) == {"schedule", "workflow_dispatch"}
     assert doc["concurrency"] == {"group": "oci-vm-retry", "cancel-in-progress": False}
     assert doc["permissions"] == {"contents": "read", "issues": "write", "actions": "write"}
-    assert doc["jobs"]["retry"]["timeout-minutes"] == 15
+    assert doc["jobs"]["retry"]["timeout-minutes"] == 18
 
 
 def test_the_cli_is_pinned_and_no_third_party_action_runs():
@@ -115,3 +115,27 @@ def test_the_instance_name_is_not_hard_coded():
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "jenkins-vm" not in text
     assert "scripts/oci_instance_name.py" in text
+
+
+def test_each_run_starts_with_a_random_delay():
+    first = _doc()["jobs"]["retry"]["steps"][0]
+    assert first["run"] == 'sleep "$((RANDOM % 91))"'
+
+
+def test_the_helper_scripts_are_checked_out():
+    checkout = next(step for step in _doc()["jobs"]["retry"]["steps"] if "uses" in step)
+    assert checkout["with"]["sparse-checkout"].split() == ["scripts/oci_instance_name.py", "scripts/oci_retry_checks.py"]
+
+
+def test_the_watchdog_runs_whenever_this_run_created_no_job_and_the_vm_does_not_exist():
+    steps = _doc()["jobs"]["retry"]["steps"]
+    names = [step.get("name", "") for step in steps]
+    watchdog = steps[-2]
+    assert watchdog["name"].startswith("Watchdog")
+    assert names.index("Apply the stack") < len(steps) - 2
+    assert watchdog["if"] == "steps.preflight.outputs.vm_exists != 'true' && steps.apply.outputs.job_created != 'true'"
+    assert "recent-apply --jobs \"$OCI_WORK/jobs.json\" --hours 6" in watchdog["run"]
+    preflight = next(step for step in steps if step.get("id") == "preflight")["run"]
+    assert "vm_exists=true" in preflight
+    apply = next(step for step in steps if step.get("id") == "apply")["run"]
+    assert apply.index("create-apply-job") < apply.index("job_created=true")
