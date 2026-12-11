@@ -7,6 +7,9 @@ name: OCI VM retry
 # below). The stack's own Terraform decides what exists; this workflow never calls any other create/launch API, and
 # it refuses to apply unless the stack's configuration defines exactly one instance.
 #
+# Two refusals of the apply job are expected and stay green: Oracle's rate limit and "a job is already running". A
+# watchdog turns the run red if no apply job has been created for 6 hours, so that quiet never hides a dead loop.
+#
 # This repository is PUBLIC and so are its run logs: no OCID, IP address, job id or instance name is ever printed.
 # Raw output of `oci` goes to files in $RUNNER_TEMP and is never echoed (its errors carry request URLs with OCIDs);
 # derived ids are masked with ::add-mask:: the moment they are read; the one error excerpt that is shown is redacted.
@@ -33,7 +36,7 @@ jobs:
   retry:
     name: Create the VM if Oracle has capacity
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 18   # up to 90 s of random delay, then up to 10 minutes and more waiting for the apply job
     env:
       # The OCI CLI reads OCI_CLI_* from the environment: no config file, and the private key never touches disk.
       OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
@@ -47,9 +50,15 @@ jobs:
       run:
         shell: bash
     steps:
+      # The laptop's trigger and GitHub's schedule fire on the same minutes; spread the calls to Oracle.
+      - name: Random delay (0-90 s)
+        run: sleep "$((RANDOM % 91))"
+
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/oci_instance_name.py
+          sparse-checkout: |
+            scripts/oci_instance_name.py
+            scripts/oci_retry_checks.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -145,6 +154,7 @@ jobs:
           fi
           if [ -n "$live" ]; then
             echo "::notice title=VM already exists::An instance with the stack's display name exists (state: $live). Nothing to do."
+            echo "vm_exists=true" >> "$GITHUB_OUTPUT"
             go=false
           fi
 
@@ -159,6 +169,7 @@ jobs:
             fi
             if [ "$busy" != "0" ]; then
               echo "::notice title=Stack busy::Another job on the stack is still running. Skipping this run."
+              echo "A job was already running on the stack at $(date -u +%H:%M) UTC; no apply job created." >> "$GITHUB_STEP_SUMMARY"
               go=false
             fi
           fi
@@ -176,13 +187,29 @@ jobs:
           }
 
           if ! oci resource-manager job create-apply-job --stack-id "$OCI_STACK_ID" --execution-plan-strategy AUTO_APPROVED --display-name "oci-vm-retry-$GITHUB_RUN_ID" > "$work/created.json" 2> "$work/err.txt"; then
-            status="$(sed -n '/^{/,$p' "$work/err.txt" | jq -r '.status // empty' 2>/dev/null || true)"
-            code="$(sed -n '/^{/,$p' "$work/err.txt" | jq -r '.code // empty' 2>/dev/null || true)"
+            read -r kind status code <<< "$(python3 -I scripts/oci_retry_checks.py create-error --stderr "$work/err.txt")"
+            if [ "$kind" = ratelimited ]; then
+              echo "result=ratelimited" >> "$GITHUB_OUTPUT"
+              echo "::notice title=Rate limited by Oracle::429 TooManyRequests: no apply job was created. Will try again on the next run."
+              echo "Rate limited by Oracle (429 TooManyRequests) at $(date -u +%H:%M) UTC; no apply job created." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # A job that started after the preflight. Oracle documents no code for it, so a 409 alone is not trusted:
+            # it counts only if a fresh job list really shows an active job.
+            if [ "$kind" = conflict ] \
+              && oci resource-manager job list --stack-id "$OCI_STACK_ID" --sort-by TIMECREATED --sort-order DESC --limit 10 > "$work/jobs.json" 2> "$work/err.txt" \
+              && python3 -I scripts/oci_retry_checks.py busy --jobs "$work/jobs.json"; then
+              echo "result=busy" >> "$GITHUB_OUTPUT"
+              echo "::notice title=Stack busy::Another job on the stack is running (HTTP 409, code: $code). No apply job was created."
+              echo "A job was already running on the stack at $(date -u +%H:%M) UTC (409 $code); no apply job created." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "::error title=Could not create the apply job::HTTP status: ${status:-none}, code: ${code:-none}"
             exit 1
           fi
           job_id="$(jq -r '.data.id' "$work/created.json")"
           echo "::add-mask::$job_id"
+          echo "job_created=true" >> "$GITHUB_OUTPUT"
           echo "Apply job created; waiting for it (up to 10 minutes)."
 
           # Our own poll (every 15 s, 10 min at most): a transient read error just means "ask again".
@@ -223,6 +250,16 @@ jobs:
               exit 1
               ;;
           esac
+
+      # The quiet outcomes above must not add up to a loop that never tries. Runs only when this run created no apply
+      # job, and counts from the stack's job list as Oracle returned it above.
+      - name: Watchdog (an apply job in the last 6 hours)
+        if: steps.preflight.outputs.vm_exists != 'true' && steps.apply.outputs.job_created != 'true'
+        run: |
+          if ! python3 -I scripts/oci_retry_checks.py recent-apply --jobs "$OCI_WORK/jobs.json" --hours 6; then
+            echo "::error title=No apply job in 6 hours::No apply job has been created on the stack for 6 hours: every try is being refused, or a job is stuck. Check the run summaries and the Oracle console."
+            exit 1
+          fi
 
       # Only after a SUCCEEDED apply. Disables the workflow even if the issue fails, so a created VM never leaves the loop on.
       - name: Open the issue and disable this workflow
