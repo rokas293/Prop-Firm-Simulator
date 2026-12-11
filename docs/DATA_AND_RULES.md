@@ -57,7 +57,8 @@ Topstep $50k Combine rules the `propbt` engine models. See also
     the engine and in manual replay. Version 1 has no switches.
   - Every result records `data_version` (absent = 1). A stored session or run
     stays on its own version. The default for new work is `default_version` in
-    `propbt/config/data.yaml` (1), never 2 without the manifest.
+    `propbt/config/data.yaml` (2 since 2026-12), never 2 without the manifest (without it, 1).
+    Pass Lab (E2) still reads version 1 only and says so in its header.
 - **Data-day flags (#47).** Bars are never removed or filled in. The flags are
   committed in `propbt/config/data_days.yaml` (`propbt/data/quality.py`),
   written by the version 2 build, and apply to both data versions.

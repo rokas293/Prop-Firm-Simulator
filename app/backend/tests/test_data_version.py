@@ -80,6 +80,24 @@ def test_a_session_records_its_version_and_gets_the_switches(client, data):
     }]
 
 
+def test_version_2_is_the_default_for_new_sessions_once_built_and_old_ones_keep_theirs(client, data, monkeypatch):
+    from propbt.data import versions
+    old = _create(client).json()                                       # made while the default was still 1
+    monkeypatch.setattr(versions, "load_default_data_version", lambda: 2)
+    assert _create(client).json()["data_version"] == 1                 # version 2 not built here: version 1
+    _build_v2(data)
+    fresh = _create(client).json()
+    assert (fresh["data_version"], fresh["current_data_version"]) == (2, 2)
+    assert _create(client, data_version=1).json()["data_version"] == 1  # still asked for by name
+    kept = client.get(f"/api/bt-sessions/{old['id']}").json()
+    assert (kept["data_version"], kept["current_data_version"], kept["roll_switches"]) == (1, 2, {})
+
+
+def test_the_shipped_default_is_version_2():
+    from propbt.config import load_default_data_version
+    assert load_default_data_version() == 2
+
+
 def _save(client, sid, cursor, **book):
     return client.patch(f"/api/bt-sessions/{sid}/cursor", json={"cursor_time": _unix(cursor), **book})
 

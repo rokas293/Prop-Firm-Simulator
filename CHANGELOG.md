@@ -12,7 +12,7 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - `scripts/fetch_contracts.py`: per-contract MNQ/MES bars from Databento, cost shown first (new `fetch` extra).
 - **Data versions** (#47): results, sessions and runs record which data they were made on, and a volume-rolled version 2
   can sit next to the original files. With version 2, nothing is held across a contract switch ("closed for roll").
-  Version 1 stays the default. Its in-sample results do not change.
+  Its in-sample results on version 1 do not change.
   (A run that covers an excluded day, below, no longer opens a position on it, on either version.)
 - **Data-day flags** (#47): degraded dates are flagged in replay, and a trading day with an hour or more of data
   missing (2025-11-28 only) takes no new position in research runs.
@@ -23,6 +23,10 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   and the check report (`docs/data/DATA_V2_CHECK.md`).
 
 ### Changed
+- **Data version 2 is the default for new work** (`default_version: 2` in `propbt/config/data.yaml`): new sessions and
+  new `run.py` runs use the volume-rolled bars, where the manifest exists (otherwise version 1). A stored session or run
+  keeps its own `data_version`, and its bars. The session header, the run viewer and the runs list show which one.
+  Pass Lab (E2) stays on version 1.
 - A stop **entry** that the bar gaps through now fills at the open instead of the trigger. No earlier strategy used stop
   entries, so no recorded result moves.
 - The data-leak guards (repo and image) now refuse `.xlsx` and `.dbn.zst` as well.

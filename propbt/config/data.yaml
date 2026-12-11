@@ -4,8 +4,9 @@
 # open/high/low/close (float64) + volume (uint64). No embedded symbol/
 # expiration/roll metadata in the files themselves.
 # Which data version new results use (propbt/data/versions.py, #47). 1 = the files below. 2 = the volume-rolled
-# MNQ/MES series in <data dir>/v2/, used only where its manifest exists. Stays 1 until version 2 is approved.
-default_version: 1
+# MNQ/MES series in <data dir>/v2/, used only where its manifest exists (without it, new work falls back to 1).
+# Version 2 is the default for NEW sessions and runs since 2026-12; a stored session or run keeps its own version.
+default_version: 2
 symbols:
   MES:
     path: MES_1m.parquet

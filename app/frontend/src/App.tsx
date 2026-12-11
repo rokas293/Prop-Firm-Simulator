@@ -13,6 +13,7 @@ import LiveRegion from './components/LiveRegion'
 import { useUiStore } from './state/uiStore'
 import { MANUAL_ALL_SESSIONS_RUN_ID, isManualRunId } from './api/types'
 import { usePerfStore } from './state/perfStore'
+import { dataVersionTag, dataVersionTitle } from './analytics/dataVersion'
 import { applyThemeToDocument, useThemeBase, useThemeStore } from './state/themeStore'
 import { isShortcut, isTypingTarget } from './keyboard/shortcuts'
 
@@ -124,6 +125,14 @@ export default function App() {
                 <span className="font-mono text-xs text-text-muted">{selectedRunId}</span>
               )}
               {run && <span className="text-xs text-text-muted">{(run.instruments?.length ? run.instruments.join(' + ') : run.instrument)}</span>}
+              {run && (
+                <span
+                  className="text-xs text-text-muted"
+                  title={dataVersionTitle(run.data_versions ?? run.data_version)}
+                >
+                  {dataVersionTag(run.data_versions ?? run.data_version)}
+                </span>
+              )}
             </>
           )}
           <span className="ml-auto">

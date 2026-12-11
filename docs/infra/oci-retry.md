@@ -15,7 +15,7 @@ Every 10 minutes (and on **Run workflow**), one run at a time, each starting aft
    - *A job is already running* (it started after the preflight): green, the same way. Oracle documents no error code for this, so the workflow accepts an HTTP 409 only if a fresh job list shows an active job.
    - Any other error: the run **fails** (red), with a redacted excerpt (OCIDs and IPs replaced by `<ocid>` / `<ip>`).
    - Success: opens the issue **"Oracle VM created"** (no IP, no OCIDs; "see the Oracle console") and runs `gh workflow disable oci-vm-retry.yml`.
-5. **Watchdog.** A run that created no apply job fails (red) if the stack's job list has no apply job from the last 6 hours, so a loop that is always refused does not stay green. It does nothing once the VM exists. While it is tripped every run is red; the first apply job that gets through clears it. After a long pause (the laptop was off) one refused try is enough to trip it.
+5. **Watchdog.** A refused attempt (the rate limit, or a job already running) completes the step "Attempt refused (no apply job created)". When this run and the 5 runs before it all did, the run fails (red), so a loop that is always refused does not stay green. It counts attempts, not hours: a night with the laptop off makes few attempts and trips nothing. A run that created a job (even one that ended in "Out of host capacity"), a red run, or a run from before this step existed ends the count; cancelled runs are not attempts. After a red run the count starts again, so while Oracle keeps refusing it is red every 6th attempt. If GitHub's run history cannot be read it warns and stays green.
 
 The only thing it can create is that apply job on that stack, so it cannot create a second or paid instance outside what the stack's Terraform defines.
 
@@ -78,7 +78,7 @@ Troubleshooting the red ones:
 | auth check, key unreadable | `OCI_CLI_KEY_CONTENT` must be the whole PEM including header and footer lines |
 | "Instance name not found in the stack" | the stack's Terraform must have exactly one `oci_core_instance` directly (not inside a module) with a literal or `var.` display name; see the reason line above the annotation |
 | "Apply job ... not an out-of-capacity error" | read the redacted excerpt; quota/limit errors mean the stack asks for more than Always Free allows |
-| "No apply job in 6 hours" | every try has been refused for 6 hours (read the run summaries: rate limit or busy stack), or a job is stuck on the stack: cancel it in the Oracle console |
+| "6 refused attempts in a row" | this attempt and the 5 before it were refused (read the run summaries: rate limit or busy stack), or a job is stuck on the stack: cancel it in the Oracle console |
 | "VM not found after a successful apply" | the apply succeeded but no instance with that name is RUNNING/PROVISIONING; check the console. The workflow disables itself anyway |
 
 ## Limits

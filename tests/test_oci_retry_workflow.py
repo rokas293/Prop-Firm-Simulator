@@ -9,6 +9,8 @@ from pathlib import Path
 
 import yaml
 
+from scripts import oci_retry_checks as checks
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "oci-vm-retry.yml"
 SECRETS = {"OCI_CLI_USER", "OCI_CLI_TENANCY", "OCI_CLI_FINGERPRINT", "OCI_CLI_REGION", "OCI_CLI_KEY_CONTENT", "OCI_STACK_ID"}
@@ -127,15 +129,19 @@ def test_the_helper_scripts_are_checked_out():
     assert checkout["with"]["sparse-checkout"].split() == ["scripts/oci_instance_name.py", "scripts/oci_retry_checks.py"]
 
 
-def test_the_watchdog_runs_whenever_this_run_created_no_job_and_the_vm_does_not_exist():
+def test_the_watchdog_runs_only_after_a_refused_attempt():
     steps = _doc()["jobs"]["retry"]["steps"]
     names = [step.get("name", "") for step in steps]
-    watchdog = steps[-2]
+    marker, watchdog = steps[-3], steps[-2]
+    assert marker["name"] == checks.REFUSED_STEP and marker["id"] == "refused"      # later runs look for this name
+    assert marker["if"] == "steps.preflight.outputs.refused == 'true' || steps.apply.outputs.refused == 'true'"
     assert watchdog["name"].startswith("Watchdog")
-    assert names.index("Apply the stack") < len(steps) - 2
-    assert watchdog["if"] == "steps.preflight.outputs.vm_exists != 'true' && steps.apply.outputs.job_created != 'true'"
-    assert "recent-apply --jobs \"$OCI_WORK/jobs.json\" --hours 6" in watchdog["run"]
+    assert watchdog["if"] == "steps.refused.outcome == 'success'"
+    assert names.index("Apply the stack") < names.index(marker["name"])
+    assert "refused-streak --runs" in watchdog["run"] and "need=5" in watchdog["run"]
+    assert "recent-apply" not in watchdog["run"]
     preflight = next(step for step in steps if step.get("id") == "preflight")["run"]
-    assert "vm_exists=true" in preflight
+    assert "vm_exists=true" in preflight and "refused=true" in preflight
     apply = next(step for step in steps if step.get("id") == "apply")["run"]
+    assert apply.count("refused=true") == 2
     assert apply.index("create-apply-job") < apply.index("job_created=true")

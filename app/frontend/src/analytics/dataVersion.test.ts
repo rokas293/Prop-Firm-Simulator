@@ -1,11 +1,19 @@
 // Data versions (#47): when a view says which bars its numbers come from.
 import { describe, expect, it } from 'vitest'
-import { dataVersionOf, mixedDataNotice, sessionDataNote } from './dataVersion'
+import { dataVersionOf, dataVersionTag, dataVersionTitle, mixedDataNotice, sessionDataNote } from './dataVersion'
 
 describe('data versions', () => {
   it('treats a result with none as version 1', () => {
     expect(dataVersionOf(undefined)).toBe(1)
     expect(dataVersionOf(null)).toBe(1)
+  })
+
+  it('tags a result with the version of its bars', () => {
+    expect(dataVersionTag(undefined)).toBe('data v1')
+    expect(dataVersionTag(2)).toBe('data v2')
+    expect(dataVersionTag([2, 1, 2])).toBe('data v1 + v2')
+    expect(dataVersionTitle(2)).toContain('rolled by volume')
+    expect(dataVersionTitle([1, 2])).toContain('until expiry; v2')
   })
 
   it('warns only when the versions differ', () => {

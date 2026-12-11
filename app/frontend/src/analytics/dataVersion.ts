@@ -7,6 +7,20 @@ export const DATA_VERSION_NAMES: Record<number, string> = {
   2: 'v2: rolled by volume',
 }
 
+// The short tag the headers carry: "data v2", or "data v1 + v2" for a scope that spans both.
+export function dataVersionTag(versions: (number | null | undefined)[] | number | null | undefined): string {
+  const list = Array.isArray(versions) ? versions : [versions]
+  const d = [...new Set(list.map(dataVersionOf))].sort((a, b) => a - b)
+  return `data ${d.map((v) => `v${v}`).join(' + ')}`
+}
+
+// Its hover text: the names of the versions in it.
+export function dataVersionTitle(versions: (number | null | undefined)[] | number | null | undefined): string {
+  const list = Array.isArray(versions) ? versions : [versions]
+  const d = [...new Set(list.map(dataVersionOf))].sort((a, b) => a - b)
+  return d.map((v) => DATA_VERSION_NAMES[v] ?? `v${v}`).join('; ')
+}
+
 export function dataVersionOf(v: number | null | undefined): number {
   return v ?? 1
 }

@@ -1,6 +1,6 @@
 import ConventionNotice from '../components/ConventionNotice'
 import { conventionLabel, conventionOf, mixedConventionNotice } from '../analytics/engineConvention'
-import { mixedDataNotice } from '../analytics/dataVersion'
+import { dataVersionOf, dataVersionTitle, mixedDataNotice } from '../analytics/dataVersion'
 import { useState } from 'react'
 import { usePrefetchRun, useRuns } from '../api/hooks'
 import { useUiStore } from '../state/uiStore'
@@ -101,6 +101,7 @@ export default function RunsListPage() {
             <th className="micro-label py-1 pr-4 text-left">Result</th>
             <th className="num micro-label py-1 pr-4">Params</th>
             <th className="micro-label py-1 pr-4 text-left" title="Engine convention the run was made under">Engine</th>
+            <th className="micro-label py-1 pr-4 text-left" title="Which bars the run was computed on">Data</th>
             <th className="micro-label py-1 pr-4 text-left"></th>
           </tr>
         </thead>
@@ -169,6 +170,13 @@ export default function RunsListPage() {
                 title={conventionLabel(run.engine_convention)}
               >
                 v{conventionOf(run.engine_convention)}
+              </td>
+              <td
+                className="cursor-pointer pr-4 tabular-nums text-text-muted"
+                onClick={() => selectRun(run.run_id)}
+                title={dataVersionTitle(run.data_version)}
+              >
+                v{dataVersionOf(run.data_version)}
               </td>
               <td className="pr-4">
                 <a

@@ -84,7 +84,7 @@ import MagnifierPanel from '../panels/MagnifierPanel'
 import PlaceOrderDialog from './PlaceOrderDialog'
 import SessionTopBar from './SessionTopBar'
 import { sessionConventionNote } from '../analytics/engineConvention'
-import { sessionDataNote } from '../analytics/dataVersion'
+import { dataVersionTag, dataVersionTitle, sessionDataNote } from '../analytics/dataVersion'
 import { dataFlagNotice } from '../chart/dataFlags'
 import { closedForRollNotice } from '../chart/rollRule'
 import SessionBottomBar from './SessionBottomBar'
@@ -2454,7 +2454,8 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
       <SessionTopBar
         badge={<DemoBadge />}
         name={sessionDisplayName(session, fmtEtLongDate)}
-        subtitle={session.end_date !== null ? `to ${fmtEtLongDate(session.end_date)}` : ''}
+        subtitle={[session.end_date !== null ? `to ${fmtEtLongDate(session.end_date)}` : '', dataVersionTag(session.data_version)].filter(Boolean).join(' · ')}
+        subtitleTitle={dataVersionTitle(session.data_version)}
         disciplineLock={session.discipline_lock ? { engaged: session.lock_floor_time !== null } : null}
         onBack={() => selectSession(null)}
         menu={{

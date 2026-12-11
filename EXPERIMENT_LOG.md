@@ -42,6 +42,7 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 - **Expectation:** numbers move only through the 13 in-sample expiry weeks (thin expiring contract before, no New York session on expiry Friday).
 - **Fixed in advance:** A1's kill stands whatever version 2 shows, and nothing is tuned or revived from this comparison.
 - **E2 is not re-run** (decided earlier). Version 2 does not become the default with this.
+  - *Update 2026-12-11:* version 2 became the default for new sessions and runs (`default_version: 2`) after this re-run. E2 is still not re-run and still reads version 1 only; the Eval Lab (#38) is the version 2 successor.
 - **Result (2026-12-11, `docs/experiments/data_v2_rerun.md`, 504 jobs, in-sample only):**
   - **Version 1 reproduces the published numbers exactly** (R2 report and A1 validation: trade counts, nets, Combine failure days, attempt tallies, walk-forward).
   - **Every trade that differs is in an expiry week** (by trading day: the Sunday evening opening the week belongs to it). The bars differ on no other trading day.
