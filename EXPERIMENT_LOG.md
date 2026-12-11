@@ -42,6 +42,12 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 - **Expectation:** numbers move only through the 13 in-sample expiry weeks (thin expiring contract before, no New York session on expiry Friday).
 - **Fixed in advance:** A1's kill stands whatever version 2 shows, and nothing is tuned or revived from this comparison.
 - **E2 is not re-run** (decided earlier). Version 2 does not become the default with this.
+- **Result (2026-12-11, `docs/experiments/data_v2_rerun.md`, 504 jobs, in-sample only):**
+  - **Version 1 reproduces the published numbers exactly** (R2 report and A1 validation: trade counts, nets, Combine failure days, attempt tallies, walk-forward).
+  - **Every trade that differs is in an expiry week** (by trading day: the Sunday evening opening the week belongs to it). The bars differ on no other trading day.
+  - **A1 (logged rule): 821 trades, PF 1.104, +$7,231 on version 1; 834 trades, PF 1.102, +$7,186 on version 2.** Below the 1.15 line on both. **The kill stands.** Nothing tuned.
+  - **R2: nothing changes in kind.** All four single backtests under the Combine still fail on the loss limit (MNQ lasts 21 to 29 days longer, MES 8); no attempt passes on either version (0 of 448 90-day and 0 of 40 365-day attempts); the walk-forward picks the same point. The largest move is MES's unending trade list: -$13,949 to -$12,523 (PF 0.860 to 0.874), still negative.
+  - Version 2 does not become the default with this.
 
 ## Data disclosures
 

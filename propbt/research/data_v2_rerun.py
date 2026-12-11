@@ -37,7 +37,7 @@ from propbt.config import (
     load_sessions,
 )
 from propbt.data import quality, versions
-from propbt.data.sessions import tag_sessions
+from propbt.data.sessions import tag_sessions, trading_day
 from propbt.engine.backtester import run_backtest
 from propbt.engine.events import FillType
 from propbt.reporting import run_bundle as rb
@@ -255,10 +255,13 @@ def _summary(trades: list[list]) -> list[str]:
 
 
 def differing_trades(old: list[list], new: list[list]) -> tuple[int, int, int, int]:
-    """Trades present in only one version: (v1 only, v2 only) in expiry weeks, then outside them."""
+    """Trades present in only one version: (v1 only, v2 only) in expiry weeks, then outside them.
+
+    By the entry's TRADING day: the Sunday evening that opens an expiry week belongs to it."""
     a, b = {tuple(t) for t in old}, {tuple(t) for t in new}
     only = [a - b, b - a]
-    inside = [sum(in_roll_week(_day(t[0])) for t in side) for side in only]
+    sessions = load_sessions()
+    inside = [sum(in_roll_week(trading_day(pd.Timestamp(t[0]), sessions)) for t in side) for side in only]
     return inside[0], inside[1], len(only[0]) - inside[0], len(only[1]) - inside[1]
 
 
@@ -300,7 +303,8 @@ def report(results: dict) -> str:
             row.append(" / ".join(_summary(part)[:3]))
         rows.append(row)
     lines += _table(["year", "v1: trades / net / PF", "v2: trades / net / PF"], rows)
-    lines += ["", "Where the two differ (a trade is the same only if entry, exit and result all match):", ""]
+    lines += ["", ("Where the two differ (a trade is the same only if entry, exit and result all match; weeks are "
+                  "counted by trading day, which starts at 18:00 ET the evening before):"), ""]
     rows = [[timing, *differing_trades(a1[(timing, 1)]["trades"], a1[(timing, 2)]["trades"])]
             for timing in ("logged", "aligned")]
     lines += _table(["timing", "expiry weeks: only v1", "only v2", "other weeks: only v1", "only v2"], rows)
