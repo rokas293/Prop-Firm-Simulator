@@ -596,6 +596,7 @@ function PlaybackPill({ pb }: { pb: PlaybackProps }) {
 export default function SessionTopBar({
   name,
   subtitle,
+  subtitleTitle,
   disciplineLock,
   onBack,
   menu,
@@ -607,6 +608,8 @@ export default function SessionTopBar({
   // e.g. "to Mar 14", muted, after the name (the name already carries the asset; the
   // timeframes are on the chart toolbar and the pill). Empty = nothing shown.
   subtitle: string
+  // Hover text for the subtitle (the data version's name).
+  subtitleTitle?: string
   // null = no lock on this session; otherwise whether it has engaged.
   disciplineLock: { engaged: boolean } | null
   onBack: () => void
@@ -625,7 +628,11 @@ export default function SessionTopBar({
         <span className="truncate text-sm text-text" title={name}>
           {name}
         </span>
-        {subtitle && <span className="ml-2 hidden whitespace-nowrap text-xs text-text-muted md:inline">{subtitle}</span>}
+        {subtitle && (
+          <span className="ml-2 hidden whitespace-nowrap text-xs text-text-muted md:inline" title={subtitleTitle}>
+            {subtitle}
+          </span>
+        )}
         {disciplineLock && (
           <span
             className="ml-1 hidden items-center gap-1 text-xs text-text-muted lg:flex"

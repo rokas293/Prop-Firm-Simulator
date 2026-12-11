@@ -8,7 +8,9 @@ name: OCI VM retry
 # it refuses to apply unless the stack's configuration defines exactly one instance.
 #
 # Two refusals of the apply job are expected and stay green: Oracle's rate limit and "a job is already running". A
-# watchdog turns the run red if no apply job has been created for 6 hours, so that quiet never hides a dead loop.
+# watchdog turns the run red when this run and the 5 attempts before it were all refused or throttled (it counts
+# attempts, not hours: a night with the laptop off makes few attempts and trips nothing), so that quiet never hides
+# a dead loop.
 #
 # This repository is PUBLIC and so are its run logs: no OCID, IP address, job id or instance name is ever printed.
 # Raw output of `oci` goes to files in $RUNNER_TEMP and is never echoed (its errors carry request URLs with OCIDs);
@@ -170,6 +172,7 @@ jobs:
             if [ "$busy" != "0" ]; then
               echo "::notice title=Stack busy::Another job on the stack is still running. Skipping this run."
               echo "A job was already running on the stack at $(date -u +%H:%M) UTC; no apply job created." >> "$GITHUB_STEP_SUMMARY"
+              echo "refused=true" >> "$GITHUB_OUTPUT"
               go=false
             fi
           fi
@@ -190,6 +193,7 @@ jobs:
             read -r kind status code <<< "$(python3 -I scripts/oci_retry_checks.py create-error --stderr "$work/err.txt")"
             if [ "$kind" = ratelimited ]; then
               echo "result=ratelimited" >> "$GITHUB_OUTPUT"
+              echo "refused=true" >> "$GITHUB_OUTPUT"
               echo "::notice title=Rate limited by Oracle::429 TooManyRequests: no apply job was created. Will try again on the next run."
               echo "Rate limited by Oracle (429 TooManyRequests) at $(date -u +%H:%M) UTC; no apply job created." >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -200,6 +204,7 @@ jobs:
               && oci resource-manager job list --stack-id "$OCI_STACK_ID" --sort-by TIMECREATED --sort-order DESC --limit 10 > "$work/jobs.json" 2> "$work/err.txt" \
               && python3 -I scripts/oci_retry_checks.py busy --jobs "$work/jobs.json"; then
               echo "result=busy" >> "$GITHUB_OUTPUT"
+              echo "refused=true" >> "$GITHUB_OUTPUT"
               echo "::notice title=Stack busy::Another job on the stack is running (HTTP 409, code: $code). No apply job was created."
               echo "A job was already running on the stack at $(date -u +%H:%M) UTC (409 $code); no apply job created." >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -251,15 +256,44 @@ jobs:
               ;;
           esac
 
-      # The quiet outcomes above must not add up to a loop that never tries. Runs only when this run created no apply
-      # job, and counts from the stack's job list as Oracle returned it above.
-      - name: Watchdog (an apply job in the last 6 hours)
-        if: steps.preflight.outputs.vm_exists != 'true' && steps.apply.outputs.job_created != 'true'
+      # The quiet outcomes above must not add up to a loop that never gets through. This step runs only in a run whose
+      # attempt was refused (429, or a job already running); that it ran is how later runs recognise it.
+      - name: Attempt refused (no apply job created)
+        id: refused
+        if: steps.preflight.outputs.refused == 'true' || steps.apply.outputs.refused == 'true'
+        run: echo "Refused or throttled - no apply job was created in this run."
+
+      # Red when this run and the 5 before it were all refused. The count is of attempts, newest first, over the last
+      # runs of this workflow; a run that created a job, went red, or ran before this step existed ends the streak,
+      # and a cancelled run is not an attempt. After a red run the count starts again: while Oracle keeps refusing,
+      # it is red every 6th attempt. If the run history cannot be read, that is a warning and the run stays green.
+      - name: Watchdog (6 refused attempts in a row)
+        if: steps.refused.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if ! python3 -I scripts/oci_retry_checks.py recent-apply --jobs "$OCI_WORK/jobs.json" --hours 6; then
-            echo "::error title=No apply job in 6 hours::No apply job has been created on the stack for 6 hours: every try is being refused, or a job is stuck. Check the run summaries and the Oracle console."
+          work="$OCI_WORK"
+          need=5
+          unreadable() { echo "::warning title=Watchdog could not read the run history::The check for 6 refused attempts in a row was skipped."; exit 0; }
+
+          # The newest runs that are not cancelled or skipped, as "id conclusion"; then each one's steps, one JSON line a run.
+          gh run list --workflow oci-vm-retry.yml --status completed --limit 12 --json databaseId,conclusion \
+            --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][:6][] | "\(.databaseId) \(.conclusion)"' > "$work/runlist.txt" 2> /dev/null || unreadable
+          : > "$work/runs.ndjson"
+          while read -r id conclusion; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+              --jq "{id: $id, conclusion: \"$conclusion\", steps: [.jobs[].steps[] | {name, conclusion}]}" >> "$work/runs.ndjson" 2> /dev/null || unreadable
+          done < "$work/runlist.txt"
+
+          rc=0
+          python3 -I scripts/oci_retry_checks.py refused-streak --runs "$work/runs.ndjson" --need "$need" || rc=$?
+          if [ "$rc" = 0 ]; then
+            echo "::error title=6 refused attempts in a row::Oracle refused or throttled this attempt and the 5 before it (rate limit or a job already running), and no apply job was created. Check the run summaries and the Oracle console for a stuck job."
             exit 1
           fi
+          [ "$rc" = 2 ] && unreadable
+          exit 0
 
       # Only after a SUCCEEDED apply. Disables the workflow even if the issue fails, so a created VM never leaves the loop on.
       - name: Open the issue and disable this workflow
