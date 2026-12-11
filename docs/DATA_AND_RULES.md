@@ -58,6 +58,15 @@ Topstep $50k Combine rules the `propbt` engine models. See also
   - Every result records `data_version` (absent = 1). A stored session or run
     stays on its own version. The default for new work is `default_version` in
     `propbt/config/data.yaml` (1), never 2 without the manifest.
+- **Data-day flags (#47).** Bars are never removed or filled in. The flags are
+  committed in `propbt/config/data_days.yaml` (`propbt/data/quality.py`),
+  written by the version 2 build, and apply to both data versions.
+  - **Degraded** (UTC dates Databento marks): shown in replay, used as is.
+  - **Excluded** (a trading day with 60 or more consecutive minutes missing;
+    only 2025-11-28 so far): backtests, Combine attempts and A1 open no
+    position on it and cancel working orders. Manual orders are not affected.
+  - Pass Lab does not read the flag. No in-sample day is excluded, and a test
+    fails if one ever is.
 - **Sparse bars** (Databento emits a bar only when a trade occurs).
   MES/MNQ are dense; **ZN has ~10x more small intra-session gaps** in thin
   hours because it simply doesn't trade every minute. Do NOT forward-fill

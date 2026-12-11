@@ -30,7 +30,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import AbstractSet, Dict, List, Optional, Sequence
 
 import pandas as pd
 
@@ -48,6 +48,7 @@ from propbt.engine.restrictions import next_close_after, restrictions_for
 from propbt.strategy.base import BarState, Strategy
 
 _ONE_BAR = pd.Timedelta(minutes=1)
+REASON_EXCLUDED_DAY = "excluded_day"
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,7 @@ class EngineStepper:
         prop_rules: Optional[PropRulesTracker] = None,
         convention: EngineConvention = V3,
         roll_schedule: Optional[RollSchedule] = None,
+        excluded_days: AbstractSet[dt.date] = frozenset(),
     ):
         self.symbol = symbol
         self.convention = convention
@@ -131,6 +133,8 @@ class EngineStepper:
         self.roll_schedule = roll_schedule
         self._roll: Optional[RollSwitch] = None
         self._roll_ready = False
+        # Trading days on which no position is opened (data-quality exclusions, propbt/data/quality.py).
+        self.excluded_days = excluded_days
 
         self.broker = Broker(
             contracts=contracts,
@@ -272,6 +276,12 @@ class EngineStepper:
                 broker.cancel_pending(symbol)
                 self._roll = schedule.next_after(self._roll.open_at)
 
+        # 0c. an excluded day: an order decided on an earlier day must not fill on it
+        excluded = trading_day in self.excluded_days
+        if excluded:
+            for order in broker.cancel_pending(symbol):
+                broker.rejections.append(Rejection(ts, symbol, order.ts, REASON_EXCLUDED_DAY))
+
         # 1. fills for decisions made on earlier bars, using only bar i's OHLC
         worst_point = self.convention.worst_point
         start_positions = dict(broker.open_positions) if worst_point else None
@@ -358,7 +368,10 @@ class EngineStepper:
             )
             orders = list(self.strategy.on_bar(state))
             for order in orders:
-                broker.submit_order(order)
+                if excluded:
+                    broker.rejections.append(Rejection(ts, symbol, order.ts, REASON_EXCLUDED_DAY))
+                else:
+                    broker.submit_order(order)
 
         return BarOutcome(bar, bar_fills, status, balance, equity, orders, called, None)
 

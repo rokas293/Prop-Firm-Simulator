@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
+from propbt.data.rolls import RollSchedule
 from propbt.data.sessions import tag_sessions
 from propbt.sim.combine import DEFAULT_WARMUP_DAYS, CombineAttempt, run_combine_attempt
 from propbt.strategy.base import Strategy
@@ -83,12 +84,13 @@ def run_monte_carlo(
     slippage_ticks: int = 1,
     warmup_days: int = DEFAULT_WARMUP_DAYS,
     max_calendar_days: Optional[int] = None,
+    roll_schedule: Optional[RollSchedule] = None,
 ) -> MonteCarloResult:
     attempts = [
         run_combine_attempt(
             df, symbol, strategy_factory, contracts, prop_rules_config, sessions_config,
             start_date=d, slippage_ticks=slippage_ticks, warmup_days=warmup_days,
-            max_calendar_days=max_calendar_days,
+            max_calendar_days=max_calendar_days, roll_schedule=roll_schedule,
         )
         for d in start_dates
     ]

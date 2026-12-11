@@ -85,6 +85,7 @@ import PlaceOrderDialog from './PlaceOrderDialog'
 import SessionTopBar from './SessionTopBar'
 import { sessionConventionNote } from '../analytics/engineConvention'
 import { sessionDataNote } from '../analytics/dataVersion'
+import { dataFlagNotice } from '../chart/dataFlags'
 import { closedForRollNotice } from '../chart/rollRule'
 import SessionBottomBar from './SessionBottomBar'
 import SessionChartToolbar from './SessionChartToolbar'
@@ -2444,7 +2445,9 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
     marks[symbol] = at?.feed[at.index]?.close
   }
   const unrealizedPnl = sessionUnrealizedPnl(books, marks)
-  const hasNotices = orderNotice !== null || toast !== null || banner !== null
+  // It comes and goes with the cursor, so it floats over the chart with the other notices.
+  const flaggedDay = dataFlagNotice(session.data_flags ?? [], cursorTime)
+  const hasNotices = orderNotice !== null || toast !== null || banner !== null || flaggedDay !== null
 
   return (
     <div className="flex h-full w-full flex-col bg-bg">
@@ -2706,6 +2709,12 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
           )}
           {hasNotices && (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-4">
+              {flaggedDay && (
+                <p className="pointer-events-auto max-w-xl rounded bg-surface-2 px-3 py-2 text-xs text-text-muted shadow-lg" role="status">
+                  <span className="text-warning">Flagged data day. </span>
+                  {flaggedDay}
+                </p>
+              )}
               {banner && (
                 <p className="pointer-events-auto rounded bg-surface-2 px-3 py-2 text-xs text-text-muted shadow-lg" role="status">
                   {banner}

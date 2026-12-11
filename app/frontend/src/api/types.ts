@@ -4,6 +4,7 @@
 
 import type { PersistedOverlay } from '../chart/kl/drawingOverlays'
 
+import type { DataDayFlag } from '../chart/dataFlags'
 import type { RollSwitch } from '../chart/rollRule'
 
 export interface RunResult {
@@ -821,6 +822,7 @@ export interface BacktestSessionSummary {
   // Detail only: the version new sessions get, and per asset the contract switches (data version 2).
   current_data_version?: number
   roll_switches?: Record<string, RollSwitch[]>
+  data_flags?: DataDayFlag[]
   account: SimAccount
   // G7: at most one open position per asset; they share the one cursor and account.
   positions: PersistedPosition[]

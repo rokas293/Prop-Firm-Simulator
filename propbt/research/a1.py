@@ -13,6 +13,7 @@ from propbt.config import (
     load_prop_rules,
     load_sessions,
 )
+from propbt.data import quality
 from propbt.data.rolls import RollSchedule
 from propbt.data.sessions import tag_sessions
 from propbt.engine.backtester import BacktestResult, run_backtest
@@ -51,7 +52,7 @@ def run_a1(
     result = run_backtest(
         df, symbol=config.symbol, strategy=OpeningRangeBreakout(config, spec), contracts=contracts,
         prop_rules_config=rules, sessions_config=sessions, slippage_ticks=execution.slippage_ticks,
-        roll_schedule=roll_schedule,
+        roll_schedule=roll_schedule, excluded_days=quality.excluded_days(),
     )
     # A1's risk is the day's range, so each trade's R is measured against its own fill-to-stop distance.
     trades = [

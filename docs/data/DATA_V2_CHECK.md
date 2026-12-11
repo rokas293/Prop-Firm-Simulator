@@ -145,6 +145,7 @@ Every trading day of v2, from its 18:00 ET open (Sunday evenings included) to it
 3. **Exclude from research only a trading day with 60 or more consecutive minutes missing** (the table above): no new entries that day, and its overnight levels are not used. The rule reads only the bars' timestamps, so it can be fixed now, before any version 2 result exists.
 4. Do not exclude a day for the flag alone: that would drop FOMC days, which are real trading days.
 5. Keep the committed roll calendar as built, even where a flagged day decided a switch.
+6. The flags are committed in `propbt/config/data_days.yaml` (`propbt/data/quality.py`).
 
 ## Hashes (SHA-256)
 

@@ -10,8 +10,9 @@ tests/test_backtester.py for the structural tests.
 """
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import AbstractSet, Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -54,6 +55,7 @@ def run_backtest(
     convention: EngineConvention = V3,
     on_bars: Optional[Callable[[int], None]] = None,
     roll_schedule: Optional[RollSchedule] = None,
+    excluded_days: AbstractSet[dt.date] = frozenset(),
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading
     actually starts (e.g. a Combine attempt wants swing/consolidation/fair-
@@ -76,12 +78,15 @@ def run_backtest(
 
     `roll_schedule` goes with bars of data version 2 (`propbt.data.versions.roll_schedule`): a position is
     closed on the last bar before a contract switch. None for version 1.
+
+    `excluded_days`: trading days on which no position is opened. Research entry points pass
+    `propbt.data.quality.excluded_days()`.
     """
     stepper = EngineStepper(
         symbol=symbol, contracts=contracts, prop_rules_config=prop_rules_config,
         sessions_config=sessions_config, slippage_ticks=slippage_ticks,
         strategy=strategy, trading_start_ts=trading_start_ts, decisions=decisions,
-        news_events=news_events, convention=convention, roll_schedule=roll_schedule,
+        news_events=news_events, convention=convention, roll_schedule=roll_schedule, excluded_days=excluded_days,
     )
     stepper.append(df)
     if on_bars is None:

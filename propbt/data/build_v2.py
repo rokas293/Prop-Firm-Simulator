@@ -24,7 +24,7 @@ import pandas as pd
 from dateutil.easter import easter
 
 from propbt.config import PROJECT_ROOT, data_dir, load_data_paths
-from propbt.data import rolls, versions
+from propbt.data import quality, rolls, versions
 from propbt.data.loader import load_ohlcv
 from propbt.data.rolls import ET, Contract, Segment
 
@@ -289,7 +289,8 @@ def long_gaps(bars: pd.DataFrame, minimum: int = LONG_GAP_MINUTES) -> dict[dt.da
     times = bars.index.to_series()
     previous = times.shift()
     first_of_day = pd.Series(days, index=bars.index) != pd.Series(days, index=bars.index).shift()
-    opens = pd.Series([rolls.open_of(d) for d in days], index=bars.index)
+    open_by_day = {d: rolls.open_of(d) for d in days.unique()}        # once a day, not once a bar
+    opens = pd.Series(days.map(open_by_day), index=bars.index)
     since = previous.where(~first_of_day, opens - _ONE_MINUTE)
     missing = ((times - since) / _ONE_MINUTE - 1).clip(lower=0)
     worst = pd.Series(missing.to_numpy(), index=days).groupby(level=0).max()
@@ -468,6 +469,7 @@ def policy_section(v2: dict, condition_path: Path) -> list[str]:
         "reads only the bars' timestamps, so it can be fixed now, before any version 2 result exists."),
         "4. Do not exclude a day for the flag alone: that would drop FOMC days, which are real trading days.",
         "5. Keep the committed roll calendar as built, even where a flagged day decided a switch.",
+        "6. The flags are committed in `propbt/config/data_days.yaml` (`propbt/data/quality.py`).",
     ]
     return lines
 
@@ -476,8 +478,20 @@ def policy_section(v2: dict, condition_path: Path) -> list[str]:
 # build
 # ---------------------------------------------------------------------------
 
+def data_days(condition_path: Path, v2: dict) -> quality.DataDays | None:
+    """The flags to commit, or None while the full degraded list has not been fetched."""
+    degraded, complete = load_degraded(condition_path)
+    if not complete:
+        return None
+    gaps: dict[dt.date, int] = {}
+    for bars in v2.values():
+        for day, minutes in long_gaps(bars).items():
+            gaps[day] = max(minutes, gaps.get(day, 0))
+    return quality.DataDays(degraded=frozenset(d for d, _ in degraded), excluded=gaps)
+
+
 def build(tv_export: Path | None, tv_tz: str | None, report_path: Path = REPORT_PATH,
-          calendar_path: Path = rolls.CALENDAR_PATH) -> bool:
+          calendar_path: Path = rolls.CALENDAR_PATH, days_path: Path | None = None) -> bool:
     roots = versions.V2_ROOTS
     contract_dirs = {r: data_dir() / "contracts" / r for r in roots}
     contracts = {r: rolls.load_contracts_dir(contract_dirs[r]) for r in roots}
@@ -554,6 +568,9 @@ def build(tv_export: Path | None, tv_tz: str | None, report_path: Path = REPORT_
     ]
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_bytes("\n".join(report).encode("utf-8"))
+    days = data_days(condition_path, v2)
+    if days is not None:
+        quality.write_data_days(days, days_path)
     return passed
 
 

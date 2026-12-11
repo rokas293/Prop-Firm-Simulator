@@ -21,6 +21,7 @@ app/frontend/dist/
 *.parquet
 # ...except the recorded engine reference (derived results, not market data)
 !tests/fixtures/engine_golden_g10/*.parquet
+!tests/fixtures/engine_golden_g10_dv2/*.parquet
 # ...and the synthetic reference (results derived from generated bars, never market data)
 !tests/fixtures/synthetic_golden/*.parquet
 *.dbn

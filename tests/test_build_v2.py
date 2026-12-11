@@ -51,7 +51,8 @@ def data(tmp_path, monkeypatch):
 
 
 def _build(data, export=None):
-    return build_v2.build(export, "UTC", report_path=data / "report.md", calendar_path=data / "calendar.yaml")
+    return build_v2.build(export, "UTC", report_path=data / "report.md", calendar_path=data / "calendar.yaml",
+                          days_path=data / "data_days.yaml")
 
 
 def test_without_the_tradingview_check_there_is_no_manifest(data):

@@ -13,6 +13,7 @@ import yaml
 
 from propbt.config import ContractSpec, load_contracts, load_execution, load_prop_rules, load_sessions
 from propbt.data.loader import compute_integrity_report, estimate_roll_days, load_ohlcv
+from propbt.data.quality import excluded_days
 from propbt.data.versions import default_version, roll_schedule
 from propbt.data.sessions import fair_value, session_anchor_utc, session_windows, tag_sessions
 from propbt.engine.backtester import BacktestResult, run_backtest
@@ -161,7 +162,7 @@ def _run_configured_backtest(config: str, data_version: Optional[int] = None) ->
     result = run_backtest(
         sliced, symbol=symbol, strategy=strategy, contracts=contracts,
         prop_rules_config=prop_cfg, sessions_config=sessions_cfg, slippage_ticks=exec_cfg.slippage_ticks,
-        roll_schedule=roll_schedule(symbol, data_version),
+        roll_schedule=roll_schedule(symbol, data_version), excluded_days=excluded_days(),
     )
 
     spec = contracts[symbol]
@@ -430,11 +431,6 @@ def evaluate(
     mc_cfg = eval_cfg.monte_carlo
 
     data_version = data_version if data_version is not None else default_version()
-    # The walk-forward runner takes no roll schedule: under a rule set that is flat every day nothing can be
-    # held across a contract switch. Refuse the combination in which that would not be true.
-    if data_version != 1 and not prop_cfg.no_overnight:
-        typer.echo("evaluate on data version 2 needs a rule set that is flat every day")
-        raise typer.Exit(code=1)
     df = load_ohlcv(symbol, data_version=data_version)
 
     typer.echo(f"=== Evaluate: {symbol} ===")
@@ -463,6 +459,7 @@ def evaluate(
         n_attempts_out_of_sample=wf_cfg.n_attempts_out_of_sample, sample_method=mc_cfg.method,
         stride_days=mc_cfg.stride_days, seed=mc_cfg.seed, slippage_ticks=exec_cfg.slippage_ticks,
         warmup_days=mc_cfg.warmup_days, max_calendar_days=mc_cfg.max_calendar_days,
+        roll_schedule=roll_schedule(symbol, data_version),
     )
 
     typer.echo("\n--- In-sample parameter grid (robust-neighbor scoring, CLAUDE.md section 7) ---")

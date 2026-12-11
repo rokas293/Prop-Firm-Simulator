@@ -101,6 +101,12 @@ def test_a_book_cannot_be_saved_across_the_switch(client, data, book):
     assert _save(client, sid, "2025-03-17 22:00").status_code == 200       # flat: what the broker leaves
 
 
+def test_a_session_carries_the_flagged_data_days(client, data):
+    flags = _create(client).json()["data_flags"]
+    assert {"date": "2025-11-28", "kind": "gap"} in flags
+    assert {"date": "2024-09-18", "kind": "degraded"} in flags
+
+
 def test_a_version_1_session_keeps_its_book(client, data):
     sid = _create(client).json()["id"]
     assert _save(client, sid, "2025-03-17 22:00", positions=[POSITION]).status_code == 200
