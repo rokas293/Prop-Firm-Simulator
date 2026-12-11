@@ -21,9 +21,11 @@ import pandas as pd
 import pytest
 
 from propbt.config import PROJECT_ROOT, load_prop_rules
+from propbt.data import versions
 from propbt.engine.convention import V1, V2
 from tests.engine_golden import (
-    CASES, FIXTURE_DIR, FIXTURE_DIR_R1, FIXTURE_DIR_V1, R1_CASES, RULES_R1, V1_CASES, data_available, dumps, run_case,
+    CASES, FIXTURE_DIR, FIXTURE_DIR_DV2, FIXTURE_DIR_R1, FIXTURE_DIR_V1, R1_CASES, RULES_R1, V1_CASES,
+    data_available, dumps, run_case, touches_a_roll,
 )
 
 HISTORICAL_BUNDLE = PROJECT_ROOT / "runs" / "20260802T180304Z_6b373299"
@@ -103,6 +105,49 @@ def test_v1_convention_still_reproduces_the_pre_r1_reference(case):
     if out["meta"] is not None:
         assert out["meta"].pop("engine_convention") == 1
     assert out["meta"] == golden["meta"]
+
+
+def _needs_v2(case) -> None:
+    if not data_available(case.symbol) or not versions.v2_ready():
+        pytest.skip(f"no {case.symbol} data version 2")
+
+
+@pytest.mark.needs_data
+@pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
+def test_data_version_2_changes_only_the_cases_a_roll_touches(case):
+    """A case a roll does not touch must give the version 1 reference on version 2; one it does touch has its own."""
+    _needs_v2(case)
+    recorded = (FIXTURE_DIR_DV2 / f"{case.name}.json").exists()
+    assert recorded == touches_a_roll(case), f"{case.name}: a version 2 reference exists exactly when a roll changes its bars"
+    folder = FIXTURE_DIR_DV2 if recorded else FIXTURE_DIR
+    golden = json.loads((folder / f"{case.name}.json").read_text(encoding="utf-8"))
+    out = run_case(case, data_version=2)
+
+    assert json.loads(dumps(out["summary"])) == golden["summary"]
+    _assert_frames_identical(pd.read_parquet(folder / f"{case.name}.equity.parquet"), out["equity"], "equity (dv2)")
+    if out["trades"] is not None:
+        _assert_frames_identical(pd.read_parquet(folder / f"{case.name}.trades.parquet"), out["trades"], "trades (dv2)")
+    assert out["stats"] == golden["stats"]
+    if out["meta"] is not None:
+        assert out["meta"].pop("data_version") == 2
+        golden["meta"].pop("data_version", None)
+    assert out["meta"] == golden["meta"]
+
+
+def test_the_version_2_differences_start_at_the_roll():
+    """The recorded differences are accounted for: before our switch both references trade identically."""
+    names = sorted(p.stem for p in FIXTURE_DIR_DV2.glob("*.json"))
+    assert names, "no data version 2 reference"
+    for name in names:
+        old, new = (json.loads((d / f"{name}.json").read_text(encoding="utf-8"))["summary"]
+                    for d in (FIXTURE_DIR, FIXTURE_DIR_DV2))
+        symbol = old["case"]["symbol"]
+        first = pd.Timestamp(old["case"]["start"], tz="UTC")
+        # the roll in (or just before) the case's window: a week's window can begin the day its contract changed
+        switch = versions.roll_schedule(symbol, 2).next_after(first - pd.Timedelta(days=7)).open_at
+        for key in ("fills", "rejections"):
+            before = [[row for row in summary[key] if pd.Timestamp(row["ts"]) < switch] for summary in (old, new)]
+            assert before[0] == before[1], f"{name}: {key} differ before the roll"
 
 
 def test_reference_covers_the_engine_paths_the_refactor_could_break():

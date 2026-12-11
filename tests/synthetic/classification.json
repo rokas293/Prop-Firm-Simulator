@@ -1681,6 +1681,62 @@
    "result": "clear"
   }
  },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mes_real_2024_02]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mes_rnd_consistency_held]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mes_rnd_consistency_held_v2]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mes_rnd_custom_intraday]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mes_rnd_flatten_price]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mes_rnd_pass]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mes_rnd_position_limit]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mnq_combine_attempt_2023_03]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mnq_news_2021_12]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mnq_news_2022_03]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mnq_real_news_2022_10]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mnq_real_news_2023_03]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mnq_rnd_dlock_incomplete]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
+ "tests/test_engine_golden_g10.py::test_data_version_2_changes_only_the_cases_a_roll_touches[mnq_rnd_dlock_mll]": {
+  "class": "c",
+  "reason": "compares data version 2, built from the licensed per-contract files, with the goldens recorded on the licensed bars; CI tests the stitch on made-up contracts (tests/test_build_v2.py)"
+ },
  "tests/test_engine_golden_g10.py::test_engine_reproduces_recorded_reference[mes_real_2024_02]": {
   "class": "c",
   "reason": "goldens recorded on the licensed bars (MNQ 2021-2023, MES 2024) and the git-ignored historical run bundle; the synthetic analogue is tests/synthetic/test_synthetic_golden.py"

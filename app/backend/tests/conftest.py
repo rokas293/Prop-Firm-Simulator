@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from propbt.config import load_contracts, load_prop_rules, load_sessions
+from propbt.data import versions
 from propbt.data.sessions import tag_sessions
 from propbt.engine.backtester import run_backtest
 from propbt.reporting.metrics import pair_trades
@@ -90,3 +91,9 @@ def client(known_trade_run, monkeypatch):
     monkeypatch.setenv("PROPBT_RUNS_DIR", str(runs_dir))
     from app.backend.main import app
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _pinned_to_data_version_1(monkeypatch):
+    """Every existing test and golden is a data version 1 result (#47), whatever the default becomes."""
+    monkeypatch.setattr(versions, "load_default_data_version", lambda: 1)

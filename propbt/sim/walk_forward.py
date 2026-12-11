@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
+from propbt.data.rolls import RollSchedule
 from propbt.sim.combine import DEFAULT_WARMUP_DAYS
 from propbt.sim.monte_carlo import MonteCarloResult, run_monte_carlo, sample_start_dates
 from propbt.strategy.combined import build_combined_strategy_factory
@@ -121,6 +122,7 @@ def run_walk_forward(
     slippage_ticks: int = 1,
     warmup_days: int = DEFAULT_WARMUP_DAYS,
     max_calendar_days: Optional[int] = None,
+    roll_schedule: Optional[RollSchedule] = None,
 ) -> WalkForwardResult:
     if not param_grid:
         param_grid = [{}]  # a single "no override" point -- still runs, just no search
@@ -142,7 +144,7 @@ def run_walk_forward(
         mc = run_monte_carlo(
             in_sample_df, symbol, strategy_factory, contracts, prop_rules_config, sessions_config,
             in_sample_start_dates, slippage_ticks=slippage_ticks, warmup_days=warmup_days,
-            max_calendar_days=max_calendar_days,
+            max_calendar_days=max_calendar_days, roll_schedule=roll_schedule,
         )
         grid_results.append((overrides, mc))
 
@@ -161,7 +163,7 @@ def run_walk_forward(
     out_of_sample_mc = run_monte_carlo(
         out_of_sample_df, symbol, oos_strategy_factory, contracts, prop_rules_config, sessions_config,
         out_of_sample_start_dates, slippage_ticks=slippage_ticks, warmup_days=warmup_days,
-        max_calendar_days=max_calendar_days,
+        max_calendar_days=max_calendar_days, roll_schedule=roll_schedule,
     )
 
     n_params = count_free_parameters(selected_run_cfg, news_config)

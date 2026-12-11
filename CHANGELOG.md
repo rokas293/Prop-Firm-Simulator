@@ -12,7 +12,12 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - `scripts/fetch_contracts.py`: per-contract MNQ/MES bars from Databento, cost shown first (new `fetch` extra).
 - **Data versions** (#47): results, sessions and runs record which data they were made on, and a volume-rolled version 2
   can sit next to the original files. With version 2, nothing is held across a contract switch ("closed for roll").
-  Version 1 stays the default and its results do not change.
+  Version 1 stays the default. Its in-sample results do not change.
+  (A run that covers an excluded day, below, no longer opens a position on it, on either version.)
+- **Data-day flags** (#47): degraded dates are flagged in replay, and a trading day with an hour or more of data
+  missing (2025-11-28 only) takes no new position in research runs.
+- A1 and the R2 research re-run in-sample on data version 2, next to version 1
+  (`docs/experiments/data_v2_rerun.md`).
 - `scripts/fetch_dataset_condition.py`: the days Databento marks as degraded.
 - `python -m propbt.data.build_v2`: builds version 2 from the contract files and checks it; the committed roll calendar
   and the check report (`docs/data/DATA_V2_CHECK.md`).

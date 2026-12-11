@@ -11,6 +11,10 @@ both sides of the refactor.
 
 Floats are compared exactly (JSON floats round-trip via repr; parquet stores
 float64) -- no tolerance anywhere.
+
+Data versions (#47): every reference above is data version 1 and stays pinned to it. `engine_golden_g10_dv2/`
+holds a version 2 reference only for the cases whose bars a contract roll changes; every other case run on
+version 2 must equal its version 1 reference.
 """
 from __future__ import annotations
 
@@ -29,12 +33,13 @@ import pandas as pd
 from propbt.config import (
     PROJECT_ROOT, PropRulesConfig, load_contracts, load_execution, load_prop_rules, load_sessions,
 )
+from propbt.data import versions
 from propbt.data.loader import load_ohlcv
-from propbt.data.sessions import tag_sessions
+from propbt.data.sessions import session_anchor_utc, tag_sessions
 from propbt.engine.backtester import run_backtest
 from propbt.reporting.metrics import pair_trades
 from propbt.reporting.run_bundle import write_run_bundle
-from propbt.sim.combine import run_combine_attempt
+from propbt.sim.combine import DEFAULT_WARMUP_DAYS, run_combine_attempt
 from propbt.strategy.combined import build_combined_strategy_factory
 from propbt.strategy.news_spike import load_news_spike_config
 from propbt.strategy.placeholder import RandomStrategy
@@ -44,6 +49,7 @@ STRATEGY_YAML = PROJECT_ROOT / "propbt" / "config" / "strategy.yaml"
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "engine_golden_g10"          # R2: convention v3 + prop_rules.yaml (rules_version 3)
 FIXTURE_DIR_R1 = Path(__file__).parent / "fixtures" / "engine_golden_g10_r1"    # R1: convention v2 + prop_rules_r1.yaml (frozen)
 FIXTURE_DIR_V1 = Path(__file__).parent / "fixtures" / "engine_golden_g10_v1"    # as recorded before R1 (v1, no holding)
+FIXTURE_DIR_DV2 = Path(__file__).parent / "fixtures" / "engine_golden_g10_dv2"   # data version 2, roll-touching cases only
 RULES_R1 = "prop_rules_r1.yaml"    # the R1 rule set: 5 contracts flat, consistency 50% (propbt/config/prop_rules_r1.yaml)
 
 
@@ -124,8 +130,23 @@ V1_CASES = [c for c in R1_CASES if c.name in V1_CASE_NAMES]
 
 
 @functools.lru_cache(maxsize=None)
-def _ohlcv(symbol: str) -> pd.DataFrame:
-    return load_ohlcv(symbol)
+def _ohlcv(symbol: str, data_version: int = 1) -> pd.DataFrame:
+    return load_ohlcv(symbol, data_version=data_version)
+
+
+def case_bars(case: Case, data_version: int) -> pd.DataFrame:
+    """Every bar the case's run reads (a Combine attempt: its warm-up and horizon)."""
+    full = _ohlcv(case.symbol, data_version)
+    if case.combine_attempt_from is None:
+        return full.loc[case.start:case.end]
+    start = session_anchor_utc(dt.date.fromisoformat(case.combine_attempt_from), "globex_reopen", load_sessions())
+    window = full[full.index >= start - pd.Timedelta(days=DEFAULT_WARMUP_DAYS)]
+    return window[window.index < start + pd.Timedelta(days=case.max_calendar_days)]
+
+
+def touches_a_roll(case: Case) -> bool:
+    """Whether data version 2 gives this case different bars."""
+    return not case_bars(case, 1).equals(case_bars(case, 2))
 
 
 def data_available(symbol: str) -> bool:
@@ -235,7 +256,8 @@ def _strategy_factory(case: Case, run_cfg: SessionOpenRunConfig, news_cfg, sessi
     )
 
 
-def run_case(case: Case, convention=None, flat_by: Optional[str] = "config", rules_file: str = "prop_rules.yaml") -> Dict[str, Any]:
+def run_case(case: Case, convention=None, flat_by: Optional[str] = "config", rules_file: str = "prop_rules.yaml",
+             data_version: int = 1) -> Dict[str, Any]:
     """`convention=None` / `flat_by="config"` = the engine as it now defaults (R1: v2 + the holding
     rule `load_prop_rules()` carries). `legacy_case` pins the pre-R1 reference: V1, no holding."""
     """Run one case through the CURRENT engine. Returns
@@ -255,13 +277,15 @@ def run_case(case: Case, convention=None, flat_by: Optional[str] = "config", rul
         else dataclasses.replace(yaml_cfg, symbol=case.symbol, start=case.start, end=case.end)
     )
     factory = _strategy_factory(case, run_cfg, news_cfg, sessions_cfg)
-    full = _ohlcv(case.symbol)
+    full = _ohlcv(case.symbol, data_version)
+    rolls = versions.roll_schedule(case.symbol, data_version)
 
     if case.combine_attempt_from is not None:
         attempt = run_combine_attempt(
             full, case.symbol, factory, contracts, prop_cfg, sessions_cfg,
             start_date=dt.date.fromisoformat(case.combine_attempt_from),
-            slippage_ticks=exec_cfg.slippage_ticks, max_calendar_days=case.max_calendar_days, **conv_kw,
+            slippage_ticks=exec_cfg.slippage_ticks, max_calendar_days=case.max_calendar_days,
+            roll_schedule=rolls, excluded_days=frozenset(), **conv_kw,
         )
         fills, rejections, combine, curve = attempt.fills, attempt.rejections, attempt.combine, attempt.equity_curve
         sliced, result = None, None
@@ -274,7 +298,7 @@ def run_case(case: Case, convention=None, flat_by: Optional[str] = "config", rul
         result = run_backtest(
             sliced, symbol=case.symbol, strategy=factory(), contracts=contracts,
             prop_rules_config=prop_cfg, sessions_config=sessions_cfg, slippage_ticks=exec_cfg.slippage_ticks,
-            **conv_kw,
+            roll_schedule=rolls, **conv_kw,
         )
         fills, rejections, combine, curve = result.fills, result.rejections, result.combine, result.equity_curve
         extra = {}
@@ -319,7 +343,7 @@ def run_case(case: Case, convention=None, flat_by: Optional[str] = "config", rul
                 result, trades, sliced, case.symbol, sessions_cfg, prop_cfg,
                 config_path=str(STRATEGY_YAML), run_cfg=run_cfg,
                 news_cfg=news_cfg if case.strategy == "yaml_news" else None,
-                is_oos_split_date="2024-10-14", runs_dir=tmp, config_name="engine_golden",
+                is_oos_split_date="2024-10-14", runs_dir=tmp, config_name="engine_golden", data_version=data_version,
             )
             d = Path(tmp) / meta.run_id
             out["trades"] = pd.read_parquet(d / "trades.parquet")

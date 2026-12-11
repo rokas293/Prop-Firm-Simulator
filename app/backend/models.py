@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
-from propbt.data import versions
+from propbt.data import quality, versions
 
 
 class RunResultModel(BaseModel):
@@ -819,6 +819,12 @@ class BacktestSessionSummary(BaseModel):
         return self.positions[0] if self.positions else None
 
 
+class DataDayFlag(BaseModel):
+    """A data-quality flag (propbt/data/quality.py): replay shows it; the bars are untouched."""
+    date: str                           # 'degraded': a UTC date; 'gap': a trading day
+    kind: Literal["degraded", "gap"]
+
+
 class RollSwitchModel(BaseModel):
     """A contract switch (data version 2): flat by `close_time`, new contract from `open_time` (unix seconds)."""
     close_time: int
@@ -832,10 +838,17 @@ class BacktestSessionDetail(BacktestSessionSummary):
     roll_switches: Dict[str, List[RollSwitchModel]] = Field(default_factory=dict)
     # The version a NEW session would get, so the workspace can say when this one is older. Derived.
     current_data_version: int = 1
+    # The flagged data days, for the workspace to say when the cursor is on one. Derived.
+    data_flags: List[DataDayFlag] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _derive_roll_switches(self) -> "BacktestSessionDetail":
         self.current_data_version = versions.default_version()
+        days = quality.load_data_days()
+        self.data_flags = [
+            *[DataDayFlag(date=d.isoformat(), kind="gap") for d in sorted(days.excluded)],
+            *[DataDayFlag(date=d.isoformat(), kind="degraded") for d in sorted(days.degraded)],
+        ]
         self.roll_switches = {}
         for asset in (self.assets or [self.instrument]) if self.data_version != 1 else []:
             schedule = versions.roll_schedule(asset, self.data_version)

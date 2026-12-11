@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import AbstractSet, Callable, Dict, List, Optional, Tuple
 
 import pandas as pd
 
 from propbt.config import ContractSpec, PropRulesConfig, SessionsConfig
+from propbt.data import quality
+from propbt.data.rolls import RollSchedule
 from propbt.data.sessions import session_anchor_utc
 from propbt.engine.backtester import run_backtest
 from propbt.engine.broker import Rejection
@@ -53,6 +55,8 @@ def run_combine_attempt(
     warmup_days: int = DEFAULT_WARMUP_DAYS,
     max_calendar_days: Optional[int] = None,
     convention: EngineConvention = V3,
+    roll_schedule: Optional[RollSchedule] = None,
+    excluded_days: Optional[AbstractSet[dt.date]] = None,
 ) -> CombineAttempt:
     """`strategy_factory` must return a FRESH strategy instance -- legs keep
     internal per-session/per-event state, and a previous attempt's leftover
@@ -63,6 +67,9 @@ def run_combine_attempt(
     window ends up "incomplete" rather than running to the end of all
     available data. Useful for bounding worst-case Monte Carlo runtime;
     None means unbounded (run until pass/fail/data exhausted).
+
+    `roll_schedule` goes with data version 2 bars. `excluded_days` None = the committed data-quality
+    exclusions.
     """
     trading_start_ts = session_anchor_utc(start_date, "globex_reopen", sessions_config)
     warmup_start_ts = trading_start_ts - pd.Timedelta(days=warmup_days)
@@ -79,7 +86,8 @@ def run_combine_attempt(
         window, symbol=symbol, strategy=strategy, contracts=contracts,
         prop_rules_config=prop_rules_config, sessions_config=sessions_config,
         slippage_ticks=slippage_ticks, trading_start_ts=trading_start_ts,
-        convention=convention,
+        convention=convention, roll_schedule=roll_schedule,
+        excluded_days=quality.excluded_days() if excluded_days is None else excluded_days,
     )
 
     return CombineAttempt(
