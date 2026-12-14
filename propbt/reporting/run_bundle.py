@@ -39,8 +39,8 @@ from propbt.strategy.session_open import SessionOpenRunConfig
 DEFAULT_RUNS_DIR = PROJECT_ROOT / "runs"
 
 # VIZ_SPEC section 4 lists exit_type as tp/sl/time/eod/daily_lock (illustrative
-# categories); we don't have a genuine time-based exit, so that category is
-# unused, but the rest map onto our actual FillType values 1:1.
+# categories); the `close` order is the time-based exit, and the rest map onto
+# our actual FillType values 1:1.
 _EXIT_TYPE_MAP = {
     FillType.TAKE_PROFIT.value: "tp",
     FillType.STOP_LOSS.value: "sl",
@@ -48,6 +48,7 @@ _EXIT_TYPE_MAP = {
     FillType.MLL_BREACH_FLATTEN.value: "eod",
     FillType.SESSION_CLOSE_FLATTEN.value: "session_close",
     FillType.CLOSED_FOR_ROLL.value: "closed_for_roll",
+    FillType.MARKET_CLOSE.value: "time",
 }
 
 TRADE_COLUMNS = [

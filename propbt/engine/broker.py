@@ -14,7 +14,12 @@ Stop entries fill at the trigger, or at the bar's open when the bar opens
 beyond it, plus adverse slippage. Orders sharing an `oco_group` are
 one-cancels-other: if one bar reaches several, the one whose trigger is nearest
 the open fills (a tie goes to the order submitted first) and the rest are
-cancelled. A position can be stopped out on its own entry bar even when that
+cancelled.
+
+A CLOSE order closes the open position of its side at the close of the first eligible bar (plus adverse
+slippage). That is the end of the bar, so it is not filled by `process_bar`: whatever happens inside the bar
+(a stop, a target, a daily lock) comes first, and the engine then calls `close_at_market`. With no position of
+that side it does nothing, and no entry restriction applies to it. A position can be stopped out on its own entry bar even when that
 extreme may have come before the fill: the bar's path is unknown, so the worse
 case is assumed. A stop-LOSS the market gaps through still fills at the stop.
 
@@ -129,6 +134,8 @@ class Broker:
         for order in self._pending:
             if order.symbol != bar.symbol or order.ts >= bar.ts:
                 still_pending.append(order)  # not this symbol, or not yet eligible
+            elif order.order_type is OrderType.CLOSE:
+                still_pending.append(order)  # for the end of this bar: close_at_market
             elif order.expire_ts is None or bar.ts < order.expire_ts:
                 eligible.append(order)
 
@@ -179,6 +186,20 @@ class Broker:
             ))
         self._pending = [o for o in self._pending if o.symbol != bar.symbol]
         return fills
+
+    def close_at_market(self, bar: Bar) -> List[Fill]:
+        """Resolve the CLOSE orders due on `bar`, at its close. Call after everything inside the bar."""
+        due = [o for o in self._pending
+               if o.order_type is OrderType.CLOSE and o.symbol == bar.symbol and o.ts < bar.ts]
+        if not due:
+            return []
+        self._pending = [o for o in self._pending if o not in due]
+        pos = self.open_positions.get(bar.symbol)
+        if pos is None or not any(
+            o.side is pos.side and (o.expire_ts is None or bar.ts < o.expire_ts) for o in due
+        ):
+            return []
+        return self.flatten(bar, FillType.MARKET_CLOSE)
 
     def _apply_slippage(self, symbol: str, direction: int, base_price: float, adverse: bool) -> float:
         """direction: +1 if the transaction is a BUY (adverse = higher price),
