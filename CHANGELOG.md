@@ -5,6 +5,12 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 ## [Unreleased]
 
 ### Added
+- **Eval Lab engine** (#38, `python -m propbt.eval_lab`): any registered strategy (session-open, A1, an imported
+  TradingView list) against random entries at the same sizing, on data version 1 or 2, in-sample only. A parity gate
+  against the real engine, background jobs that resume and fit the free memory, and a per-strategy register that the
+  best-of-N caveat counts. API under `/api/eval-lab` (no UI yet).
+- **"Close at market" order** (`OrderType.CLOSE`): closes the open position at the close of the next bar, after that
+  bar's stop, target and prop rules. Only an imported trade list uses it; no existing result moves.
 - **A1, the New York opening-range breakout, as a native strategy** (`python run.py a1`, in-sample only): range, window,
   reward:risk, size (contracts or $ risk) and flat time are config. Killed at the Pine screen; ported for the Eval Lab.
 - **Stop-entry orders** the engine can run a breakout with: one-cancels-other groups, expiry, and absolute SL/TP levels.
