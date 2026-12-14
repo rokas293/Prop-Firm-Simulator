@@ -1529,3 +1529,164 @@ class PassLabConfigDetail(PassLabGridRow):
 class PassLabSampleJob(BaseModel):
     job_id: str
     status: str
+
+
+# ---- Eval Lab (#38). The row and detail shapes are Pass Lab's, with the dimensions a strategy lacks left null. ----
+
+
+class EvalLabStrategy(BaseModel):
+    id: str
+    kind: Literal["native", "trades"]
+    sizing: Literal["risk", "contracts"]
+    dimensions: List[str]
+    params: Dict[str, Any]
+
+
+class EvalLabReconciliation(BaseModel):
+    trades: int
+    share_within: float
+    median_abs_points: float
+    max_abs_points: float
+    our_total_points: float
+    their_total_points: float
+    total_diff_points: float
+    total_share: Optional[float] = None
+    accepted: bool
+    reversals_closed_early: int = 0
+
+
+class EvalLabImport(BaseModel):
+    id: str
+    strategy: str
+    name: str
+    symbol: str
+    data_version: int
+    bar_minutes: int
+    chart_timezone: str
+    tolerance: Dict[str, float]
+    reconciliation: EvalLabReconciliation
+
+
+class EvalLabSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    strategy: str
+    symbol: str
+    data_version: int
+    risk_usd: Optional[List[float]] = None
+    contracts: Optional[List[int]] = None
+    target_r: Optional[List[float]] = None
+    max_trades: Optional[List[int]] = None
+    profit_stop: Optional[List[Optional[float]]] = None
+    dll_on: Optional[List[bool]] = None
+    consistency: Optional[List[float]] = None
+    session_arm: Optional[List[str]] = None
+    seeds: Optional[int] = None
+    horizon_days: Optional[int] = None
+
+
+class EvalLabStarted(BaseModel):
+    id: str
+    pid: int
+
+
+class EvalLabJob(BaseModel):
+    id: str
+    status: Literal["queued", "running", "done", "failed", "cancelled", "interrupted"]
+    stage: str
+    done: int
+    total: int
+    eta_seconds: Optional[int] = None
+    spec: Dict[str, Any]
+    started_utc: str
+    finished_utc: Optional[str] = None
+    heartbeat_utc: str
+    message: Optional[str] = None
+    error: Optional[str] = None
+    has_results: bool
+
+
+class EvalLabResultLine(BaseModel):
+    job: str
+    headline: str
+    caveat: str
+    spec: Dict[str, Any]
+    created_utc: str
+
+
+class EvalLabGridRow(BaseModel):
+    id: str
+    risk_usd: Optional[float] = None
+    contracts: Optional[int] = None
+    target_r: Optional[float] = None
+    max_trades: Optional[int] = None
+    profit_stop: Optional[float] = None
+    dll_on: bool
+    consistency: float
+    session_arm: Optional[str] = None
+    pass_rate: float
+    null_pass_rate: float
+    gap: float
+    gap_ci: Dict[str, List[float]]
+    accounts_per_pass: Optional[float] = None
+    duplicate_of: Optional[str] = None
+    duplicates: int
+    evidence: bool
+    signals_total: int
+    signals_skipped: int
+    skipped_share: Optional[float] = None
+
+
+class EvalLabTopRow(EvalLabGridRow):
+    neighbours: List[Dict[str, float]]
+
+
+class EvalLabRegister(BaseModel):
+    configs_evaluated: int
+    distinct_outcomes: int
+    jobs: int
+    variants: List[str]
+    benchmark: Optional[List[float]] = None
+
+
+class EvalLabResult(BaseModel):
+    # The caveat travels with every table, so none can be drawn without it.
+    caveat: str
+    headline: str
+    meta: Dict[str, Any]
+    spec: Dict[str, Any]
+    n_nominal: int
+    n_distinct: int
+    benchmark: List[float]
+    register_: EvalLabRegister = Field(alias="register")
+    largest_gap: float
+    largest_gap_id: str
+    evidence_ids: List[str]
+    top: List[EvalLabTopRow]
+
+
+class EvalLabConfigDetail(EvalLabGridRow):
+    pass_rate_ci: List[float]
+    null_pass_rate_ci: List[float]
+    null_seed_range: List[float]
+    null_accounts_per_pass: Optional[float] = None
+    to_pass: PassLabToPass
+    null_to_pass: PassLabToPass
+    days_to_pass_hist: List[int]
+    null_days_to_pass_hist: List[float]
+    fail_split: Dict[str, float]
+    null_fail_split: Dict[str, float]
+    accounts_curve: List[Optional[float]]
+    accounts_curve_fixed_set: List[Optional[float]]
+    accounts_curve_independent: List[float]
+    null_accounts_curve: List[Optional[float]]
+    null_accounts_curve_fixed_set: List[Optional[float]]
+    null_accounts_curve_independent: List[float]
+    gap_by_year: Dict[str, float]
+    long_fraction: Optional[float] = None
+    session_share: Optional[Dict[str, float]] = None
+    null_session_share: Optional[Dict[str, float]] = None
+    cap_bind_rate: Optional[float] = None
+    floor_overshoot_rate: Optional[float] = None
+    skipped_per_attempt: float
+    sample_start: Dict[str, Optional[str]]

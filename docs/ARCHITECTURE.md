@@ -39,6 +39,11 @@ propbt/
     monte_carlo.py   # many attempts over rolling/sampled start dates -> pass %;
                      # also resamples a *realized* trade sequence (no strategy to re-run)
     walk_forward.py  # in-sample optimize, out-of-sample validate
+  eval_lab/          # any strategy vs random entries over rolling Combine attempts (docs/RESEARCH_METHODOLOGY.md)
+    strategies.py    # registry: how a strategy's signals are recorded from the real engine, sized and replayed
+    trades.py        # an imported TradingView list as a strategy
+    sim.py           # numba simulator of the engine's per-bar loop; trusted only through parity.py
+    parity.py job.py register.py results.py   # certificate, background jobs, best-of-N register, statistics
   reporting/
     metrics.py       # expectancy, win rate, per-session/per-leg breakdown, fail reasons
     plots.py         # equity curves, distributions
