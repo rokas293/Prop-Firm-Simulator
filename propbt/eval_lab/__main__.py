@@ -1,0 +1,124 @@
+"""Command line.
+
+    python -m propbt.eval_lab e2-regression           # rebuild E2's grid files and compare (do this first)
+    python -m propbt.eval_lab parity SPEC.json        # engine vs simulator; writes the certificate
+    python -m propbt.eval_lab run SPEC.json           # the sweep, detached; refused without a certificate
+    python -m propbt.eval_lab status [JOB_ID]
+    python -m propbt.eval_lab cancel JOB_ID
+    python -m propbt.eval_lab import FILE --tz ZONE --symbol MNQ --bar-minutes 5
+
+`parity` and `run` detach and return at once; `--foreground` keeps them in this process. Both resume when
+started again.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def _say(message: str) -> None:
+    print(message, flush=True)
+
+
+def _spec(path: str):
+    from propbt.eval_lab.grid import GridSpec
+
+    return GridSpec.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def _parity(args) -> int:
+    from propbt.eval_lab import job, parity, workers
+
+    spec, strategy, ctx, _, _ = job.resolve_spec(_spec(args.spec))
+    directory = parity.directory(strategy, spec, ctx.base_rules.rules_version)
+    if not args.foreground:
+        directory.mkdir(parents=True, exist_ok=True)
+        pid = job.detach(["parity", args.spec, "--foreground", *_workers_flag(args)], directory / "parity.log")
+        _say(json.dumps({"pid": pid, "log": str(directory / "parity.log")}))
+        return 0
+    job._take_lock(directory)
+    try:
+        with workers.keep_awake():
+            every = [0]
+
+            def progress(done: int, total: int) -> None:
+                if done - every[0] >= 25 or done == total:
+                    every[0] = done
+                    _say(f"parity {done} / {total}")
+
+            result = parity.run(spec, log=_say, on_progress=progress, limit=args.workers)
+    finally:
+        (directory / "lock").unlink(missing_ok=True)
+    return 0 if result["clean"] else 1
+
+
+def _workers_flag(args) -> list[str]:
+    return [] if args.workers is None else ["--workers", str(args.workers)]
+
+
+def _import(args) -> int:
+    from propbt.eval_lab import trades
+
+    given = {name: getattr(args, name) for name in trades.DEFAULT_TOLERANCE if getattr(args, name) is not None}
+    try:
+        manifest = trades.import_trades(
+            Path(args.file), args.tz, args.symbol, args.data_version, args.bar_minutes, given, args.name,
+        )
+    except trades.ImportRefused as refused:
+        _say(json.dumps({"refused": str(refused), "report": refused.report}, indent=1))
+        return 1
+    _say(json.dumps(manifest, indent=1))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m propbt.eval_lab")
+    commands = parser.add_subparsers(dest="command", required=True)
+    regression = commands.add_parser("e2-regression", help="rebuild E2's published grid files and compare")
+    for name in ("parity", "run"):
+        sub = commands.add_parser(name)
+        sub.add_argument("spec", help="a grid spec (JSON)")
+        sub.add_argument("--foreground", action="store_true")
+        sub.add_argument("--workers", type=int, default=None, help="at most this many")
+    regression.add_argument("--workers", type=int, default=None, help="at most this many")
+    commands.add_parser("status").add_argument("job_id", nargs="?")
+    commands.add_parser("cancel").add_argument("job_id")
+    add = commands.add_parser("import", help="import a TradingView trade list (XLSX or CSV)")
+    add.add_argument("file")
+    add.add_argument("--tz", required=True, help="the chart timezone of the export, e.g. Europe/Dublin")
+    add.add_argument("--symbol", required=True, choices=("MNQ", "MES"))
+    add.add_argument("--data-version", type=int, default=2)
+    add.add_argument("--bar-minutes", type=int, default=1, help="the chart's bar length")
+    add.add_argument("--name")
+    add.add_argument("--max-trade-points", type=float, default=None)
+    add.add_argument("--min-share-within", type=float, default=None)
+    add.add_argument("--max-total-share", type=float, default=None)
+    args = parser.parse_args(argv)
+
+    if args.command == "e2-regression":
+        from propbt.eval_lab import regression as module
+
+        return 1 if module.run(log=_say, limit=args.workers)["n_different"] else 0
+    if args.command == "parity":
+        return _parity(args)
+    if args.command == "import":
+        return _import(args)
+
+    from propbt.eval_lab import job
+
+    if args.command == "run":
+        if not args.foreground:
+            _say(json.dumps(job.start(_spec(args.spec))))
+            return 0
+        return 0 if job.run(_spec(args.spec), log=_say, limit=args.workers)["status"] == "done" else 1
+    if args.command == "status":
+        _say(json.dumps(job.get(args.job_id) if args.job_id else job.list_jobs(), indent=1))
+    else:
+        _say(json.dumps(job.cancel(args.job_id), indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

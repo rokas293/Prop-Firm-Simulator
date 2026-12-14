@@ -43,6 +43,10 @@ def reset_caches() -> None:
         m._CACHE.clear()
     if (m := mods.get("tests.engine_golden")) is not None:
         m._ohlcv.cache_clear()
+    for name, cached in (("propbt.eval_lab.cache", "bars_frame"), ("propbt.eval_lab.parity", "_setup"),
+                         ("propbt.eval_lab.job", "_grid_setup")):
+        if (m := mods.get(name)) is not None:
+            getattr(m, cached).cache_clear()
 
 
 @contextlib.contextmanager
