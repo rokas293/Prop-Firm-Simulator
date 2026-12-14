@@ -25,6 +25,8 @@ class OrderType(str, Enum):
     MARKET = "market"
     LIMIT = "limit"
     STOP = "stop"
+    # close the open position of this side, all of it, at the close of the first eligible bar
+    CLOSE = "close"
 
 
 class FillType(str, Enum):
@@ -37,6 +39,7 @@ class FillType(str, Enum):
     SESSION_CLOSE_FLATTEN = "session_close_flatten"
     # data version 2: no position is carried across a contract switch (propbt/data/rolls.py)
     CLOSED_FOR_ROLL = "closed_for_roll"
+    MARKET_CLOSE = "market_close"   # an OrderType.CLOSE order
 
 
 @dataclass(frozen=True)

@@ -40,7 +40,7 @@ from propbt.data.sessions import tag_sessions
 from propbt.engine.broker import Broker, Rejection
 from propbt.engine.convention import V3, EngineConvention
 from propbt.engine.decisions import DecisionLog
-from propbt.engine.events import Bar, Fill, FillType, Order
+from propbt.engine.events import Bar, Fill, FillType, Order, OrderType
 from propbt.engine.overlay import AccountOverlay
 from propbt.engine.portfolio import Portfolio
 from propbt.engine.prop_rules import BarRuleStatus, CombineResult, PropRulesTracker
@@ -280,7 +280,10 @@ class EngineStepper:
         excluded = trading_day in self.excluded_days
         if excluded:
             for order in broker.cancel_pending(symbol):
-                broker.rejections.append(Rejection(ts, symbol, order.ts, REASON_EXCLUDED_DAY))
+                if order.order_type is OrderType.CLOSE:   # closing is never refused
+                    broker.submit_order(order)
+                else:
+                    broker.rejections.append(Rejection(ts, symbol, order.ts, REASON_EXCLUDED_DAY))
 
         # 1. fills for decisions made on earlier bars, using only bar i's OHLC
         worst_point = self.convention.worst_point
@@ -340,6 +343,11 @@ class EngineStepper:
             self.finished = "passed"
             return BarOutcome(bar, bar_fills, status, balance, equity, [], False, self.finished)
 
+        # 3a. CLOSE orders: at this bar's close, after its stop, target and prop rules.
+        for f in broker.close_at_market(bar):
+            portfolio.apply_fill(f)
+            bar_fills.append(f)
+
         # 3b. (no-overnight / no-weekend only) the close lands at this bar's end: flat at its close.
         if holding is not None:
             end = ts + _ONE_BAR
@@ -368,7 +376,7 @@ class EngineStepper:
             )
             orders = list(self.strategy.on_bar(state))
             for order in orders:
-                if excluded:
+                if excluded and order.order_type is not OrderType.CLOSE:
                     broker.rejections.append(Rejection(ts, symbol, order.ts, REASON_EXCLUDED_DAY))
                 else:
                     broker.submit_order(order)
