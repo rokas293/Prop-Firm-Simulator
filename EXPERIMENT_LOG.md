@@ -90,6 +90,23 @@ Every idea is logged here **before** it is tested, including the ones that die. 
 - **Expectation:** no config meets the rule. A1's native profit factor on version 2 was 1.102 (2R, 1 contract, 834 trades), a small edge at best.
 - **Known limits:** (1) these in-sample bars have already been looked at with A1 (Pine screen, native port, version 2 re-run), and those runs are not in the register count; (2) small risk sizes skip the wide-range days, so they trade a different set of days, not only a smaller size (skipped share reported per config); (3) with the daily loss limit on, a $1,500 risk, or $1,000 plus costs, can reach the $1,000 limit, which then ends the trade before the range stop; (4) the roughly 780 overlapping starts are only about 13 separate 60-day windows; (5) on the entry bar, price before the fill counts against A1's stop and can count for the fade's target, which tilts against A1; (6) one instrument, no higher-cost run, commissions are the placeholder values in `prop_rules.yaml`, and "pass rate" means passing within 60 trading days.
 - **Order:** E2 regression, then parity (engine vs simulator, no result is read from it), then the job. MES is not run.
+- **Result (2026-12-14, Eval Lab job `7a9281d93c4c`, simulator `32ccd49f5d0b`, in-sample only): an edge was not detected. This does not show that A1 has no edge. The kill stands.**
+  - **Order of proof:** E2 regression 2,580 of 2,580 files identical to the published v1 digest; parity 1,260 attempts, 0 mismatches, every balance bit-identical; then the job. 779 attempt starts (2021-07-19 → 2024-07-22).
+  - **Largest gap:** `r500_t1_dllon_c50` ($500 risk, 1R, daily limit on, consistency 50%) passes 26.2% of attempts, random entries 20.9%: **+5.3 points, 95% CI -9.2 to +25.3** (L = 20: -4.7 to +18.3; L = 120: -11.9 to +23.5).
+  - **Best-of-N:** 80 configs, 53 distinct outcomes, 1 job. The bar (best gap any of the 20 random seeds reached over the same configs) is **+20.1 points**; 6 of the 20 seeds did at least +5.3 on their own best config.
+  - **All configs:** gaps -3.5 to +5.3 points, median -0.6, 36 of 80 above zero. No CI is entirely above or below zero. CI widths 6 to 35 points (median 17), so a gap of about 10 points could easily have gone undetected.
+  - **Highest raw pass rate** (not the headline): 32.7% (`r500_t3_dllon_c50`), random 31.4%.
+  - **Skipped trades:** $250 risk cannot buy a micro on 82 of 834 signals (9.8%, about 5 to 6 per attempt) and mostly times out (84% of its largest-gap config's attempts); $500 skips 1 signal; $750 and up skip none.
+
+| Config | Pass | Random | Gap | 95% CI (L = 60) | Gap 2021 / 22 / 23 / 24 | Fails on loss limit (random) |
+|---|---|---|---|---|---|---|
+| r500_t1_dllon_c50 | 26.2% | 20.9% | +5.3 | -9.2 to +25.3 | -15.5 / +10.3 / +0.8 / +21.7 | 70% (77%) |
+| r500_t1.5_dllon_c50 | 28.6% | 23.5% | +5.1 | -10.2 to +17.6 | +23.2 / +7.0 / -7.4 / +9.2 | 70% (76%) |
+| r500_t2_dllon_c50 | 31.8% | 27.5% | +4.4 | -10.5 to +16.0 | +18.2 / +5.8 / -8.4 / +13.5 | 67% (73%) |
+| r250_t1_dllon_c50 | 5.5% | 1.9% | +3.6 | -2.5 to +15.2 | -1.7 / +15.7 / -2.8 / -2.1 | 11% (30%) |
+| r1000_t1.5_dllon_c50 | 26.6% | 24.9% | +1.6 | -7.0 to +9.2 | +2.8 / +10.8 / -9.2 / +3.6 | 47% (51%) |
+
+  - **Neighbours:** the gap does not hold across sizes: next to the best config, $750 risk gives -1.7 and $250 gives +3.6.
 
 ## How to fill a row (daily loop)
 
