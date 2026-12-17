@@ -43,6 +43,12 @@ jobs:
       - name: ruff
         run: uv run --frozen --no-sync ruff check .
 
+      # mypy-baseline.txt holds the errors that existed when this was added; a new one fails (scripts/mypy_baseline.py).
+      # propbt/eval_lab is strict (pyproject.toml). `if: !cancelled()` so a type error does not hide a test failure.
+      - name: mypy (baselined)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen --no-sync python scripts/mypy_baseline.py
+
       - name: Engine tests (propbt)
         if: ${{ !cancelled() }}
         run: uv run --frozen --no-sync pytest -m "not needs_data" --junitxml=junit/engine.xml

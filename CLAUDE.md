@@ -9,6 +9,7 @@ An FX Replay-style manual backtesting/replay/journaling platform for MNQ/MES (`d
 - Backend (viz API) tests: `python -m pytest app/backend/tests`
 - Engine (propbt) tests: `python -m pytest`
 - Lint: `ruff check .` (Python, baselined) and `npm --prefix app/frontend run lint` (ESLint, needs Node 22 per `.nvmrc`)
+- Type check: `python scripts/mypy_baseline.py` (mypy; new errors fail, `propbt/eval_lab` is strict, old errors are in `mypy-baseline.txt`)
 - Data-leak guard: `python scripts/check_no_market_data.py` (also CI; optional pre-push hook: `git config core.hooksPath scripts/hooks`)
 - Jenkins as code (Codespace or any Docker host; runbook `jenkins/README.md`): `scripts/jenkins-up.sh` (`--wipe`, `--down`, `--logs`); keep `Jenkinsfile` in step with `ci.yml` (guard: `tests/test_jenkins_as_code.py`); regenerate plugin pins with `python scripts/jenkins_plugin_lock.py`
 - Containers: `docker compose up --build` (http://localhost:8080; data mounted read-only via `PROPBT_HOST_DATA_DIR`, never baked in); image layer scan: `python scripts/check_image_no_data.py IMAGE.tar` (CI job "Containers")

@@ -5,6 +5,13 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 ## [Unreleased]
 
 ### Added
+- **Python type checking in CI** (issue #23): mypy as a step of the Python job and a stage of the Jenkinsfile, run by
+  `scripts/mypy_baseline.py` against `mypy-baseline.txt`. The baseline is the errors that existed when the gate was
+  added (447: 258 in `propbt/eval_lab`, which is checked strictly, 189 in 51 other files), keyed on file, error code
+  and message, so any NEW error fails, in a baselined file too; shrink it by fixing errors and running the script with
+  `--update`. mypy rather than pyright because it is a plain Python dependency in `uv.lock` (five new packages, nothing
+  else moved) and has per-module settings. Untyped libraries (pandas, pyarrow, numba, ...) are `Any`; `pandas-stubs` is
+  a follow-up.
 - **Eval Lab: trade-list import with fills inside the bar** (`--fill-mode level`, or `auto`, which reads the prices).
   A stop entry, stop or target exported from TradingView is placed on the first of our 1-minute bars that reaches its
   level, after a per-day price offset measured from the export; a level that is never reached is listed as unmatched,

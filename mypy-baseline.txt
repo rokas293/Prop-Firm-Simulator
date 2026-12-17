@@ -1,0 +1,447 @@
+app/backend/models.py	union-attr	Item "None" of "RollSchedule | None" has no attribute "switches"
+app/backend/services/autopilot_service.py	arg-type	Argument 3 to "pair_trades" has incompatible type "dict[str, float]"; expected "dict[str | None, float] | None"
+app/backend/services/autopilot_service.py	assignment	Incompatible types in assignment (expression has type "_Live | None", variable has type "_Live")
+app/backend/services/autopilot_service.py	union-attr	Item "None" of "Any | None" has no attribute "loc"
+app/backend/services/autopilot_service.py	union-attr	Item "None" of "dict[Any, Any] | None" has no attribute "get"
+app/backend/services/bt_session_service.py	list-item	List item 0 has incompatible type "dict[Any, Any]"; expected "TradeExit"
+app/backend/services/bt_session_service.py	union-attr	Item "None" of "RollSchedule | None" has no attribute "next_after"
+app/backend/services/compare_service.py	arg-type	Argument "data_version" to "CreateSessionRequest" has incompatible type "int"; expected "Literal[1, 2] | None"
+app/backend/services/compare_service.py	arg-type	Argument 2 to "_apply_overrides" has incompatible type "dict[str, float | int | str | bool]"; expected "dict[str, object]"
+app/backend/services/compare_service.py	arg-type	Argument 3 to "pair_trades" has incompatible type "dict[str, float]"; expected "dict[str | None, float] | None"
+app/backend/services/manual_analytics.py	arg-type	Argument 1 to "_minute_marks" has incompatible type "Any | None"; expected "str"
+app/backend/services/manual_analytics.py	arg-type	Argument 1 to "engine_config" has incompatible type "PropRules | None"; expected "PropRules"
+app/backend/services/manual_analytics.py	assignment	Incompatible types in assignment (expression has type "date | None", variable has type "date")
+app/backend/services/prop_presets.py	arg-type	Argument 10 to "PropRules" has incompatible type "**dict[str, str]"; expected "bool"
+app/backend/services/prop_presets.py	arg-type	Argument 10 to "PropRules" has incompatible type "**dict[str, str]"; expected "int"
+app/backend/services/rr_simulator.py	assignment	Incompatible types in assignment (expression has type "int | None", variable has type "int")
+app/backend/tests/fixtures/topstep_regression/record_golden.py	union-attr	Item "None" of "PropStatus | None" has no attribute "model_dump"
+app/backend/tests/test_analytics_g8.py	arg-type	Argument 1 to "PropRules" has incompatible type "**dict[str, object]"; expected "Literal['static', 'eod_trailing', 'intraday_trailing']"
+app/backend/tests/test_analytics_g8.py	arg-type	Argument 1 to "PropRules" has incompatible type "**dict[str, object]"; expected "bool"
+app/backend/tests/test_analytics_g8.py	arg-type	Argument 1 to "PropRules" has incompatible type "**dict[str, object]"; expected "float | None"
+app/backend/tests/test_analytics_g8.py	arg-type	Argument 1 to "PropRules" has incompatible type "**dict[str, object]"; expected "float"
+app/backend/tests/test_analytics_g8.py	arg-type	Argument 1 to "PropRules" has incompatible type "**dict[str, object]"; expected "int"
+app/backend/tests/test_analytics_g8.py	arg-type	Argument 1 to "PropRules" has incompatible type "**dict[str, object]"; expected "str"
+app/backend/tests/test_autopilot_parity.py	arg-type	Argument 3 to "pair_trades" has incompatible type "dict[str, float]"; expected "dict[str | None, float] | None"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "combine"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "contracts"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "price"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "rejections"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "side"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "sl_price"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "tp_price"
+app/backend/tests/test_autopilot_parity.py	attr-defined	"object" has no attribute "ts"
+app/backend/tests/test_autopilot_parity.py	return-value	Incompatible return value type (got "dict[Any, Any] | None", expected "dict[Any, Any]")
+app/backend/tests/test_coupling.py	var-annotated	Need type annotation for "out" (hint: "out: list[<type>] = ...")
+app/backend/tests/test_prop_presets.py	union-attr	Item "None" of "PropStatus | None" has no attribute "model_dump"
+app/backend/tests/test_prop_presets.py	union-attr	Item "None" of "PropStatus | None" has no attribute "model_dump"
+propbt/config/__init__.py	arg-type	Argument 12 to "PropRulesConfig" has incompatible type "**dict[str, object]"; expected "bool"
+propbt/config/__init__.py	arg-type	Argument 12 to "PropRulesConfig" has incompatible type "**dict[str, object]"; expected "int"
+propbt/config/__init__.py	arg-type	Argument 12 to "PropRulesConfig" has incompatible type "**dict[str, object]"; expected "str | None"
+propbt/config/__init__.py	arg-type	Argument 12 to "PropRulesConfig" has incompatible type "**dict[str, object]"; expected "str"
+propbt/data/build_v2.py	arg-type	Argument 5 to "check_tradingview" has incompatible type "str | None"; expected "str"
+propbt/data/sessions.py	call-overload	No overload variant of "where" matches argument types "Any", "None", "Any"
+propbt/engine/broker.py	arg-type	Argument 3 to "_apply_slippage" of "Broker" has incompatible type "float | None"; expected "float"
+propbt/engine/broker.py	arg-type	Argument 3 to "_apply_slippage" of "Broker" has incompatible type "float | None"; expected "float"
+propbt/engine/broker.py	assignment	Incompatible types in assignment (expression has type "float | None", variable has type "float")
+propbt/engine/broker.py	assignment	Incompatible types in assignment (expression has type "float | None", variable has type "float")
+propbt/engine/broker.py	operator	Unsupported operand types for - ("None" and "float")
+propbt/engine/broker.py	operator	Unsupported operand types for <= ("float" and "None")
+propbt/engine/broker.py	operator	Unsupported operand types for <= ("float" and "None")
+propbt/engine/broker.py	operator	Unsupported operand types for >= ("float" and "None")
+propbt/engine/broker.py	operator	Unsupported operand types for >= ("float" and "None")
+propbt/engine/broker.py	type-var	Value of type variable "SupportsRichComparisonT" of function cannot be "float | None"
+propbt/engine/prop_rules.py	assignment	Incompatible types in assignment (expression has type "float | None", variable has type "float")
+propbt/engine/prop_rules.py	assignment	Incompatible types in assignment (expression has type "float | None", variable has type "float")
+propbt/engine/stepper.py	arg-type	Argument 1 to "float" has incompatible type "float | None"; expected "str | Buffer | SupportsFloat | SupportsIndex"
+propbt/engine/stepper.py	arg-type	Argument 5 to "_observe_bar" of "EngineStepper" has incompatible type "float | None"; expected "float"
+propbt/engine/stepper.py	arg-type	Argument 6 to "_observe_bar" of "EngineStepper" has incompatible type "float | None"; expected "float"
+propbt/engine/stepper.py	type-var	Value of type variable "_DataclassT" of "replace" cannot be "Any | None"
+propbt/engine/stepper.py	type-var	Value of type variable "_DataclassT" of "replace" cannot be "Any | None"
+propbt/engine/stepper.py	union-attr	Item "None" of "AccountOverlay | None" has no attribute "view"
+propbt/engine/stepper.py	union-attr	Item "None" of "AccountOverlay | None" has no attribute "view"
+propbt/engine/stepper.py	union-attr	Item "None" of "Any | None" has no attribute "iloc"
+propbt/engine/stepper.py	union-attr	Item "None" of "Any | None" has no attribute "iloc"
+propbt/engine/stepper.py	union-attr	Item "None" of "Any | None" has no attribute "index"
+propbt/engine/stepper.py	union-attr	Item "None" of "Any | None" has no attribute "index"
+propbt/eval_lab/__main__.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/__main__.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/__main__.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/__main__.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/cache.py	misc	Value expression in dictionary comprehension has incompatible type "ndarray[Any, Any]"; expected type "list[Any]"
+propbt/eval_lab/cache.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/cache.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/cache.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/cache.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/cache.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/cache.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/cache.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/grid.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/grid.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/grid.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/grid.py	type-arg	Missing type arguments for generic type "Sequence"
+propbt/eval_lab/grid.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/grid.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/grid.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/grid.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/job.py	attr-defined	Module has no attribute "CREATE_BREAKAWAY_FROM_JOB"
+propbt/eval_lab/job.py	call-overload	No overload variant of "Popen" matches argument types "list[str]", "TextIOWrapper[_WrappedBuffer]", "int", "int", "dict[str, bool]"
+propbt/eval_lab/job.py	call-overload	No overload variant of "Popen" matches argument types "list[str]", "TextIOWrapper[_WrappedBuffer]", "int", "int", "dict[str, bool]"
+propbt/eval_lab/job.py	func-returns-value	"progress" of "_State" does not return a value (it only ever returns None)
+propbt/eval_lab/job.py	index	Value of type "dict[Any, Any] | None" is not indexable
+propbt/eval_lab/job.py	no-any-return	Returning Any from function declared to return "bool"
+propbt/eval_lab/job.py	no-any-return	Returning Any from function declared to return "dict[Any, Any] | None"
+propbt/eval_lab/job.py	no-any-return	Returning Any from function declared to return "int"
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/job.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/job.py	return-value	Incompatible return value type (got "dict[Any, Any] | None", expected "dict[Any, Any]")
+propbt/eval_lab/job.py	return-value	Incompatible return value type (got "dict[Any, Any] | None", expected "dict[Any, Any]")
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/job.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/level_fills.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/level_fills.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/level_fills.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/level_fills.py	var-annotated	Need type annotation for "days"
+propbt/eval_lab/market.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/market.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/parity.py	arg-type	Argument "open" to "replace" of "Bar" has incompatible type "float | None"; expected "float"
+propbt/eval_lab/parity.py	misc	Cannot assign to a type
+propbt/eval_lab/parity.py	misc	Cannot assign to a type
+propbt/eval_lab/parity.py	no-any-return	Returning Any from function declared to return "dict[Any, Any]"
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/parity.py	operator	Unsupported operand types for - ("None" and "float")
+propbt/eval_lab/parity.py	operator	Unsupported operand types for <= ("float" and "None")
+propbt/eval_lab/parity.py	operator	Unsupported operand types for >= ("float" and "None")
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/parity.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/parity.py	type-var	Value of type variable "SupportsRichComparisonT" of "max" cannot be "float | None"
+propbt/eval_lab/parity.py	type-var	Value of type variable "SupportsRichComparisonT" of "min" cannot be "float | None"
+propbt/eval_lab/register.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/register.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/register.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/register.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/register.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/register.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/register.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/register.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/register.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/register.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/register.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/register.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/register.py	var-annotated	Need type annotation for "distinct" (hint: "distinct: dict[<type>, <type>] = ...")
+propbt/eval_lab/register.py	var-annotated	Need type annotation for "rows" (hint: "rows: dict[<type>, <type>] = ...")
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/regression.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/regression.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/results.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/results.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/results.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/results.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/results.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/results.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/results.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/results.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/results.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	arg-type	Argument 3 to "outcome_digest" has incompatible type "ndarray[Any, Any] | Literal[0]"; expected "ndarray[Any, Any]"
+propbt/eval_lab/run.py	index	Unsupported target for indexed assignment ("object")
+propbt/eval_lab/run.py	index	Unsupported target for indexed assignment ("object")
+propbt/eval_lab/run.py	index	Unsupported target for indexed assignment ("object")
+propbt/eval_lab/run.py	index	Unsupported target for indexed assignment ("object")
+propbt/eval_lab/run.py	index	Unsupported target for indexed assignment ("object")
+propbt/eval_lab/run.py	index	Unsupported target for indexed assignment ("object")
+propbt/eval_lab/run.py	index	Unsupported target for indexed assignment ("object")
+propbt/eval_lab/run.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/run.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/run.py	operator	Unsupported operand types for / ("None" and "float")
+propbt/eval_lab/run.py	return-value	Incompatible return value type (got "dict[str, object]", expected "dict[str, ndarray[Any, Any]]")
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/run.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	arg-type	Argument "consistency" to "Terms" has incompatible type "float | None"; expected "float"
+propbt/eval_lab/sim.py	arg-type	Argument "freeze_floor" to "Terms" has incompatible type "float | None"; expected "float"
+propbt/eval_lab/sim.py	arg-type	Argument "freeze_trigger" to "Terms" has incompatible type "float | None"; expected "float"
+propbt/eval_lab/sim.py	assignment	Incompatible types in assignment (expression has type "ndarray[Any, dtype[floating[_64Bit]]]", target has type "ndarray[Any, dtype[signedinteger[_64Bit]]]")
+propbt/eval_lab/sim.py	no-any-return	Returning Any from function declared to return "ndarray[Any, Any]"
+propbt/eval_lab/sim.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/sim.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/sim.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/store.py	no-any-return	Returning Any from function declared to return "Path"
+propbt/eval_lab/store.py	no-any-return	Returning Any from function declared to return "dict[Any, Any]"
+propbt/eval_lab/store.py	no-untyped-call	Call to untyped function (unknown) in typed context
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/store.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/store.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/strategies.py	no-any-return	Returning Any from function declared to return "list[Order]"
+propbt/eval_lab/strategies.py	no-any-return	Returning Any from function declared to return "ndarray[Any, Any]"
+propbt/eval_lab/strategies.py	no-untyped-call	Call to untyped function "_OrderRecorder" in typed context
+propbt/eval_lab/strategies.py	no-untyped-call	Call to untyped function "prop_rules" in typed context
+propbt/eval_lab/strategies.py	no-untyped-call	Call to untyped function (unknown) in typed context
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/strategies.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "list"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "list"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/strategies.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/trades.py	assignment	Incompatible types in assignment (expression has type "date", variable has type "None")
+propbt/eval_lab/trades.py	misc	Key expression in dictionary comprehension has incompatible type "Level | int"; expected type "int"
+propbt/eval_lab/trades.py	no-any-return	Returning Any from function declared to return "dict[Any, Any]"
+propbt/eval_lab/trades.py	no-any-return	Returning Any from function declared to return "list[dict[Any, Any]]"
+propbt/eval_lab/trades.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/trades.py	no-untyped-def	Function is missing a type annotation
+propbt/eval_lab/trades.py	no-untyped-def	Function is missing a type annotation for one or more parameters
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "dict"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "list"
+propbt/eval_lab/trades.py	type-arg	Missing type arguments for generic type "ndarray"
+propbt/eval_lab/trades.py	union-attr	Item "int" of "Level | int" has no attribute "end_ns"
+propbt/eval_lab/trades.py	union-attr	Item "int" of "Level | int" has no attribute "start_ns"
+propbt/eval_lab/workers.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/workers.py	no-untyped-def	Function is missing a return type annotation
+propbt/eval_lab/workers.py	type-arg	Missing type arguments for generic type "Callable"
+propbt/eval_lab/workers.py	type-arg	Missing type arguments for generic type "Callable"
+propbt/eval_lab/workers.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/eval_lab/workers.py	type-arg	Missing type arguments for generic type "tuple"
+propbt/research/a1.py	operator	Unsupported operand types for - ("float" and "None")
+propbt/research/a1_tv_compare.py	arg-type	Argument 1 to "len" has incompatible type "object"; expected "Sized"
+propbt/research/a1_tv_compare.py	arg-type	Argument 1 to "write_text" of "Path" has incompatible type "object"; expected "str"
+propbt/research/a1_tv_compare.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "float | None"
+propbt/research/a1_tv_compare.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "float"
+propbt/research/a1_tv_compare.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "int | None"
+propbt/research/a1_tv_compare.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "int"
+propbt/research/a1_tv_compare.py	attr-defined	"object" has no attribute "items"
+propbt/research/data_v2_rerun.py	arg-type	Argument 1 to "append" of "list" has incompatible type "list[int]"; expected "list[int | str]"
+propbt/research/data_v2_rerun.py	arg-type	Argument 1 to "append" of "list" has incompatible type "str"; expected "int"
+propbt/research/data_v2_rerun.py	arg-type	Argument 1 to "in_roll_week" has incompatible type "date | None"; expected "date"
+propbt/research/data_v2_rerun.py	arg-type	Argument 1 to "submit" of "Executor" has incompatible type "function"; expected "def (*Any) -> Never"
+propbt/research/data_v2_rerun.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "float | None"
+propbt/research/data_v2_rerun.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "float"
+propbt/research/data_v2_rerun.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "int | None"
+propbt/research/data_v2_rerun.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "int"
+propbt/research/data_v2_rerun.py	arg-type	Argument 3 to "pair_trades" has incompatible type "dict[str, Any]"; expected "dict[str | None, float] | None"
+propbt/research/data_v2_rerun.py	operator	Unsupported operand types for / ("float" and "None")
+propbt/research/data_v2_rerun.py	var-annotated	Need type annotation for "futures"
+propbt/research/data_v2_tv.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "float | None"
+propbt/research/data_v2_tv.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "float"
+propbt/research/data_v2_tv.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "int | None"
+propbt/research/data_v2_tv.py	arg-type	Argument 2 to "replace" of "OpeningRangeConfig" has incompatible type "**dict[str, str]"; expected "int"
+propbt/research/data_v2_tv.py	call-arg	Too many arguments for "agreement"
+propbt/research/pass_lab/aggregate.py	arg-type	Argument 1 to "mean" has incompatible type "list[float | None]"; expected "_SupportsArray[dtype[numpy.bool] | dtype[integer[Any]] | dtype[floating[Any]]] | _NestedSequence[_SupportsArray[dtype[numpy.bool] | dtype[integer[Any]] | dtype[floating[Any]]]] | builtins.bool | int | float | _NestedSequence[builtins.bool | int | float]"
+propbt/research/pass_lab/fastsim.py	arg-type	Argument "consistency" to "Terms" has incompatible type "float | None"; expected "float"
+propbt/research/pass_lab/fastsim.py	arg-type	Argument "freeze_floor" to "Terms" has incompatible type "float | None"; expected "float"
+propbt/research/pass_lab/fastsim.py	arg-type	Argument "freeze_trigger" to "Terms" has incompatible type "float | None"; expected "float"
+propbt/research/pass_lab/fastsim.py	assignment	Incompatible types in assignment (expression has type "ndarray[Any, dtype[floating[_64Bit]]]", target has type "ndarray[Any, dtype[signedinteger[_64Bit]]]")
+propbt/research/pass_lab/fixture.py	var-annotated	Need type annotation for "days" (hint: "days: list[<type>] = ...")
+propbt/research/pass_lab/freeze.py	attr-defined	"object" has no attribute "get"
+propbt/research/pass_lab/freeze.py	call-overload	No overload variant of "set" matches argument type "object"
+propbt/research/pass_lab/grid.py	operator	Unsupported operand types for / ("None" and "float")
+propbt/research/pass_lab/policy.py	arg-type	Argument "holding" to "PassLabPolicy" has incompatible type "HoldingRule | None"; expected "HoldingRule"
+propbt/research/pass_lab/policy.py	arg-type	Argument 2 to "size_for" has incompatible type "float | None"; expected "float"
+propbt/research/pass_lab/policy.py	operator	Unsupported operand types for * ("None" and "float")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_grid.py	return-value	Incompatible return value type (got "dict[str, object]", expected "dict[str, ndarray[Any, Any]]")
+propbt/research/pass_lab/run_parity.py	arg-type	Argument 1 to "len" has incompatible type "object"; expected "Sized"
+propbt/research/pass_lab/run_parity.py	attr-defined	"object" has no attribute "append"
+propbt/research/pass_lab/run_parity.py	index	Unsupported target for indexed assignment ("list[dict[Any, Any]] | dict[str, int] | dict[str, Any | Literal[0]] | str | Any | int")
+propbt/research/pass_lab/run_parity.py	index	Unsupported target for indexed assignment ("object")
+propbt/research/pass_lab/run_parity.py	operator	Unsupported operand types for + ("object" and "int")
+propbt/research/pass_lab/run_parity.py	operator	Unsupported operand types for + ("object" and "int")
+propbt/research/pass_lab/run_parity.py	union-attr	Item "int" of "list[dict[Any, Any]] | dict[str, int] | dict[str, Any | Literal[0]] | str | Any | int" has no attribute "get"
+propbt/research/pass_lab/run_parity.py	union-attr	Item "list[dict[Any, Any]]" of "list[dict[Any, Any]] | dict[str, int] | dict[str, Any | Literal[0]] | str | Any | int" has no attribute "get"
+propbt/research/pass_lab/run_parity.py	union-attr	Item "str" of "list[dict[Any, Any]] | dict[str, int] | dict[str, Any | Literal[0]] | str | Any | int" has no attribute "get"
+propbt/research/pass_lab/signals.py	arg-type	Argument 1 to "float" has incompatible type "float | None"; expected "str | Buffer | SupportsFloat | SupportsIndex"
+propbt/research/pass_lab/signals.py	arg-type	Argument 2 to "holding_flags" has incompatible type "HoldingRule | None"; expected "HoldingRule"
+propbt/research/tv_export.py	assignment	Incompatible types in assignment (expression has type "None", target has type "str")
+propbt/research/tv_export.py	assignment	Incompatible types in assignment (expression has type "float", target has type "str")
+propbt/sim/walk_forward.py	arg-type	Argument "method" to "sample_start_dates" has incompatible type "str"; expected "Literal['rolling', 'random']"
+propbt/sim/walk_forward.py	arg-type	Argument "method" to "sample_start_dates" has incompatible type "str"; expected "Literal['rolling', 'random']"
+propbt/sim/walk_forward.py	arg-type	Argument 1 to "fields" has incompatible type "object"; expected "DataclassInstance | type[DataclassInstance]"
+propbt/sim/walk_forward.py	misc	Generator has incompatible item type "int"; expected "bool"
+propbt/strategy/combined.py	arg-type	Argument 1 to "MultiLegStrategy" has incompatible type "list[SessionOpenContinuation]"; expected "list[Strategy]"
+propbt/strategy/combined.py	arg-type	Argument 1 to "append" of "list" has incompatible type "MeanReversionLeg"; expected "SessionOpenContinuation"
+propbt/strategy/news_spike.py	arg-type	Argument 1 to "append" of "list" has incompatible type "NewsSpikeMeanReversion"; expected "NewsSpikeContinuation"
+propbt/strategy/news_spike.py	arg-type	Argument 2 to "is_consolidating" has incompatible type "NewsMeanReversionConfig"; expected "MeanReversionConfig"
+propbt/strategy/opening_range.py	arg-type	Argument 2 to "_target" of "OpeningRangeBreakout" has incompatible type "float | None"; expected "float"
+propbt/strategy/opening_range.py	operator	Unsupported left operand type for - ("None")
+propbt/strategy/opening_range.py	operator	Unsupported left operand type for - ("None")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for - ("None" and "float")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for - ("None" and "float")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for - ("float" and "None")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for - ("float" and "None")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for / ("None" and "float")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for <= ("float" and "None")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for <= ("float" and "None")
+propbt/strategy/opening_range.py	operator	Unsupported operand types for >= ("float" and "None")
+propbt/strategy/opening_range.py	union-attr	Item "None" of "date | None" has no attribute "isoformat"
+propbt/strategy/session_open.py	arg-type	Argument 1 to "abs" has incompatible type "float | None"; expected "SupportsAbs[float]"
+propbt/strategy/session_open.py	operator	Unsupported operand types for < ("float" and "None")
+propbt/strategy/session_open.py	union-attr	Item "None" of "DecisionLog | None" has no attribute "add"
+propbt/strategy/session_open.py	union-attr	Item "None" of "DecisionLog | None" has no attribute "add"
+propbt/strategy/session_open.py	union-attr	Item "None" of "DecisionLog | None" has no attribute "add"
+propbt/strategy/session_open.py	union-attr	Item "None" of "DecisionLog | None" has no attribute "add"
+run.py	arg-type	Argument "run_cfg" to "write_run_bundle" has incompatible type "OpeningRangeConfig"; expected "SessionOpenRunConfig"
+run.py	arg-type	Argument 1 to "load_session_open_config" has incompatible type "Path"; expected "str"
+run.py	arg-type	Argument 3 to "pair_trades" has incompatible type "dict[str, float]"; expected "dict[str | None, float] | None"
+run.py	arg-type	Argument 5 to "write_run_bundle" has incompatible type "object"; expected "SessionsConfig"
+run.py	arg-type	Argument 6 to "write_run_bundle" has incompatible type "object"; expected "PropRulesConfig"
+run.py	attr-defined	"object" has no attribute "slippage_ticks"
+scripts/check_no_market_data.py	return-value	Incompatible return value type (got "frozenset[str]", expected "set[str]")
+tests/engine_golden.py	arg-type	Argument 2 to "write_run_bundle" has incompatible type "list[Trade] | None"; expected "list[Trade]"
+tests/engine_golden.py	dict-item	Unpacked dict entry 0 has incompatible type "dict[str, Any] | None"; expected "SupportsKeysAndGetItem[str, Any]"
+tests/engine_golden.py	index	Value of type "dict[str, Any] | None" is not indexable
+tests/engine_golden.py	index	Value of type "dict[str, Any] | None" is not indexable
+tests/synthetic/test_eval_lab_trades_synth.py	assignment	Incompatible types in assignment (expression has type "float | None", variable has type "float")
+tests/synthetic/test_eval_lab_trades_synth.py	assignment	Incompatible types in assignment (expression has type "float | None", variable has type "float")
+tests/test_causality.py	attr-defined	"object" has no attribute "iloc"
+tests/test_check_image_no_data.py	arg-type	Argument 1 to "module_from_spec" has incompatible type "ModuleSpec | None"; expected "ModuleSpec"
+tests/test_check_image_no_data.py	union-attr	Item "None" of "Loader | Any | None" has no attribute "exec_module"
+tests/test_check_image_no_data.py	union-attr	Item "None" of "ModuleSpec | None" has no attribute "loader"
+tests/test_check_no_market_data.py	arg-type	Argument 1 to "module_from_spec" has incompatible type "ModuleSpec | None"; expected "ModuleSpec"
+tests/test_check_no_market_data.py	union-attr	Item "None" of "Loader | Any | None" has no attribute "exec_module"
+tests/test_check_no_market_data.py	union-attr	Item "None" of "ModuleSpec | None" has no attribute "loader"
+tests/test_decisions.py	arg-type	Argument "direction_method" to "ContinuationConfig" has incompatible type "str"; expected "Literal['close_vs_fair_value', 'window_displacement']"
+tests/test_fetch_contracts.py	arg-type	Argument 1 to "module_from_spec" has incompatible type "ModuleSpec | None"; expected "ModuleSpec"
+tests/test_fetch_contracts.py	union-attr	Item "None" of "Loader | Any | None" has no attribute "exec_module"
+tests/test_fetch_contracts.py	union-attr	Item "None" of "ModuleSpec | None" has no attribute "loader"
+tests/test_fetch_contracts.py	union-attr	Item "None" of "ModuleSpec | None" has no attribute "name"
+tests/test_jenkins_as_code.py	arg-type	Argument 2 to "findall" has incompatible type "str | Any | None"; expected "str"
+tests/test_jenkins_as_code.py	union-attr	Item "None" of "Match[str] | None" has no attribute "group"
+tests/test_oci_instance_name.py	arg-type	Argument 1 to "module_from_spec" has incompatible type "ModuleSpec | None"; expected "ModuleSpec"
+tests/test_oci_instance_name.py	union-attr	Item "None" of "Loader | Any | None" has no attribute "exec_module"
+tests/test_oci_instance_name.py	union-attr	Item "None" of "ModuleSpec | None" has no attribute "loader"
+tests/test_pass_lab_policy.py	arg-type	Argument "holding" to "PassLabPolicy" has incompatible type "HoldingRule | None"; expected "HoldingRule"
+tests/test_pass_lab_report_only.py	var-annotated	Need type annotation for "_SMALL" (hint: "_SMALL: dict[<type>, <type>] = ...")
+tests/test_worst_point.py	arg-type	Argument 1 to "PropRulesConfig" has incompatible type "**dict[str, str | dict[str, float] | float | None]"; expected "bool"
+tests/test_worst_point.py	arg-type	Argument 1 to "PropRulesConfig" has incompatible type "**dict[str, str | dict[str, float] | float | None]"; expected "dict[str, float]"
+tests/test_worst_point.py	arg-type	Argument 1 to "PropRulesConfig" has incompatible type "**dict[str, str | dict[str, float] | float | None]"; expected "float | None"
+tests/test_worst_point.py	arg-type	Argument 1 to "PropRulesConfig" has incompatible type "**dict[str, str | dict[str, float] | float | None]"; expected "float"
+tests/test_worst_point.py	arg-type	Argument 1 to "PropRulesConfig" has incompatible type "**dict[str, str | dict[str, float] | float | None]"; expected "int"
+tests/test_worst_point.py	arg-type	Argument 1 to "PropRulesConfig" has incompatible type "**dict[str, str | dict[str, float] | float | None]"; expected "str | None"
+tests/test_worst_point.py	arg-type	Argument 1 to "PropRulesConfig" has incompatible type "**dict[str, str | dict[str, float] | float | None]"; expected "str"
