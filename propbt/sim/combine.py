@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import AbstractSet, Callable, Dict, List, Optional, Tuple
+from typing import AbstractSet, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -57,6 +57,7 @@ def run_combine_attempt(
     convention: EngineConvention = V3,
     roll_schedule: Optional[RollSchedule] = None,
     excluded_days: Optional[AbstractSet[dt.date]] = None,
+    cash_events: Optional[Mapping[int, Sequence[float]]] = None,
 ) -> CombineAttempt:
     """`strategy_factory` must return a FRESH strategy instance -- legs keep
     internal per-session/per-event state, and a previous attempt's leftover
@@ -88,6 +89,7 @@ def run_combine_attempt(
         slippage_ticks=slippage_ticks, trading_start_ts=trading_start_ts,
         convention=convention, roll_schedule=roll_schedule,
         excluded_days=quality.excluded_days() if excluded_days is None else excluded_days,
+        cash_events=cash_events,
     )
 
     return CombineAttempt(

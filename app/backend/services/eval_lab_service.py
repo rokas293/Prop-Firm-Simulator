@@ -62,7 +62,7 @@ def imports() -> list[dict]:
 
 
 def import_list(content: bytes, filename: str, timezone: str, symbol: str, data_version: int, bar_minutes: int,
-                tolerance: dict) -> dict:
+                tolerance: dict, fill_mode: str = "auto") -> dict:
     _, _, _, trades, _ = _lab()
     if not content:
         raise Refused("the request body is empty: send the XLSX or CSV export as the body")
@@ -76,7 +76,7 @@ def import_list(content: bytes, filename: str, timezone: str, symbol: str, data_
         path.write_bytes(content)
         try:
             return trades.import_trades(path, timezone, symbol, data_version, bar_minutes, tolerance,
-                                        name=Path(filename).name)
+                                        name=Path(filename).name, fill_mode=fill_mode)
         except trades.ImportRefused as e:
             raise Refused(str(e), e.report) from e
         except (ValueError, KeyError, OSError) as e:

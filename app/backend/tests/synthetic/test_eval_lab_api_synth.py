@@ -43,6 +43,8 @@ def test_bad_uploads_and_specs_are_refused(lab):
     query = {"filename": "x.txt", "timezone": "UTC", "symbol": "MNQ", "data_version": 1}
     assert client.post("/api/eval-lab/imports", params=query, content=b"abc").status_code == 422
     assert client.post("/api/eval-lab/imports", params={**query, "filename": "x.csv"}, content=b"").status_code == 422
+    assert client.post("/api/eval-lab/imports", params={**query, "filename": "x.csv", "fill_mode": "open"},
+                       content=b"abc").status_code == 422
     assert client.post("/api/eval-lab/jobs", json={**SPEC, "seeds": 5}).status_code == 422
     assert client.post("/api/eval-lab/jobs", json={**SPEC, "out_of_sample": True}).status_code == 422
     assert client.get("/api/eval-lab/jobs/000000000000").status_code == 404

@@ -41,7 +41,8 @@ propbt/
     walk_forward.py  # in-sample optimize, out-of-sample validate
   eval_lab/          # any strategy vs random entries over rolling Combine attempts (docs/RESEARCH_METHODOLOGY.md)
     strategies.py    # registry: how a strategy's signals are recorded from the real engine, sized and replayed
-    trades.py        # an imported TradingView list as a strategy
+    trades.py        # an imported TradingView list as a strategy (fill mode "bar" or "level", see below)
+    level_fills.py   # the "level" mode's matcher: a TradingView fill's level -> the first of OUR minutes that reaches it
     sim.py           # numba simulator of the engine's per-bar loop; trusted only through parity.py
     parity.py job.py register.py results.py   # certificate, background jobs, best-of-N register, statistics
   reporting/
@@ -54,6 +55,34 @@ propbt/
 Libraries: pandas or polars, numpy, pyyaml, typer, matplotlib, pytest.
 Numba/vectorization optional later for speed. Keep the engine
 deterministic and seedable.
+
+### Imported TradingView lists: two fill modes
+`python -m propbt.eval_lab import FILE --tz ZONE --symbol MNQ --bar-minutes 5 [--fill-mode auto|bar|level]`; the mode
+used is printed, returned by the API (`fill_mode`) and stored in the manifest with the evidence behind `auto`.
+- **bar** fills at the open of the entry chart bar and the close of the exit chart bar, on our bars. For a strategy
+  that trades at bar open and close.
+- **level** is for a strategy that fills on a level inside the bar (a stop entry, a stop, a target). Each exported
+  level is looked for on our 1-minute bars: a price offset between TradingView's series and ours is measured per day
+  from the export's own levels (0 when 0 fits; a non-zero offset only when a neighbouring day agrees on one), the
+  fill is the first minute inside TradingView's bar whose range reaches the level, and nothing earlier can fill. A
+  level never reached is listed as unmatched with its reason, never guessed. Entries are stops (a minute that gaps
+  through fills at its open, as the engine does; so does a stop price had already crossed when TradingView's bar
+  began); limit-type entries are unmatched. An exit adverse to the entry is a stop, a favourable one a target; an exit
+  whose level was already reached before TradingView's exit bar (a flat at the session close) is a scripted close at
+  the last minute before that bar. In replay the entry is a STOP order at the level with the exit as its stop or
+  target price, so the engine and the simulator fill it where the matcher said (`tp_points` is a per-signal target
+  for it). Acceptance counts an unmatched trade as a miss and is taken outside roll weeks; roll weeks are reported.
+- **Unmatched trades are not dropped** (a list that left them out would read better than its own export). Each is kept
+  in the manifest (`unmatched_trades`) flagged "unmatched (TV prices)" and enters every total at TradingView's own
+  points; the report gives the totals both ways (`totals.all_trades`, `totals.matched_only`), the unmatched share of
+  trades and of absolute P&L, and the refusal limits (`UNMATCHED_LIMITS`: 5% of trades, 10% of absolute P&L). In the
+  account it is a realised amount, not a fill: `run.event_credits` works out `(points - 2 slippage) x point value x
+  contracts - commission` once, for the simulator (`SignalArrays.event_bar_i/event_usd`, credited at the start of the
+  bar, before the bar's start balance is read) and for the engine (`cash_events` on `EngineStepper`, same moment). A
+  loser is credited whole on its entry bar and a winner on its exit bar, the order that is harder on the account's
+  rules. **No path inside the trade is modelled** (a winner's drawdown before its exit is not), and a credit does not
+  count toward `max_trades`. A random-entry run flips such a trade's direction by the same coin as the others. The
+  parity gate covers it (`trade_priced_from_export`).
 
 ## Conventions
 

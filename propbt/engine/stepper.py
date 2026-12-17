@@ -30,7 +30,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 from dataclasses import dataclass, field
-from typing import AbstractSet, Dict, List, Optional, Sequence
+from typing import AbstractSet, Dict, List, Mapping, Optional, Sequence
 
 import pandas as pd
 
@@ -112,6 +112,7 @@ class EngineStepper:
         convention: EngineConvention = V3,
         roll_schedule: Optional[RollSchedule] = None,
         excluded_days: AbstractSet[dt.date] = frozenset(),
+        cash_events: Optional[Mapping[int, Sequence[float]]] = None,
     ):
         self.symbol = symbol
         self.convention = convention
@@ -135,6 +136,10 @@ class EngineStepper:
         self._roll_ready = False
         # Trading days on which no position is opened (data-quality exclusions, propbt/data/quality.py).
         self.excluded_days = excluded_days
+        # Realised amounts that are not fills, by the bar (UTC ns) they are credited at: credited to the balance
+        # before the bar's own start balance is read, so the bar's worst point is judged from the new balance.
+        # None = none, which is every run but an Eval Lab import with trades priced from the export.
+        self.cash_events = cash_events
 
         self.broker = Broker(
             contracts=contracts,
@@ -284,6 +289,10 @@ class EngineStepper:
                     broker.submit_order(order)
                 else:
                     broker.rejections.append(Rejection(ts, symbol, order.ts, REASON_EXCLUDED_DAY))
+
+        if self.cash_events is not None:
+            for amount in self.cash_events.get(ts.value, ()):
+                portfolio.credit(amount)
 
         # 1. fills for decisions made on earlier bars, using only bar i's OHLC
         worst_point = self.convention.worst_point

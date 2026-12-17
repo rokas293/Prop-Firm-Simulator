@@ -32,6 +32,11 @@ class Portfolio:
             self.realized_pnl += fill.realized_pnl
         self.realized_pnl -= fill.commission
 
+    def credit(self, amount: float) -> None:
+        """A realised amount that did not come from a fill, net of any cost (Eval Lab's trades priced from an
+        export, propbt/eval_lab/trades.py). Nothing else in the engine calls it."""
+        self.realized_pnl += amount
+
     @property
     def balance(self) -> float:
         return self.start_balance + self.realized_pnl

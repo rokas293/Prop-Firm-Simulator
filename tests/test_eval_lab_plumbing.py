@@ -8,7 +8,7 @@ from propbt.config import PROJECT_ROOT
 from propbt.eval_lab import store, workers
 from propbt.eval_lab.grid import GridSpec, configs, validate
 from propbt.eval_lab.run import sizes
-from propbt.eval_lab.strategies import get_strategy
+from propbt.eval_lab.strategies import SIGNAL_DTYPES, get_strategy, signal_arrays
 from propbt.research.pass_lab.grid import all_configs
 
 
@@ -16,6 +16,21 @@ def _a1_spec(**changes) -> GridSpec:
     values = {"strategy": "a1", "symbol": "MNQ", "data_version": 2, "risk_usd": (250, 500, 750, 1000, 1500),
               "target_r": (1.0, 1.5, 2.0, 3.0), "dll_on": (True, False), "consistency": (0.5, 0.55)}
     return GridSpec(**{**values, **changes})
+
+
+def test_a_signal_column_nobody_filled_takes_its_default_whether_or_not_the_recorder_listed_it():
+    """A1 starts every column as an empty list, SessionOpen lists only its own: both give `tp_points` one NaN per
+    signal ("let the config's target_r say"), never an array of another length."""
+    listed = {name: [] for name in SIGNAL_DTYPES}
+    unlisted: dict[str, list] = {}
+    for rows in (listed, unlisted):
+        rows["ts_ns"] = [10, 20, 30]
+        out = signal_arrays(rows)
+        assert len(out["tp_points"]) == 3 and np.isnan(out["tp_points"]).all()
+        assert out["ts_ns"].tolist() == [10, 20, 30]
+    given = signal_arrays({**listed, "ts_ns": [10], "tp_points": [2.5]})
+    assert given["tp_points"].tolist() == [2.5]
+    assert len(signal_arrays({})["tp_points"]) == 0
 
 
 def test_dimensions_a_strategy_cannot_use_are_collapsed():

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import AbstractSet, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import AbstractSet, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -56,6 +56,7 @@ def run_backtest(
     on_bars: Optional[Callable[[int], None]] = None,
     roll_schedule: Optional[RollSchedule] = None,
     excluded_days: AbstractSet[dt.date] = frozenset(),
+    cash_events: Optional[Mapping[int, Sequence[float]]] = None,
 ) -> BacktestResult:
     """`trading_start_ts`, if given, lets `df` include bars BEFORE trading
     actually starts (e.g. a Combine attempt wants swing/consolidation/fair-
@@ -81,12 +82,15 @@ def run_backtest(
 
     `excluded_days`: trading days on which no position is opened. Research entry points pass
     `propbt.data.quality.excluded_days()`.
+
+    `cash_events`: {bar ts in UTC ns: realised amounts credited at that bar} -- see EngineStepper. None changes nothing.
     """
     stepper = EngineStepper(
         symbol=symbol, contracts=contracts, prop_rules_config=prop_rules_config,
         sessions_config=sessions_config, slippage_ticks=slippage_ticks,
         strategy=strategy, trading_start_ts=trading_start_ts, decisions=decisions,
         news_events=news_events, convention=convention, roll_schedule=roll_schedule, excluded_days=excluded_days,
+        cash_events=cash_events,
     )
     stepper.append(df)
     if on_bars is None:
