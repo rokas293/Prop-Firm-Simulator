@@ -5,6 +5,19 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 ## [Unreleased]
 
 ### Added
+- **Eval Lab: trade-list import with fills inside the bar** (`--fill-mode level`, or `auto`, which reads the prices).
+  A stop entry, stop or target exported from TradingView is placed on the first of our 1-minute bars that reaches its
+  level, after a per-day price offset measured from the export; a level that is never reached is listed as unmatched,
+  never guessed. The bar-open/close mode is unchanged, and which mode ran is reported. The simulator gains a
+  per-signal target (`tp_points`, no change for a native strategy), so simulator and record hashes change.
+  A trade that cannot be placed is **kept, not dropped**: flagged "unmatched (TV prices)" and credited at
+  TradingView's exported prices (less our slippage and commission) as a realised amount, a loser's whole loss on its
+  entry bar and a winner's profit on its exit bar, with no path in between (a winner's drawdown before its exit is not
+  modelled). The report gives totals both ways (all trades, matched only) and the unmatched share of trades and of
+  absolute P&L; an import is refused when more than 5% of its trades, or 10% of its absolute P&L, are unmatched. The
+  engine gains an off-by-default `cash_events` input (`EngineStepper`, `run_backtest`, `run_combine_attempt`) and the
+  simulator the same credit, checked against each other by the parity gate. Fixes a recorder whose `tp_points`
+  column came out empty (A1).
 - **Eval Lab engine** (#38, `python -m propbt.eval_lab`): any registered strategy (session-open, A1, an imported
   TradingView list) against random entries at the same sizing, on data version 1 or 2, in-sample only. A parity gate
   against the real engine, background jobs that resume and fit the free memory, and a per-strategy register that the

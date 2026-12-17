@@ -1544,15 +1544,28 @@ class EvalLabStrategy(BaseModel):
 
 class EvalLabReconciliation(BaseModel):
     trades: int
-    share_within: float
-    median_abs_points: float
-    max_abs_points: float
+    share_within: Optional[float] = None       # level mode: outside roll weeks, an unmatched trade counts as a miss
+    median_abs_points: Optional[float] = None
+    max_abs_points: Optional[float] = None
     our_total_points: float
     their_total_points: float
     total_diff_points: float
     total_share: Optional[float] = None
     accepted: bool
     reversals_closed_early: int = 0
+    fill_mode_requested: str = "bar"
+    fill_mode_used: str = "bar"
+    mode_evidence: Dict[str, Any] = {}
+    # level mode only
+    share_within_all: Optional[float] = None
+    share_within_roll_weeks: Optional[float] = None
+    matched: Dict[str, int] = {}
+    unmatched_by_reason: Dict[str, int] = {}
+    unmatched: List[Dict[str, Any]] = []
+    offsets: Dict[str, Any] = {}
+    totals: Dict[str, Any] = {}            # all trades (unmatched at TradingView's prices) and matched only
+    unmatched_share: Dict[str, Any] = {}
+    unmatched_note: str = ""
 
 
 class EvalLabImport(BaseModel):
@@ -1564,6 +1577,7 @@ class EvalLabImport(BaseModel):
     bar_minutes: int
     chart_timezone: str
     tolerance: Dict[str, float]
+    fill_mode: str = "bar"
     reconciliation: EvalLabReconciliation
 
 

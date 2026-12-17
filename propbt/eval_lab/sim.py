@@ -18,7 +18,7 @@ the tracker has not seen, a bar changes nothing until the next signal or the nex
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from numba import njit
@@ -47,8 +47,10 @@ EV_DLL_LOCK = 512
 EV_TARGET_HIT = 1024
 EV_ROLL_FLATTEN = 2048
 EV_GAP_THROUGH_ENTRY = 4096
+EV_CASH_EVENT = 8192
 
 EVENT_NAMES = {
+    EV_CASH_EVENT: "trade_priced_from_export",
     EV_DLL_LOCK: "dll_lock",
     EV_TARGET_HIT: "target_hit",
     EV_DLL_LOCK_WITH_POSITION: "dll_lock_with_position",
@@ -104,6 +106,10 @@ class SignalArrays:
     exit_i: np.ndarray           # NO_EXIT, or the bar whose close ends the position
     cap_binds: np.ndarray
     floor_overshoots: np.ndarray
+    # Realised amounts that are not fills (a trade priced from an import's own export): credited to the balance at
+    # the START of bar `event_bar_i`, in order. Empty for everything else.
+    event_bar_i: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    event_usd: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
 
 
 @dataclass(frozen=True)
@@ -142,6 +148,7 @@ def _attempt(
     o, h, l, c, label, phantom, next_label_i, flat_before, flat_end, entry_refused, decision_blocked, session,
     roll_before, roll_end, excluded,
     sig_bar, sig_side, sig_trigger, sig_kind, sig_level, sig_contracts, sig_sl, sig_tp, sig_exit, sig_cap, sig_floor,
+    ev_bar, ev_usd,
     first_bar, end_bar,
     start_balance, profit_target, mll_offset, freeze_trigger, freeze_floor, dll, consistency,
     pv, slip, commission, max_trades, profit_stop,
@@ -184,6 +191,8 @@ def _attempt(
 
     sig_i = int(np.searchsorted(sig_bar, first_bar))
     n_sig = len(sig_bar)
+    ev_i = int(np.searchsorted(ev_bar, first_bar))
+    n_ev = len(ev_bar)
     i = first_bar
     prev_i = -1
 
@@ -215,6 +224,13 @@ def _attempt(
         # ---- 0c. an excluded day takes no new position ----
         if excluded[i]:
             pending = -1
+
+        # ---- 0d. realised amounts that are not fills (trades priced from an import's own export) ----
+        balance_before = start_balance + realized
+        while ev_i < n_ev and ev_bar[ev_i] <= i:
+            realized += ev_usd[ev_i]
+            ev_i += 1
+            events |= EV_CASH_EVENT
 
         # ---- 1. fills, from this bar's OHLC only ----
         balance_start = start_balance + realized
@@ -311,7 +327,7 @@ def _attempt(
         worst = min(equity, worst_seen)
         if label[i] != current_label:
             if current_label != -1:
-                if last_balance != balance_start:
+                if last_balance != balance_before:
                     events |= EV_STALE_EOD
                 # PropRulesTracker._close_day, with the balance the tracker was last told
                 daily_pnl = last_balance - day_start
@@ -441,6 +457,8 @@ def _attempt(
         i += 1
         if pos_sign == 0 and pending < 0 and (start_balance + realized) == last_balance and i < end_bar:
             target = next_label_i[prev_i]
+            if ev_i < n_ev and ev_bar[ev_i] < target:
+                target = max(ev_bar[ev_i], i)       # a credit is a bar that changes the balance
             if not locked and orders_today < max_trades and label[prev_i] == policy_label:
                 k = sig_i
                 while k < n_sig and sig_bar[k] < i:
@@ -480,6 +498,7 @@ def _attempts(
     o, h, l, c, label, phantom, next_label_i, flat_before, flat_end, entry_refused, decision_blocked, session,
     roll_before, roll_end, excluded,
     sig_bar, sig_side, sig_trigger, sig_kind, sig_level, sig_contracts, sig_sl, sig_tp, sig_exit, sig_cap, sig_floor,
+    ev_bar, ev_usd,
     first_bars, end_bars,
     start_balance, profit_target, mll_offset, freeze_trigger, freeze_floor, dll, consistency,
     pv, slip, commission, max_trades, profit_stop,
@@ -491,6 +510,7 @@ def _attempts(
             roll_before, roll_end, excluded,
             sig_bar, sig_side, sig_trigger, sig_kind, sig_level, sig_contracts, sig_sl, sig_tp, sig_exit, sig_cap,
             sig_floor,
+            ev_bar, ev_usd,
             first_bars[a], end_bars[a],
             start_balance, profit_target, mll_offset, freeze_trigger, freeze_floor, dll, consistency,
             pv, slip, commission, max_trades, profit_stop,
@@ -517,6 +537,7 @@ def simulate(
         market.roll_before, market.roll_end, market.excluded,
         run.bar_i, run.side, run.trigger, run.kind, run.level, run.contracts, run.sl_points, run.tp_points,
         run.exit_i, run.cap_binds, run.floor_overshoots,
+        run.event_bar_i.astype(np.int64), run.event_usd.astype(np.float64),
         first_bars.astype(np.int64), end_bars.astype(np.int64),
         terms.start_balance, terms.profit_target, terms.mll_offset, terms.freeze_trigger, terms.freeze_floor,
         terms.daily_loss_limit, terms.consistency, terms.point_value, terms.slip_points, terms.commission,

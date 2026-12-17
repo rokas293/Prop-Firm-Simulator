@@ -65,11 +65,15 @@ def _import(args) -> int:
     try:
         manifest = trades.import_trades(
             Path(args.file), args.tz, args.symbol, args.data_version, args.bar_minutes, given, args.name,
+            args.fill_mode,
         )
     except trades.ImportRefused as refused:
         _say(json.dumps({"refused": str(refused), "report": refused.report}, indent=1))
+        if refused.report:
+            _say(f"fill mode used: {refused.report['fill_mode_used']} (requested {args.fill_mode})")
         return 1
     _say(json.dumps(manifest, indent=1))
+    _say(f"fill mode used: {manifest['fill_mode']} (requested {args.fill_mode})")
     return 0
 
 
@@ -91,6 +95,9 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--symbol", required=True, choices=("MNQ", "MES"))
     add.add_argument("--data-version", type=int, default=2)
     add.add_argument("--bar-minutes", type=int, default=1, help="the chart's bar length")
+    add.add_argument("--fill-mode", choices=("auto", "bar", "level"), default="auto",
+                     help="bar: fills at bar open/close; level: fills on the exported levels inside the bar; "
+                          "auto: decided from the prices (the mode used is printed)")
     add.add_argument("--name")
     add.add_argument("--max-trade-points", type=float, default=None)
     add.add_argument("--min-share-within", type=float, default=None)

@@ -48,11 +48,18 @@ SIGNAL_DTYPES = {
     "leg": np.int8,
     "fill_ts_ns": np.int64,   # the bar the engine filled on, or -1 when the recording placed no order
     "exit_ts_ns": np.int64,   # scripted exit: the bar whose close ends it, or -1
+    "tp_points": np.float64,  # the target's distance from the level, inf for none, NaN to let the config's target_r say
 }
+_DEFAULTS = {"tp_points": np.nan}
 
 
 def signal_arrays(rows: dict[str, list]) -> dict[str, np.ndarray]:
-    return {name: np.array(rows.get(name, []), dtype=dtype) for name, dtype in SIGNAL_DTYPES.items()}
+    n = len(rows.get("ts_ns", []))
+    return {
+        name: (np.full(n, _DEFAULTS[name], dtype=dtype) if name in _DEFAULTS and not len(rows.get(name, []))
+               else np.array(rows.get(name, []), dtype=dtype))
+        for name, dtype in SIGNAL_DTYPES.items()
+    }
 
 
 class EvalStrategy(ABC):
@@ -75,6 +82,11 @@ class EvalStrategy(ABC):
 
     def tp_points(self, sl_points: np.ndarray, target_r: float, tick_size: float) -> np.ndarray:
         return sl_points * target_r
+
+    def tv_priced_trades(self) -> list[dict]:
+        """Trades the strategy could not be replayed on our bars, to be credited at the prices its source gave
+        (`run.event_credits`): dicts of `side`, `points`, `entry_ts_ns`, `exit_ts_ns`. None for every native strategy."""
+        return []
 
     @abstractmethod
     def record_window(

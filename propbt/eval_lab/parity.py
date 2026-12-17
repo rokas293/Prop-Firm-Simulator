@@ -40,7 +40,14 @@ from propbt.eval_lab import cache, store, workers
 from propbt.eval_lab.context import load_context
 from propbt.eval_lab.grid import Config, GridSpec, configs
 from propbt.eval_lab.market import build_market
-from propbt.eval_lab.run import prepare, resolve, rules_for, start_arrays
+from propbt.eval_lab.run import (
+    engine_credits,
+    event_credits,
+    prepare,
+    resolve,
+    rules_for,
+    start_arrays,
+)
 from propbt.eval_lab.sim import (
     EVENT_NAMES,
     FILL_COUNTS,
@@ -160,7 +167,8 @@ def fast_outcomes(setup, symbol: str, case: Case, windows: list[tuple[int, int]]
     rules = rules_for(strategy, case.config, ctx.base_rules)
     config = case.config
     max_trades = NO_TRADE_LIMIT if config.max_trades is None else config.max_trades
-    run = prepare(strategy, resolved, market, config, spec, max_micros(rules), case.seed)
+    run = prepare(strategy, resolved, market, config, spec, max_micros(rules), case.seed,
+                  event_credits(strategy, config, spec, rules, ctx.slippage_ticks, case.seed))
     result = simulate(
         market, run, make_terms(rules, spec, ctx.slippage_ticks, max_trades, config.profit_stop),
         np.array([w[0] for w in windows]), np.array([w[1] for w in windows]),
@@ -184,12 +192,15 @@ def engine_outcome(setup, symbol: str, data_version: int, case: Case, start: dt.
     first = session_anchor_utc(start, "globex_reopen", ctx.sessions) - pd.Timedelta(days=WARMUP_DAYS)
     window = df.iloc[df.index.searchsorted(first): df.index.searchsorted(end_ts)]
     assert_in_sample(window, ctx.sessions)
+    rules = rules_for(strategy, case.config, ctx.base_rules)
+    credits = engine_credits(event_credits(strategy, case.config, ctx.contracts[symbol], rules, ctx.slippage_ticks,
+                                           case.seed))
     with engine_broker(case.seed is not None and strategy.id != "session_open"):
         attempt = run_combine_attempt(
             window, symbol, lambda: strategy.engine_strategy(case.config, symbol, ctx, case.seed), ctx.contracts,
-            rules_for(strategy, case.config, ctx.base_rules), ctx.sessions, start_date=start,
+            rules, ctx.sessions, start_date=start,
             slippage_ticks=ctx.slippage_ticks, convention=V3,
-            roll_schedule=versions.roll_schedule(symbol, data_version),
+            roll_schedule=versions.roll_schedule(symbol, data_version), cash_events=credits,
         )
     combine = attempt.combine
     counts = Counter(f.fill_type for f in attempt.fills)

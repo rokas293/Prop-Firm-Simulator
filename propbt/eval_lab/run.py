@@ -94,11 +94,54 @@ def arm(resolved: dict[str, np.ndarray], market: Market, session_arm: str | None
     return {name: values[keep] for name, values in resolved.items()}
 
 
+def event_credits(
+    strategy: EvalStrategy, config: Config, spec: ContractSpec, rules: PropRulesConfig, slippage_ticks: int,
+    null_seed: int | None,
+) -> list[tuple[int, float]]:
+    """[(bar ts ns, USD)] for the trades an import priced from its own export (`tv_priced_trades`), in the order
+    they are credited. THE one place the amounts are worked out: the simulator and the engine both take them from here.
+
+    A trade is its exported points with our slippage taken off both ends and our commission off the round turn
+    (the costs every fill of ours pays). A loser is credited whole at its entry bar, a winner at its exit bar: the
+    unfavourable order for the account's rules. No path in between is modelled. A random-entry run flips the side
+    by the same coin as its other trades, so the move is the same and its direction is not."""
+    trades = strategy.tv_priced_trades()
+    if not trades:
+        return []
+    if config.contracts is None:
+        raise ValueError("a trade priced from an export needs a fixed number of contracts")
+    slip = slippage_ticks * spec.tick_size
+    coin = None if null_seed is None else null_sides(null_seed, np.array([t["entry_ts_ns"] for t in trades],
+                                                                         dtype=np.int64))
+    out = []
+    for k, trade in enumerate(trades):
+        points = trade["points"] if coin is None else trade["points"] * int(coin[k]) * trade["side"]
+        usd = (points - 2.0 * slip) * spec.point_value * config.contracts - rules.commissions[spec.symbol] * config.contracts
+        out.append((trade["entry_ts_ns"] if usd < 0 else trade["exit_ts_ns"], float(usd)))
+    return sorted(out, key=lambda e: e[0])
+
+
+def event_arrays(events: list[tuple[int, float]], market: Market) -> tuple[np.ndarray, np.ndarray]:
+    """The credits as bar positions and amounts; a time that is not one of the market's bars is refused."""
+    ts = np.array([e[0] for e in events], dtype=np.int64)
+    bar_i = np.searchsorted(market.ts_ns, ts)
+    if len(ts) and (bar_i.max() >= len(market.ts_ns) or np.any(market.ts_ns[bar_i] != ts)):
+        raise ValueError("a credited trade's time is not a bar")
+    return bar_i.astype(np.int64), np.array([e[1] for e in events], dtype=np.float64)
+
+
+def engine_credits(events: list[tuple[int, float]]) -> dict[int, list[float]] | None:
+    out: dict[int, list[float]] = {}
+    for ts, usd in events:
+        out.setdefault(ts, []).append(usd)
+    return out or None
+
+
 def prepare(
     strategy: EvalStrategy, resolved: dict[str, np.ndarray], market: Market, config: Config, spec: ContractSpec,
-    cap: int, null_seed: int | None,
+    cap: int, null_seed: int | None, events: list[tuple[int, float]] | None = None,
 ) -> SignalArrays:
-    """Size, direct and target one run's signals."""
+    """Size, direct and target one run's signals. `events`: see `event_credits`."""
     taken = arm(resolved, market, config.session_arm)
     sl = np.where(taken["sl_points"] > 0, taken["sl_points"], np.inf)
     contracts, cap_binds, floor = sizes(strategy, config, sl, spec.point_value, cap)
@@ -106,11 +149,13 @@ def prepare(
         tp = np.full(len(sl), np.inf)
     else:
         tp = strategy.tp_points(sl, config.target_r, spec.tick_size)
+    tp = np.where(np.isnan(taken["tp_points"]), tp, taken["tp_points"])     # an imported level exit brings its own
     side = taken["side"] if null_seed is None else null_sides(null_seed, taken["ts_ns"])
+    credited = {} if not events else dict(zip(("event_bar_i", "event_usd"), event_arrays(events, market), strict=True))
     return SignalArrays(
         bar_i=taken["bar_i"], side=side.astype(np.int8), trigger=taken["side"].astype(np.int8), kind=taken["kind"],
         level=taken["level"], contracts=contracts, sl_points=sl, tp_points=tp.astype(np.float64),
-        exit_i=taken["exit_i"], cap_binds=cap_binds, floor_overshoots=floor,
+        exit_i=taken["exit_i"], cap_binds=cap_binds, floor_overshoots=floor, **credited,
     )
 
 
@@ -157,7 +202,8 @@ def run_config(
     positions = np.arange(n_starts)
     signals_total = signals_skipped = 0
     for r, seed in enumerate(runs):
-        run = prepare(strategy, resolved, market, config, spec, cap, seed)
+        run = prepare(strategy, resolved, market, config, spec, cap, seed,
+                      event_credits(strategy, config, spec, rules, ctx.slippage_ticks, seed))
         if seed is None:
             signals_total, signals_skipped = len(run.bar_i), int((run.contracts == 0).sum())
         result = simulate(market, run, terms, first_bars, end_bars)

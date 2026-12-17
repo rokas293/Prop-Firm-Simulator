@@ -43,11 +43,14 @@ async def post_import(
     symbol: str,
     data_version: int = 2,
     bar_minutes: int = Query(1, ge=1, le=240),
+    fill_mode: str = Query("auto", pattern="^(auto|bar|level)$"),
     max_trade_points: float | None = Query(None, gt=0),
     min_share_within: float | None = Query(None, gt=0, le=1),
     max_total_share: float | None = Query(None, ge=0, le=1),
 ) -> dict:
-    """The body is the TradingView export itself (XLSX or CSV); `timezone` is the chart's."""
+    """The body is the TradingView export itself (XLSX or CSV); `timezone` is the chart's. `fill_mode` is `bar`
+    (fills at bar open and close), `level` (fills on the exported levels inside the bar) or `auto`, which reads the
+    prices; the mode used is in the response."""
     tolerance = {
         name: value for name, value in (
             ("max_trade_points", max_trade_points), ("min_share_within", min_share_within),
@@ -56,7 +59,8 @@ async def post_import(
     }
     content = await request.body()
     return await run_in_threadpool(
-        _call, service.import_list, content, filename, timezone, symbol, data_version, bar_minutes, tolerance)
+        _call, service.import_list, content, filename, timezone, symbol, data_version, bar_minutes, tolerance,
+        fill_mode)
 
 
 @router.post("/jobs", response_model=models.EvalLabStarted, status_code=202)
