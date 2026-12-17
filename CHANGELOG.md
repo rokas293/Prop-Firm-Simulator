@@ -48,6 +48,13 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - `python -m propbt.data.build_v2`: builds version 2 from the contract files and checks it; the committed roll calendar
   and the check report (`docs/data/DATA_V2_CHECK.md`).
 
+### Fixed
+- **The backend image's smoke test no longer aborts intermittently** (issue #35). It read its parquet round trip with
+  pyarrow's thread pool, and a process that exits straight after such a read aborts at interpreter shutdown
+  ("terminate called without an active exception", exit 134): reproduced on GitHub runners at roughly 1 run in 8, with
+  and without the Flight libraries (so the `rm` of #26 is not the cause) and on Debian 12 and 13. The read is now
+  `use_threads=False`. Only the build-time check was changed; the app's own parquet reads are not.
+
 ### Changed
 - **Data version 2 is the default for new work** (`default_version: 2` in `propbt/config/data.yaml`): new sessions and
   new `run.py` runs use the volume-rolled bars, where the manifest exists (otherwise version 1). A stored session or run
