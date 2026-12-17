@@ -5,6 +5,17 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 ## [Unreleased]
 
 ### Added
+- **Eval Lab UI, page 1: the Eval Lab page** (issue #39): a terminal-style shell (dark icon rail, status strip, ticket
+  panel around a themed canvas) for the lab pages only, with a scoped green accent (`DESIGN_LANGUAGE.md` section 11).
+  The page shows the strategy/instrument/data-version picker, the in-sample tag and funnel badge, summary cards (pass
+  rate, random pass rate, gap with 95% CI, days to pass), a risk × target gap heatmap (CI on hover, click or arrow keys
+  to select), the eval ticket (pills, seeds, horizon, preview of configs and cache status, one Run button with live
+  progress and Cancel), the accounts-until-a-pass and days-to-pass charts, and a passed and a failed sample attempt
+  against the loss floor (end-of-day granularity). The best-of-N caveat is pinned. New API: `POST /api/eval-lab/jobs/preview`,
+  `GET .../configs/{id}/sample/{passed|failed}` (re-runs the stored sample start through the real engine,
+  `propbt/eval_lab/sample.py`, outside the simulator hash) and `GET /api/eval-lab/ideas` (`propbt/config/ideas.yaml`
+  joined with the newest result). Results now carry `current`: false when the simulator code has changed since the job
+  ran. The Strategies and Import pages are placeholders until pages 2 and 3.
 - **Python type checking in CI** (issue #23): mypy as a step of the Python job and a stage of the Jenkinsfile, run by
   `scripts/mypy_baseline.py` against `mypy-baseline.txt`. The baseline is the errors that existed when the gate was
   added (447: 258 in `propbt/eval_lab`, which is checked strictly, 189 in 51 other files), keyed on file, error code

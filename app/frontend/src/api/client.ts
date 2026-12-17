@@ -22,6 +22,16 @@ import type {
   ManualTrade,
   MonteCarloResponse,
   NewsEvent,
+  EvalLabConfigDetail,
+  EvalLabIdea,
+  EvalLabJob,
+  EvalLabPreview,
+  EvalLabResult,
+  EvalLabResultLine,
+  EvalLabGridRow,
+  EvalLabSample,
+  EvalLabSpec,
+  EvalLabStrategy,
   PassLabConfigDetail,
   PassLabGridRow,
   PassLabSampleJob,
@@ -122,6 +132,32 @@ async function sendJson<T, B>(path: string, method: 'POST' | 'PATCH', body: B, k
 // FXR_SPEC.md section C, phase F5: deleting a screenshot has no body at
 // all -- its own tiny method rather than widening sendJson for a no-body
 // case.
+/** The Eval Lab API answers refusals in words (`detail`), sometimes with a reconciliation report beside them. */
+export class LabApiError extends Error {
+  constructor(public status: number, message: string, public report?: unknown) {
+    super(message)
+  }
+}
+
+async function labRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const startedAt = performance.now()
+  const res = await fetch(`/api/eval-lab${path}`, init)
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    const detail = body?.detail
+    if (typeof detail === 'string') throw new LabApiError(res.status, detail)
+    if (detail && typeof detail.message === 'string') throw new LabApiError(res.status, detail.message, detail.reconciliation)
+    throw new LabApiError(res.status, `${res.status} ${res.statusText}`)
+  }
+  const data = (await res.json()) as T
+  usePerfStore.getState().recordFetch(`/eval-lab${path}`, performance.now() - startedAt)
+  return data
+}
+
+const jsonBody = (body: unknown): RequestInit => ({
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
+
 async function deleteRequest<T>(path: string): Promise<T> {
   const startedAt = performance.now()
   const res = await fetch(`/api${path}`, { method: 'DELETE' })
@@ -135,6 +171,19 @@ async function deleteRequest<T>(path: string): Promise<T> {
 }
 
 export const api = {
+  getEvalLabStrategies: () => labRequest<EvalLabStrategy[]>('/strategies'),
+  getEvalLabIdeas: () => labRequest<EvalLabIdea[]>('/ideas'),
+  getEvalLabResults: () => labRequest<EvalLabResultLine[]>('/results'),
+  getEvalLabResult: (job: string) => labRequest<EvalLabResult>(`/results/${job}`),
+  getEvalLabGrid: (job: string) => labRequest<EvalLabGridRow[]>(`/results/${job}/grid`),
+  getEvalLabConfig: (job: string, configId: string) =>
+    labRequest<EvalLabConfigDetail>(`/results/${job}/configs/${encodeURIComponent(configId)}`),
+  getEvalLabSample: (job: string, configId: string, outcome: 'passed' | 'failed') =>
+    labRequest<EvalLabSample>(`/results/${job}/configs/${encodeURIComponent(configId)}/sample/${outcome}`),
+  getEvalLabJob: (job: string) => labRequest<EvalLabJob>(`/jobs/${job}`),
+  previewEvalLabJob: (spec: EvalLabSpec) => labRequest<EvalLabPreview>('/jobs/preview', jsonBody(spec)),
+  startEvalLabJob: (spec: EvalLabSpec) => labRequest<{ id: string; pid: number }>('/jobs', jsonBody(spec)),
+  cancelEvalLabJob: (job: string) => labRequest<EvalLabJob>(`/jobs/${job}/cancel`, { method: 'POST' }),
   getPassLabStatus: () => request<PassLabStatus>('/pass-lab/status'),
   getPassLabGrid: (symbol: string) => request<PassLabGridRow[]>(`/pass-lab/instruments/${symbol}/grid`),
   getPassLabTop10: (symbol: string) => request<PassLabTop10>(`/pass-lab/instruments/${symbol}/top10`),

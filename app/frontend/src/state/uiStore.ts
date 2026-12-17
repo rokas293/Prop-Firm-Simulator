@@ -52,7 +52,17 @@ interface UiState {
   setSettingsOpen: (v: boolean) => void
   shortcutsOpen: boolean
   setShortcutsOpen: (v: boolean) => void
+  // The Eval Lab (#39): three full-bleed pages inside their own frame (lab/LabShell). null = the rest of the app.
+  // Never persisted, like the session workspace: reloading returns to the landing page.
+  labPage: LabPage | null
+  setLabPage: (page: LabPage | null) => void
+  // What the Eval Lab page opens on: "Open in Eval Lab" on the Strategies page sets it. One-shot.
+  labStrategyId: string | null
+  openInEvalLab: (strategyId: string) => void
+  consumeLabStrategy: () => void
 }
+
+export type LabPage = 'eval' | 'strategies' | 'import'
 
 // Persisted to localStorage (Phase V7: "persist view state -- selected
 // run, timeframe, filters, indicator toggles" -- filters/indicators have
@@ -87,6 +97,11 @@ export const useUiStore = create<UiState>()(
       setSettingsOpen: (v) => set({ settingsOpen: v }),
       shortcutsOpen: false,
       setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
+      labPage: null,
+      setLabPage: (page) => set({ labPage: page }),
+      labStrategyId: null,
+      openInEvalLab: (strategyId) => set({ labPage: 'eval', labStrategyId: strategyId }),
+      consumeLabStrategy: () => set({ labStrategyId: null }),
     }),
     {
       name: 'propbt-viz:ui-state',

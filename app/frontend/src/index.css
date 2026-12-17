@@ -698,3 +698,56 @@ input[type='datetime-local'].propbt-input::-webkit-datetime-edit-fields-wrapper 
 .recharts-tooltip-item {
   color: var(--color-text) !important;
 }
+
+/* ---- Eval Lab frame (DESIGN_LANGUAGE.md section 11) ----------------------------------------------------------------
+   A dark frame (icon rail, status strip, ticket panel) around a soft canvas, on the three Eval Lab pages only.
+   `.lab-frame` re-declares the base tokens dark in BOTH modes, so every utility inside it (bg-surface, text-text, ...)
+   is dark without a second set of classes (a pill is Tailwind's `rounded-full`). The canvas follows the theme mode. `.lab-shell` scopes the one accent, a
+   green, so the rest of the app keeps its own. */
+.lab-shell {
+  --color-accent: #1a8f50;
+  --color-on-accent: #ffffff;
+  --color-accent-fg: #4cc38a;
+  --color-selection: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --lab-frame: #0a0d11;
+  /* The Run button's fill: white text on it is 4.97:1; the accent itself stays lighter for chart strokes. */
+  --lab-run: #188049;
+  --color-warning-fg: var(--color-warning);
+  --lab-canvas: #141a21;
+  --lab-card: #1b222b;
+}
+
+:root[data-theme='light'] .lab-shell {
+  --lab-canvas: #eef1f5;
+  --lab-card: #ffffff;
+}
+
+.lab-frame {
+  --color-bg: #0a0d11;
+  --color-surface: #10151b;
+  --color-surface-2: #1a212a;
+  --color-surface-2-hover: color-mix(in srgb, #1a212a, white 8%);
+  --color-border: #242c36;
+  --color-border-hover: #3a4552;
+  --color-text: #d7dde4;
+  --color-text-muted: #8b95a3;
+  --color-grid: #1a212a;
+  --color-accent-fg: #4cc38a;
+  color-scheme: dark;
+  color: var(--color-text);
+}
+
+.lab-canvas {
+  background: var(--lab-canvas);
+  color: var(--color-text);
+}
+
+:root[data-theme='light'] .lab-canvas {
+  --color-accent-fg: #12703f;
+  --color-warning-fg: #8a5a00;
+}
+
+.lab-card {
+  background: var(--lab-card);
+  border-radius: 6px;
+}

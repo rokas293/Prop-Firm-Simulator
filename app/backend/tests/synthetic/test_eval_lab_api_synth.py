@@ -51,6 +51,14 @@ def test_bad_uploads_and_specs_are_refused(lab):
     assert client.get("/api/eval-lab/results/..%2f..").status_code == 404
 
 
+def test_preview_says_in_words_that_parity_comes_first(lab):
+    body = client.post("/api/eval-lab/jobs/preview", json=SPEC).json()
+    assert body["n_configs"] == 2 and not body["cached"] and body["status"] is None
+    assert body["needs_parity"] and "parity check" in body["reason"] and "/" not in body["reason"]
+    assert body["parity_command"].startswith("python -m propbt.eval_lab parity")
+    assert client.post("/api/eval-lab/jobs/preview", json={**SPEC, "seeds": 5}).status_code == 422
+
+
 def test_a_job_needs_parity_then_runs_detached_and_serves_its_results(lab):
     refused = client.post("/api/eval-lab/jobs", json=SPEC)
     assert refused.status_code == 409 and "parity" in refused.json()["detail"]
@@ -68,7 +76,8 @@ def test_a_job_needs_parity_then_runs_detached_and_serves_its_results(lab):
         time.sleep(1)
     assert response.json()["status"] == "done", response.text
 
-    assert [line["job"] for line in client.get("/api/eval-lab/results").json()] == [job_id]
+    lines = client.get("/api/eval-lab/results").json()
+    assert [line["job"] for line in lines] == [job_id] and lines[0]["current"] is True
     summary = client.get(f"/api/eval-lab/results/{job_id}").json()
     assert summary["caveat"].startswith("Best of 2 configs") and summary["register"]["jobs"] == 1
     rows = client.get(f"/api/eval-lab/results/{job_id}/grid").json()
@@ -76,3 +85,34 @@ def test_a_job_needs_parity_then_runs_detached_and_serves_its_results(lab):
     detail = client.get(f"/api/eval-lab/results/{job_id}/configs/{rows[0]['id']}").json()
     assert detail["gap"] == rows[0]["gap"] and len(detail["days_to_pass_hist"]) == 60
     assert client.get(f"/api/eval-lab/results/{job_id}/configs/nope").status_code == 404
+
+
+def test_preview_after_a_run_and_the_sample_attempts_the_engine_replays(lab):
+    body = client.post("/api/eval-lab/jobs/preview", json=SPEC).json()
+    assert body["cached"] and body["status"] == "done" and not body["needs_parity"] and body["reason"] is None
+    job_id = body["job_id"]
+    shown = 0
+    for row in client.get(f"/api/eval-lab/results/{job_id}/grid").json():
+        detail = client.get(f"/api/eval-lab/results/{job_id}/configs/{row['id']}").json()
+        for outcome in ("passed", "failed"):
+            response = client.get(f"/api/eval-lab/results/{job_id}/configs/{row['id']}/sample/{outcome}")
+            if detail["sample_start"][outcome] is None:
+                assert response.status_code == 404 and "no" in response.json()["detail"]
+                continue
+            assert response.status_code == 200, response.text
+            sample = response.json()
+            # the engine's own day logs: the attempt ends the way the simulator said it did
+            assert sample["status"] == outcome and sample["granularity"] == "end_of_day"
+            assert sample["start_date"] == detail["sample_start"][outcome] and sample["days"]
+            assert sample["days"][0]["date"] == sample["start_date"] or sample["days"][0]["date"] > sample["start_date"]
+            assert sample["initial_floor"] < sample["start_balance"] < sample["target_balance"]
+            if outcome == "passed":
+                assert sample["days"][-1]["end_balance"] >= sample["target_balance"]
+            shown += 1
+    assert shown
+    # the funnel joins A1's registry entry to this job, also on a short horizon (the CI key stays L60 when the block is clipped)
+    a1 = next(i for i in client.get("/api/eval-lab/ideas").json() if i["id"] == "a1")
+    (latest,) = a1["results"]
+    assert latest["job"] == job_id and latest["n_configs"] == 2 and len(latest["gap_ci"]) == 2
+    assert client.get(f"/api/eval-lab/results/{job_id}/configs/nope/sample/passed").status_code == 404
+    assert client.get(f"/api/eval-lab/results/{job_id}/configs/{row['id']}/sample/neither").status_code == 422

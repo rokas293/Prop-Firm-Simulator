@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import type { PassLabConfigDetail, PassLabGridRow } from '../api/types'
 import {
-  NULL_COLOR, accountsRows, barPath, daysRows, dedupLabel, describeConfig, evenTicks, failParts, fmtCi, fmtGap, fmtGapShort, fmtRate,
+  NULL_COLOR, accountsRows, type AccountsDetail, barPath, daysRows, dedupLabel, describeConfig, evenTicks, failParts, fmtCi, fmtGap, fmtGapShort, fmtRate,
   fmtRisk, fmtTarget, gapTextClass, heatFill, linePath, linear, niceMax, niceTicks, swarm, type DaysRow, type HeatGrid,
 } from './views'
 
@@ -13,7 +13,7 @@ const AXIS_TEXT = { fontSize: 11, fill: 'var(--color-text-muted)' } as const
 const TABULAR = { fontVariantNumeric: 'tabular-nums' } as const
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
 
-function useWidth(fallback = 320): [RefObject<HTMLDivElement>, number] {
+export function useWidth(fallback = 320): [RefObject<HTMLDivElement>, number] {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(fallback)
   useLayoutEffect(() => {
@@ -28,11 +28,12 @@ function useWidth(fallback = 320): [RefObject<HTMLDivElement>, number] {
   return [ref, width]
 }
 
-function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
+export function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
   const left = Math.min(Math.max(x + 12, 0), Math.max(width - 208, 0))
   return (
     <div
       role="status"
+      aria-live="off"
       className="pointer-events-none absolute z-10 w-[200px] rounded bg-surface-2 px-2 py-1 text-xs text-text shadow-[var(--shadow-panel-float)]"
       style={{ left, top: y }}
     >
@@ -41,7 +42,7 @@ function Tooltip({ x, y, width, children }: { x: number; y: number; width: numbe
   )
 }
 
-function TooltipRow({ color, dashed, label, value }: { color?: string; dashed?: boolean; label: string; value: string }) {
+export function TooltipRow({ color, dashed, label, value }: { color?: string; dashed?: boolean; label: string; value: string }) {
   return (
     <div className="flex items-center gap-2 py-px">
       <span className="tabular-nums font-medium text-text">{value}</span>
@@ -78,7 +79,7 @@ export function Legend({ items }: { items: { label: string; color: string; dashe
   )
 }
 
-function ValuesTable({ head, rows, label }: { head: string[]; rows: (string | number)[][]; label: string }) {
+export function ValuesTable({ head, rows, label }: { head: string[]; rows: (string | number)[][]; label: string }) {
   return (
     <details className="mt-2">
       <summary className={`w-fit cursor-pointer rounded py-1 text-xs text-text-muted hover:text-text active:text-text ${FOCUS}`}>Show values</summary>
@@ -327,7 +328,7 @@ export function BenchmarkStrip({ benchmark, gap, largestGap, itemName = 'Seed', 
 
 // ---- accounts curve ---------------------------------------------------------------------------------------------
 
-export function AccountsCurve({ detail }: { detail: PassLabConfigDetail }) {
+export function AccountsCurve({ detail }: { detail: AccountsDetail }) {
   const [ref, width] = useWidth(360)
   const rows = accountsRows(detail)
   const [active, setActive] = useState<number | null>(null)
@@ -407,7 +408,7 @@ export function AccountsCurve({ detail }: { detail: PassLabConfigDetail }) {
 
 // ---- days to pass -----------------------------------------------------------------------------------------------
 
-export function DaysToPass({ detail }: { detail: PassLabConfigDetail }) {
+export function DaysToPass({ detail }: { detail: Pick<PassLabConfigDetail, 'days_to_pass_hist' | 'null_days_to_pass_hist'> }) {
   const [ref, width] = useWidth(360)
   const rows = daysRows(detail)
   const [active, setActive] = useState<DaysRow | null>(null)

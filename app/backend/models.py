@@ -1626,6 +1626,8 @@ class EvalLabResultLine(BaseModel):
     caveat: str
     spec: Dict[str, Any]
     created_utc: str
+    # False when the simulator, strategy or rules changed after this job ran: the numbers are from older code.
+    current: bool = True
 
 
 class EvalLabGridRow(BaseModel):
@@ -1704,3 +1706,65 @@ class EvalLabConfigDetail(EvalLabGridRow):
     floor_overshoot_rate: Optional[float] = None
     skipped_per_attempt: float
     sample_start: Dict[str, Optional[str]]
+
+
+class EvalLabPreview(BaseModel):
+    job_id: str
+    n_configs: int
+    cached: bool                       # results for exactly this spec already exist
+    status: Optional[str] = None       # the state of an existing job for this spec
+    needs_parity: bool
+    reason: Optional[str] = None       # in words: why Run is not possible yet
+    parity_command: Optional[str] = None
+    spec: Dict[str, Any]               # the spec as the strategy can run it
+
+
+class EvalLabSampleDay(BaseModel):
+    date: str
+    end_balance: float
+    daily_pnl: float
+    floor_after: float
+    floor_frozen: bool
+    daily_loss_locked: bool
+
+
+class EvalLabSample(BaseModel):
+    job: str
+    config_id: str
+    outcome: Literal["passed", "failed"]
+    start_date: str
+    granularity: str
+    status: str
+    fail_reason: Optional[str] = None
+    start_balance: float
+    target_balance: float
+    initial_floor: float
+    days: List[EvalLabSampleDay]
+
+
+class EvalLabIdeaResult(BaseModel):
+    job: str
+    symbol: str
+    data_version: int
+    created_utc: str
+    best_config_id: str
+    pass_rate: float
+    null_pass_rate: float
+    gap: float
+    gap_ci: List[float]
+    evidence_count: int
+    n_configs: int
+    headline: str
+    caveat: str
+
+
+class EvalLabIdea(BaseModel):
+    id: str
+    name: str
+    rules: str
+    stage: Optional[Literal["written", "pine_screen", "eval_lab", "fresh_data", "paper", "eval_gate"]] = None
+    status: Literal["active", "killed", "unlogged"]
+    kill_reason: Optional[str] = None
+    strategies: List[str]
+    log: Optional[str] = None
+    results: List[EvalLabIdeaResult]

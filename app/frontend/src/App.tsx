@@ -26,6 +26,10 @@ const ComparePage = lazy(() => import('./pages/ComparePage'))
 const RunsListPage = lazy(() => import('./pages/RunsListPage'))
 const PassLabPanel = lazy(() => import('./panels/PassLabPanel'))
 const Workspace = lazy(() => import('./workspace/Workspace'))
+// The Eval Lab (#39): three full-bleed pages inside their own frame, loaded on first use.
+const EvalLabPage = lazy(() => import('./lab/EvalLabPage'))
+const StrategiesPage = lazy(() => import('./lab/StrategiesPage'))
+const ImportPage = lazy(() => import('./lab/ImportPage'))
 const SessionWorkspace = lazy(() => import('./workspace/SessionWorkspace'))
 
 function PageFallback({ full = false }: { full?: boolean }) {
@@ -42,6 +46,8 @@ export default function App() {
   const compareRunIds = useUiStore((s) => s.compareRunIds)
   const setLandingTabFromRun = useUiStore((s) => s.setLandingTab)
   const distractionFree = useUiStore((s) => s.distractionFree)
+  const labPage = useUiStore((s) => s.labPage)
+  const setLabPage = useUiStore((s) => s.setLabPage)
   const { data: run } = useRun(selectedRunId)
   // A single manual session's analytics: where its back button goes.
   const backToSessionId =
@@ -94,7 +100,14 @@ export default function App() {
           owns the actual toggle/shortcut/button, this just reacts to it. */}
       {/* A session is a full-bleed workspace with its own top bar (SessionTopBar),
           so the global header only shows on the other screens. */}
-      {!distractionFree && !(selectedSessionId && !compareRunIds) && (
+      {labPage && (
+        <div key={labPage} className="propbt-fade-in">
+          <Suspense fallback={<PageFallback full />}>
+            {labPage === 'eval' ? <EvalLabPage /> : labPage === 'strategies' ? <StrategiesPage /> : <ImportPage />}
+          </Suspense>
+        </div>
+      )}
+      {!labPage && !distractionFree && !(selectedSessionId && !compareRunIds) && (
         <header className="flex h-[52px] items-center gap-3 border-b border-border px-6">
           <h1 className="text-sm font-semibold tracking-wide text-text">propbt viz</h1>
           {!compareRunIds && selectedRunId && (
@@ -164,14 +177,14 @@ export default function App() {
           </span>
         </header>
       )}
-      {compareRunIds && (
+      {!labPage && compareRunIds && (
         <div key="compare" className="propbt-fade-in">
           <Suspense fallback={<PageFallback />}>
             <ComparePage />
           </Suspense>
         </div>
       )}
-      {!compareRunIds && !selectedRunId && !selectedSessionId && (
+      {!labPage && !compareRunIds && !selectedRunId && !selectedSessionId && (
         <div key="landing">
           {/* FXR_SPEC.md phase F1: a tab switcher between completed
               automated-backtest runs and manual-replay sessions -- the two
@@ -202,6 +215,12 @@ export default function App() {
             >
               Pass Lab
             </button>
+            <button
+              onClick={() => setLabPage('eval')}
+              className="rounded-t px-3 py-2 text-xs text-text-muted hover:text-text"
+            >
+              Eval Lab
+            </button>
           </div>
           {landingTab === 'passlab' ? (
             // Header 52px + this tab row 49px. A fixed height, so the panel's own scroll keeps its banner in view.
@@ -219,7 +238,7 @@ export default function App() {
           )}
         </div>
       )}
-      {!compareRunIds && selectedRunId && (
+      {!labPage && !compareRunIds && selectedRunId && (
         // No key on selectedRunId here: Workspace must stay mounted across
         // a run switch (see its own comment -- the run-change reset effect
         // relies on exactly that), so this only fades in on the
@@ -236,7 +255,7 @@ export default function App() {
           )}
         </div>
       )}
-      {!compareRunIds && selectedSessionId && (
+      {!labPage && !compareRunIds && selectedSessionId && (
         <div key={selectedSessionId} className="propbt-fade-in h-screen">
           <Suspense fallback={<PageFallback full />}>
             <SessionWorkspace sessionId={selectedSessionId} />

@@ -76,6 +76,18 @@ Every interactive element defines all five states; missing states are the main "
 
 Too many borders/cards; nested bordered containers; more than one accent color on screen; decorative or colored icons; inconsistent paddings (the 5/7/13px kind); non-tabular or center-aligned numbers; multiple competing font weights; heavy shadows on inline elements; color used to create hierarchy where spacing/type should; controls that are always fully visible when they could reveal on hover; spinners where a skeleton belongs.
 
+## 11. Terminal shell (the Eval Lab pages)
+
+The Eval Lab (Eval Lab, Strategies and Import pages) is a prop-firm terminal around a calm working canvas: TradingView-style charts inside a dark frame. It is the one place this file's rules are extended, and only as written here. Everything in sections 1-10 still applies inside it (4px grid, type scale, tabular numbers, five states, motion, the anti-patterns).
+
+- **Frame and canvas.** A dark frame (icon rail, thin status strip, right-hand ticket panel) is dark in **both** theme modes; `.lab-frame` re-declares the base tokens dark so every utility inside it is correct without a second set of classes. The canvas (`.lab-canvas`) follows the theme mode: soft light in light mode, one step above the frame in dark mode. The frame recedes; the canvas holds the data.
+- **One accent, scoped.** Inside `.lab-shell` the single accent is green (`--color-accent`, `--color-on-accent`, `--color-accent-fg` re-declared there; the rest of the app keeps its own accent). It marks: the active rail icon, selected pills, the focus ring, the strategy's line in charts, and the one **Run evaluation** button (a solid fill, a darker green than the accent so white text on it reads at 4.5:1: it is the commit action of an order-ticket-style panel, the one filled button on the page, and the only place a solid accent fill appears). Data colour stays separate: the heatmap keeps its blue/orange pair (colour-blind validated), gaps are signed numbers, and positive/negative colour goes on the number only, and a gap is coloured only where the server's evidence rule is met, so the accent green is never read as "good". Warning text on the light canvas uses a darker amber (`--color-warning-fg`).
+- **Pills.** Every control on these pages is fully rounded (`rounded-full`): choice pills (28px high: risk, target, DLL, consistency), selects and number inputs (32px), the segmented switch, rail buttons and the Run button (40px, the two exceptions to the 28-32px control height). Selected = accent tint (15%) with an inset accent ring, and a step stronger on hover and press; unselected = a quiet surface step. Buttons elsewhere in the app keep the 6px radius.
+- **Flat cards on the canvas.** Summary cards and chart sections are flat surfaces (`.lab-card`: a background step, no border, no shadow, 6px radius) sitting directly on the canvas. Never nest one inside another. The ticket panel is one docked surface (the aside itself, no inner card); its pills sit directly on it, and its Run button and progress stay pinned to its bottom edge.
+- **The caveat is chrome.** The best-of-N caveat (the API's own sentence) is pinned above the results and cannot be collapsed. It is opaque (nothing scrolls visibly through it), not decoration and not a tooltip.
+- **Honesty markers.** "In-sample only", the funnel badge, a result from older simulator code, and demo data are visible text, never hover-only.
+- **Engine-truth.** These pages render API values. A number the page needs and the API lacks gets a new API field, not a client-side computation.
+
 ---
 
 ## How to use this: the audit + elevation loop
