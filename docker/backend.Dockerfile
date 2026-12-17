@@ -32,11 +32,16 @@ RUN set -eu; \
     rm -rf "$sp/pyarrow/include" "$sp/numpy/_core/include"
 # Fail the build, not the running app, if the pruning (today or after a dependency change) took something needed:
 # import the runtime packages and round-trip a parquet frame in memory.
+# `use_threads=False` on the read is deliberate (issue #35). With pyarrow's CPU thread pool in play, a process that
+# exits right after a parquet read intermittently aborts at interpreter shutdown ("terminate called without an active
+# exception", exit 134): about 1 run in 8 on a 4-core runner, with or without the Flight libraries removed, on Debian
+# 12 and 13 alike. Reading on the calling thread, or OMP_NUM_THREADS=1, or pa.set_cpu_count(1) each took 200 runs to 0
+# aborts. The check still reads the file back and compares it.
 RUN /opt/venv/bin/python -B -c "import io, anthropic, fastapi, numpy, pyarrow.dataset, typer, uvicorn, yaml; \
 import pandas as pd; \
 df = pd.DataFrame({'close': [1.5]}, index=pd.DatetimeIndex(['2025-01-02 14:30'], tz='UTC', name='ts_event')); \
 buf = io.BytesIO(); df.to_parquet(buf); buf.seek(0); \
-pd.testing.assert_frame_equal(pd.read_parquet(buf), df)"
+pd.testing.assert_frame_equal(pd.read_parquet(buf, use_threads=False), df)"
 
 # ---- runtime ---------------------------------------------------------------------------------------------
 FROM python:3.11-slim AS runtime
