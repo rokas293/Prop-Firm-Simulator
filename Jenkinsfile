@@ -59,6 +59,12 @@ pipeline {
             }
         }
 
+        stage('Mypy') {
+            steps {
+                sh 'uv run --frozen --no-sync python scripts/mypy_baseline.py'
+            }
+        }
+
         stage('Tests') {
             parallel {
                 stage('Python (no market data)') {

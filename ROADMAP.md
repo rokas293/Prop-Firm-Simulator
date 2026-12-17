@@ -84,7 +84,7 @@ Only add a CV line once the release is done.
 - [x] **A1 in the engine:** the opening-range breakout as a native strategy, so reward:risk can be swept on real bars with Topstep rules.
 - [ ] **Eval Lab engine:** generalise the Pass Lab to any strategy (native or imported) × risk per trade × reward:risk × DLL on/off; random-entry baseline at the same sizing; pass rate, days to pass, accounts per pass, CI.
 - [ ] **Eval Lab UI:** strategy picker, sweep heatmap, strategy vs random, the "accounts until a pass" curve; Strategies page with funnel status.
-- [ ] Python type checking in CI, baselined like ruff.
+- [x] Python type checking in CI, baselined like ruff (mypy; `scripts/mypy_baseline.py`, issue #23).
 - **Done when:** a Pine idea goes from export (or a native port) to an eval verdict vs random in minutes.
 - **Skill:** background jobs, SonarQube quality gate.
 

@@ -213,7 +213,7 @@ def test_the_jenkinsfile_has_the_required_options_and_the_stages_in_order():
     for option in ("timeout(", "buildDiscarder(", "timestamps()", "disableConcurrentBuilds()"):
         assert option in text, option
     names = re.findall(r"^\s*stage\('([^']+)'\)", text, re.MULTILINE)
-    order = ["Checkout", "Install", "Ruff", "Tests", "Python (no market data)", "Synthetic market tests",
+    order = ["Checkout", "Install", "Ruff", "Mypy", "Tests", "Python (no market data)", "Synthetic market tests",
              "Frontend (eslint + vitest + build)", "Build images", "Data-leak guard and layer scan", "Image size budget"]
     assert names == order
     # The same budget in both pipelines.
