@@ -3,6 +3,7 @@
 An FX Replay-style manual backtesting/replay/journaling platform for MNQ/MES (`docs/archive/FXR_SPEC.md`), built on top of the `propbt` automated backtest engine that validates a strategy against the Topstep $50k Combine (full framing: `docs/RESEARCH_METHODOLOGY.md`). This file is the lean contract — detail lives in `docs/` and the top-level spec files; read those on demand, not every turn.
 
 ## Commands
+- Environment: always `uv sync --frozen --extra dev --extra viz --extra research --extra fetch` (all four extras, into `.venv`; never system Python). A sync with fewer extras silently uninstalls the others (e.g. `databento`, `numba`), so tests and the data tools then fail in confusing ways
 - Dev (both servers): `npm run dev`
 - Frontend typecheck + build: `npm --prefix app/frontend run build`
 - Frontend tests: `npm --prefix app/frontend test`
