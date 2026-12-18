@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import type { PassLabConfigDetail, PassLabGridRow } from '../api/types'
 import {
-  NULL_COLOR, accountsRows, barPath, daysRows, dedupLabel, describeConfig, evenTicks, failParts, fmtCi, fmtGap, fmtGapShort, fmtRate,
+  NULL_COLOR, accountsRows, type AccountsDetail, barPath, daysRows, dedupLabel, describeConfig, evenTicks, failParts, fmtCi, fmtGap, fmtGapShort, fmtRate,
   fmtRisk, fmtTarget, gapTextClass, heatFill, linePath, linear, niceMax, niceTicks, swarm, type DaysRow, type HeatGrid,
 } from './views'
 
@@ -13,7 +13,7 @@ const AXIS_TEXT = { fontSize: 11, fill: 'var(--color-text-muted)' } as const
 const TABULAR = { fontVariantNumeric: 'tabular-nums' } as const
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-fg'
 
-function useWidth(fallback = 320): [RefObject<HTMLDivElement>, number] {
+export function useWidth(fallback = 320): [RefObject<HTMLDivElement>, number] {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(fallback)
   useLayoutEffect(() => {
@@ -28,11 +28,12 @@ function useWidth(fallback = 320): [RefObject<HTMLDivElement>, number] {
   return [ref, width]
 }
 
-function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
+export function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
   const left = Math.min(Math.max(x + 12, 0), Math.max(width - 208, 0))
   return (
     <div
       role="status"
+      aria-live="off"
       className="pointer-events-none absolute z-10 w-[200px] rounded bg-surface-2 px-2 py-1 text-xs text-text shadow-[var(--shadow-panel-float)]"
       style={{ left, top: y }}
     >
@@ -41,7 +42,7 @@ function Tooltip({ x, y, width, children }: { x: number; y: number; width: numbe
   )
 }
 
-function TooltipRow({ color, dashed, label, value }: { color?: string; dashed?: boolean; label: string; value: string }) {
+export function TooltipRow({ color, dashed, label, value }: { color?: string; dashed?: boolean; label: string; value: string }) {
   return (
     <div className="flex items-center gap-2 py-px">
       <span className="tabular-nums font-medium text-text">{value}</span>
@@ -78,7 +79,7 @@ export function Legend({ items }: { items: { label: string; color: string; dashe
   )
 }
 
-function ValuesTable({ head, rows, label }: { head: string[]; rows: (string | number)[][]; label: string }) {
+export function ValuesTable({ head, rows, label }: { head: string[]; rows: (string | number)[][]; label: string }) {
   return (
     <details className="mt-2">
       <summary className={`w-fit cursor-pointer rounded py-1 text-xs text-text-muted hover:text-text active:text-text ${FOCUS}`}>Show values</summary>
@@ -327,7 +328,11 @@ export function BenchmarkStrip({ benchmark, gap, largestGap, itemName = 'Seed', 
 
 // ---- accounts curve ---------------------------------------------------------------------------------------------
 
-export function AccountsCurve({ detail }: { detail: PassLabConfigDetail }) {
+/** What the random baseline is called: "Null" in Pass Lab, plain words on the Eval Lab pages. */
+export interface NullWords { mean: string; meanPerSeed: string; perSeed: string; column: string; independent: string }
+const NULL_WORDS: NullWords = { mean: 'Null mean', meanPerSeed: 'Null, mean per seed', perSeed: 'Null, per seed', column: 'Null', independent: 'Null, indep.' }
+
+export function AccountsCurve({ detail, words = NULL_WORDS }: { detail: AccountsDetail; words?: NullWords }) {
   const [ref, width] = useWidth(360)
   const rows = accountsRows(detail)
   const [active, setActive] = useState<number | null>(null)
@@ -357,11 +362,11 @@ export function AccountsCurve({ detail }: { detail: PassLabConfigDetail }) {
     <div>
       <Legend items={[
         { label: 'Strategy', color: STRATEGY_COLOR },
-        { label: 'Null mean', color: NULL_COLOR },
+        { label: words.mean, color: NULL_COLOR },
         { label: 'Independent accounts (strategy, reference)', color: 'var(--color-text-muted)', dashed: true },
       ]} />
       <div ref={ref} className="relative mt-2 rounded has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-fg">
-        <svg width={width} height={height} role="img" aria-label={`Chance of at least one pass within k chained accounts. At ${last?.k} accounts: strategy ${fmtRate(last?.strategy)}, null ${fmtRate(last?.nullMean)}.`}>
+        <svg width={width} height={height} role="img" aria-label={`Chance of at least one pass within k chained accounts. At ${last?.k} accounts: strategy ${fmtRate(last?.strategy)}, ${words.column.toLowerCase()} ${fmtRate(last?.nullMean)}.`}>
           {evenTicks(1).map((tick) => (
             <g key={tick}>
               <line x1={m.left} x2={width - m.right} y1={y(tick)} y2={y(tick)} stroke="var(--color-grid)" strokeWidth={1} />
@@ -390,7 +395,7 @@ export function AccountsCurve({ detail }: { detail: PassLabConfigDetail }) {
           <Tooltip x={x(row.k)} y={m.top} width={width}>
             <div className="text-text-muted">Within {row.k} account{row.k === 1 ? '' : 's'}</div>
             <TooltipRow label="Strategy" color={STRATEGY_COLOR} value={fmtRate(row.strategy)} />
-            <TooltipRow label="Null mean" color={NULL_COLOR} value={fmtRate(row.nullMean)} />
+            <TooltipRow label={words.mean} color={NULL_COLOR} value={fmtRate(row.nullMean)} />
             <TooltipRow label="Independent" color="var(--color-text-muted)" dashed value={fmtRate(row.independent)} />
             <TooltipRow label="Fixed set" value={fmtRate(row.fixedSet)} />
           </Tooltip>
@@ -398,7 +403,7 @@ export function AccountsCurve({ detail }: { detail: PassLabConfigDetail }) {
       </div>
       <ValuesTable
         label="Chance of at least one pass within k accounts"
-        head={['Accounts', 'Strategy', 'Null', 'Strategy, fixed set', 'Null, fixed set', 'Independent', 'Null, indep.']}
+        head={['Accounts', 'Strategy', words.column, 'Strategy, fixed set', `${words.column}, fixed set`, 'Independent', words.independent]}
         rows={rows.map((r) => [r.k, fmtRate(r.strategy), fmtRate(r.nullMean), fmtRate(r.fixedSet), fmtRate(r.nullFixedSet), fmtRate(r.independent), fmtRate(r.nullIndependent)])}
       />
     </div>
@@ -407,7 +412,10 @@ export function AccountsCurve({ detail }: { detail: PassLabConfigDetail }) {
 
 // ---- days to pass -----------------------------------------------------------------------------------------------
 
-export function DaysToPass({ detail }: { detail: PassLabConfigDetail }) {
+export function DaysToPass({ detail, words = NULL_WORDS }: {
+  detail: Pick<PassLabConfigDetail, 'days_to_pass_hist' | 'null_days_to_pass_hist'>
+  words?: NullWords
+}) {
   const [ref, width] = useWidth(360)
   const rows = daysRows(detail)
   const [active, setActive] = useState<DaysRow | null>(null)
@@ -435,11 +443,11 @@ export function DaysToPass({ detail }: { detail: PassLabConfigDetail }) {
     <div>
       <Legend items={[
         { label: 'Strategy', color: STRATEGY_COLOR, bar: true },
-        { label: 'Null, mean per seed', color: NULL_COLOR },
+        { label: words.meanPerSeed, color: NULL_COLOR },
       ]} />
       <div ref={ref} className="relative mt-2 rounded has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-fg">
         {hasPasses ? (
-          <svg width={width} height={height} role="img" aria-label="Attempts that passed, by trading days taken, strategy and the null mean per seed">
+          <svg width={width} height={height} role="img" aria-label={`Attempts that passed, by trading days taken: strategy, and ${words.meanPerSeed.toLowerCase()}`}>
             {niceTicks(yMax).map((tick) => (
               <g key={tick}>
                 <line x1={m.left} x2={width - m.right} y1={y(tick)} y2={y(tick)} stroke="var(--color-grid)" strokeWidth={1} />
@@ -470,13 +478,13 @@ export function DaysToPass({ detail }: { detail: PassLabConfigDetail }) {
           <Tooltip x={centre(active.day)} y={m.top} width={width}>
             <div className="text-text-muted">Passed on day {active.day}</div>
             <TooltipRow label="Strategy" color={STRATEGY_COLOR} value={String(active.strategy)} />
-            <TooltipRow label="Null, per seed" color={NULL_COLOR} value={active.nullMean.toFixed(1)} />
+            <TooltipRow label={words.perSeed} color={NULL_COLOR} value={active.nullMean.toFixed(1)} />
           </Tooltip>
         )}
       </div>
       <ValuesTable
         label="Attempts that passed, by trading days taken"
-        head={['Day', 'Strategy', 'Null, per seed']}
+        head={['Day', 'Strategy', words.perSeed]}
         rows={rows.filter((r) => r.strategy > 0 || r.nullMean > 0).map((r) => [r.day, r.strategy, r.nullMean.toFixed(1)])}
       />
     </div>

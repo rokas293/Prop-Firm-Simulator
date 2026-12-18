@@ -2,6 +2,8 @@
 out-of-sample option here."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query, Request
 from starlette.concurrency import run_in_threadpool
 
@@ -63,6 +65,12 @@ async def post_import(
         fill_mode)
 
 
+@router.post("/jobs/preview", response_model=models.EvalLabPreview)
+def post_preview(spec: models.EvalLabSpec) -> dict:
+    """What Run would do for this spec: its config count, whether results exist, whether it may start. Starts nothing."""
+    return _call(service.preview, spec.model_dump(exclude_none=True))
+
+
 @router.post("/jobs", response_model=models.EvalLabStarted, status_code=202)
 def post_job(spec: models.EvalLabSpec) -> dict:
     return _call(service.start_job, spec.model_dump(exclude_none=True))
@@ -101,3 +109,16 @@ def get_grid(job_id: str) -> list:
 @router.get("/results/{job_id}/configs/{config_id}", response_model=models.EvalLabConfigDetail)
 def get_config(job_id: str, config_id: str) -> dict:
     return _call(service.config_detail, job_id, config_id)
+
+
+@router.get("/results/{job_id}/configs/{config_id}/sample/{outcome}", response_model=models.EvalLabSample)
+async def get_sample(job_id: str, config_id: str, outcome: Literal["passed", "failed"]) -> dict:
+    """The config's median passed (or failed) attempt, played again by the engine, end of day. The first call runs the
+    engine for a few seconds; the answer is kept in the job's folder."""
+    return await run_in_threadpool(_call, service.sample, job_id, config_id, outcome)
+
+
+@router.get("/ideas", response_model=list[models.EvalLabIdea])
+def get_ideas() -> list:
+    """The funnel: every idea (propbt/config/ideas.yaml) with the numbers from its latest results."""
+    return _call(service.ideas)

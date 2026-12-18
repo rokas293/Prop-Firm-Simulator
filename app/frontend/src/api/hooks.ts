@@ -4,6 +4,7 @@ import { fetchBarsInWorker } from '../workers/barsWorkerClient'
 import type { StatsScope, TradeQueryParams } from '../state/tradeStore'
 import type {
   AddScreenshotRequest,
+  EvalLabSpec,
   AutopilotState,
   BacktestSessionDetail,
   CreateManualTradeRequest,
@@ -622,5 +623,88 @@ export function useNewsEvents(from: number | null, to: number | null) {
     queryFn: () => api.getNewsEvents({ from: from as number, to: to as number }),
     enabled: from !== null && to !== null,
     staleTime: Infinity,
+  })
+}
+
+
+// ---- Eval Lab (#39) ----
+
+export function useEvalLabStrategies() {
+  return useQuery({ queryKey: ['eval-lab', 'strategies'], queryFn: api.getEvalLabStrategies, retry: false })
+}
+
+export function useEvalLabIdeas() {
+  return useQuery({ queryKey: ['eval-lab', 'ideas'], queryFn: api.getEvalLabIdeas, retry: false })
+}
+
+export function useEvalLabResults() {
+  return useQuery({ queryKey: ['eval-lab', 'results'], queryFn: api.getEvalLabResults, retry: false })
+}
+
+export function useEvalLabResult(job: string | null) {
+  return useQuery({ queryKey: ['eval-lab', 'result', job], queryFn: () => api.getEvalLabResult(job as string), enabled: !!job })
+}
+
+export function useEvalLabGrid(job: string | null) {
+  return useQuery({ queryKey: ['eval-lab', 'grid', job], queryFn: () => api.getEvalLabGrid(job as string), enabled: !!job })
+}
+
+export function useEvalLabConfig(job: string | null, configId: string | null) {
+  return useQuery({
+    queryKey: ['eval-lab', 'config', job, configId],
+    queryFn: () => api.getEvalLabConfig(job as string, configId as string),
+    enabled: !!job && !!configId,
+  })
+}
+
+export function useEvalLabSample(job: string | null, configId: string | null, outcome: 'passed' | 'failed') {
+  return useQuery({
+    queryKey: ['eval-lab', 'sample', job, configId, outcome],
+    queryFn: () => api.getEvalLabSample(job as string, configId as string, outcome),
+    enabled: !!job && !!configId,
+    retry: false,
+    staleTime: Infinity,
+  })
+}
+
+/** The job's state, every 1.5 s while it is queued or running, then not at all. Right after a start the job has not
+ * written its state file yet (a 404): keep asking for a little while rather than giving up on the first miss. */
+export function useEvalLabJob(job: string | null) {
+  return useQuery({
+    queryKey: ['eval-lab', 'job', job],
+    queryFn: () => api.getEvalLabJob(job as string),
+    enabled: !!job,
+    retry: false,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      if (status === 'queued' || status === 'running') return 1500
+      return status === undefined && query.state.errorUpdateCount < 20 ? 1000 : false
+    },
+  })
+}
+
+export function useEvalLabPreview(spec: EvalLabSpec | null) {
+  return useQuery({
+    queryKey: ['eval-lab', 'preview', spec],
+    queryFn: () => api.previewEvalLabJob(spec as EvalLabSpec),
+    enabled: !!spec,
+    retry: false,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useStartEvalLabJob() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (spec: EvalLabSpec) => api.startEvalLabJob(spec),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['eval-lab'] }),
+  })
+}
+
+export function useCancelEvalLabJob() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (job: string) => api.cancelEvalLabJob(job),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['eval-lab', 'job'] }),
   })
 }

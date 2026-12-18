@@ -1222,3 +1222,210 @@ export interface PropRulesStatus {
   rules: { key: string; label: string; value: string }[]
   restrictions: { key: string; label: string; detail: string; on: boolean }[]
 }
+
+
+// ---- Eval Lab (#38, #39). The API's values, rendered as they come: nothing here is recomputed. ----
+
+export type EvalLabSizing = 'risk' | 'contracts'
+
+export interface EvalLabStrategy {
+  id: string
+  /** what the UI shows instead of the id */
+  name: string
+  kind: 'native' | 'trades'
+  sizing: EvalLabSizing
+  dimensions: string[]
+  params: Record<string, unknown>
+}
+
+export interface EvalLabSpec {
+  strategy: string
+  symbol: string
+  data_version: number
+  risk_usd?: number[]
+  contracts?: number[]
+  target_r?: number[]
+  max_trades?: number[]
+  profit_stop?: (number | null)[]
+  dll_on?: boolean[]
+  consistency?: number[]
+  session_arm?: string[]
+  seeds?: number
+  horizon_days?: number
+}
+
+export interface EvalLabPreview {
+  job_id: string
+  n_configs: number
+  cached: boolean
+  status: EvalLabJobStatus | null
+  needs_parity: boolean
+  reason: string | null
+  parity_command: string | null
+  spec: Record<string, unknown>
+}
+
+export type EvalLabJobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted'
+
+export interface EvalLabJob {
+  id: string
+  status: EvalLabJobStatus
+  stage: string
+  done: number
+  total: number
+  eta_seconds: number | null
+  spec: Record<string, unknown>
+  started_utc: string
+  finished_utc: string | null
+  heartbeat_utc: string
+  message: string | null
+  error: string | null
+  has_results: boolean
+}
+
+export interface EvalLabResultLine {
+  job: string
+  headline: string
+  caveat: string
+  spec: Record<string, unknown>
+  created_utc: string
+  /** false: the simulator, strategy or rules changed after this job ran, so its numbers are from older code */
+  current: boolean
+}
+
+export interface EvalLabGridRow {
+  id: string
+  risk_usd: number | null
+  contracts: number | null
+  target_r: number | null
+  max_trades: number | null
+  profit_stop: number | null
+  dll_on: boolean
+  consistency: number
+  session_arm: string | null
+  pass_rate: number
+  null_pass_rate: number
+  gap: number
+  gap_ci: Record<string, number[]>
+  accounts_per_pass: number | null
+  duplicate_of: string | null
+  duplicates: number
+  evidence: boolean
+  signals_total: number
+  signals_skipped: number
+  skipped_share: number | null
+}
+
+export interface EvalLabVerdict {
+  /** at least one config meets the evidence rule */
+  edge: boolean
+  title: string
+  detail: string
+}
+
+export interface EvalLabResult {
+  caveat: string
+  caveat_short: string
+  strategy_name: string
+  verdict: EvalLabVerdict
+  headline: string
+  meta: {
+    strategy: string
+    symbol: string
+    data_version: number
+    in_sample_only: boolean
+    n_starts: number
+    first_start: string
+    last_start: string
+    horizon_days: number
+    seeds: number
+    sim_hash: string
+    created_utc: string
+    bootstrap: { primary_block: number; sensitivity_blocks: number[] }
+    [key: string]: unknown
+  }
+  spec: EvalLabSpec
+  n_nominal: number
+  n_distinct: number
+  benchmark: number[]
+  register: { configs_evaluated: number; distinct_outcomes: number; jobs: number; variants: string[]; benchmark: number[] | null }
+  largest_gap: number
+  largest_gap_id: string
+  evidence_ids: string[]
+  top: (EvalLabGridRow & { neighbours: Record<string, number>[] })[]
+}
+
+export interface EvalLabConfigDetail extends EvalLabGridRow {
+  pass_rate_ci: number[]
+  null_pass_rate_ci: number[]
+  null_seed_range: number[]
+  null_accounts_per_pass: number | null
+  to_pass: PassLabToPass
+  null_to_pass: PassLabToPass
+  days_to_pass_hist: number[]
+  null_days_to_pass_hist: number[]
+  fail_split: Record<string, number>
+  null_fail_split: Record<string, number>
+  accounts_curve: (number | null)[]
+  accounts_curve_fixed_set: (number | null)[]
+  accounts_curve_independent: number[]
+  null_accounts_curve: (number | null)[]
+  null_accounts_curve_fixed_set: (number | null)[]
+  null_accounts_curve_independent: number[]
+  gap_by_year: Record<string, number>
+  skipped_per_attempt: number
+  sample_start: { passed: string | null; failed: string | null }
+}
+
+export interface EvalLabSampleDay {
+  date: string
+  end_balance: number
+  daily_pnl: number
+  floor_after: number
+  floor_frozen: boolean
+  daily_loss_locked: boolean
+}
+
+export interface EvalLabSample {
+  job: string
+  config_id: string
+  outcome: 'passed' | 'failed'
+  start_date: string
+  granularity: string
+  status: string
+  fail_reason: string | null
+  start_balance: number
+  target_balance: number
+  initial_floor: number
+  days: EvalLabSampleDay[]
+}
+
+export type FunnelStage = 'written' | 'pine_screen' | 'eval_lab' | 'fresh_data' | 'paper' | 'eval_gate'
+
+export interface EvalLabIdeaResult {
+  job: string
+  symbol: string
+  data_version: number
+  created_utc: string
+  best_config_id: string
+  pass_rate: number
+  null_pass_rate: number
+  gap: number
+  gap_ci: number[]
+  evidence_count: number
+  n_configs: number
+  headline: string
+  caveat: string
+}
+
+export interface EvalLabIdea {
+  id: string
+  name: string
+  rules: string
+  stage: FunnelStage | null
+  status: 'active' | 'killed' | 'unlogged'
+  kill_reason: string | null
+  strategies: string[]
+  log: string | null
+  results: EvalLabIdeaResult[]
+}

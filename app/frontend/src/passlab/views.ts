@@ -292,7 +292,11 @@ export interface AccountsRow {
   nullIndependent: number
 }
 
-export function accountsRows(detail: PassLabConfigDetail): AccountsRow[] {
+export type AccountsDetail = Pick<PassLabConfigDetail,
+  'accounts_curve' | 'null_accounts_curve' | 'accounts_curve_fixed_set' | 'null_accounts_curve_fixed_set'
+  | 'accounts_curve_independent' | 'null_accounts_curve_independent'>
+
+export function accountsRows(detail: AccountsDetail): AccountsRow[] {
   return detail.accounts_curve.map((strategy, i) => ({
     k: i + 1,
     strategy,

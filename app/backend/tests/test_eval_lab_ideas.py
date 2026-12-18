@@ -1,0 +1,121 @@
+"""The idea registry (propbt/config/ideas.yaml) and its join with the Eval Lab's results. No market data needed: the
+results are stubbed."""
+from __future__ import annotations
+
+import yaml
+from fastapi.testclient import TestClient
+
+from app.backend.main import app
+from app.backend.models import EvalLabIdea
+from app.backend.services import eval_lab_service as service
+
+client = TestClient(app)
+STAGES = {"written", "pine_screen", "eval_lab", "fresh_data", "paper", "eval_gate"}
+
+
+def _registry() -> list[dict]:
+    return yaml.safe_load(service.IDEAS_PATH.read_text(encoding="utf-8"))["ideas"]
+
+
+def test_the_registry_follows_the_funnel_rules():
+    ideas = _registry()
+    assert len({i["id"] for i in ideas}) == len(ideas)
+    for idea in ideas:
+        assert idea["stage"] in STAGES and idea["status"] in ("active", "killed"), idea["id"]
+        assert idea["rules"].strip(), idea["id"]
+        # a killed idea says why; an idea still alive has no kill reason
+        assert bool(idea["kill_reason"]) == (idea["status"] == "killed"), idea["id"]
+
+
+def test_strategies_are_named_for_people_not_by_id():
+    manifests = [
+        {"strategy": "import_one", "name": "list.csv", "created_utc": "2026-12-17T01:45:02+00:00"},
+        {"strategy": "import_two", "name": "list.csv", "created_utc": "2026-12-17T13:15:27+00:00"},
+        {"strategy": "import_three", "name": "other.xlsx", "created_utc": "2026-12-17T13:20:00+00:00"},
+    ]
+    names = service._names(manifests)
+    assert names["a1"] == "A1 · NY opening-range breakout"
+    assert names["import_three"] == "Imported · other.xlsx"
+    assert names["import_one"] == "Imported · list.csv · 2026-12-17 01:45"
+    assert names["import_two"] == "Imported · list.csv · 2026-12-17 13:15"
+
+
+def _document(evidence_ids: list[str], n_distinct: int = 16) -> dict:
+    return {"evidence_ids": evidence_ids, "n_distinct": n_distinct, "n_nominal": 18,
+            "register": {"configs_evaluated": 98, "distinct_outcomes": 60, "jobs": 2, "benchmark": [0.01, 0.201]}}
+
+
+def test_the_verdict_follows_the_evidence_rule_and_names_no_config():
+    none = service._verdict(_document([]))
+    assert (none["edge"], none["title"]) == (False, "No edge detected")
+    assert "None of the 16 distinct configs" in none["detail"] and "does not prove" in none["detail"]
+    one = service._verdict(_document(["r500_t1_dllon_c50"]))
+    assert (one["edge"], one["title"]) == (True, "Edge detected")
+    assert one["detail"].startswith("1 of 16 distinct configs beats") and "r500" not in one["detail"]
+    for verdict in (none, one):
+        assert verdict["detail"].count(". ") == 0 and verdict["detail"].endswith(".")     # one sentence
+
+
+def test_the_caveat_is_one_line_with_the_full_sentences_behind_it():
+    words = service._caveat(_document([]), "A1 · NY opening-range breakout")
+    assert words["caveat_short"] == "In-sample, best of 98 configs tried: optimistic until out-of-sample confirms."
+    assert "evaluated for A1 · NY opening-range breakout across 2 runs" in words["caveat"]
+    assert "gap of +20.1 points" in words["caveat"] and "job" not in words["caveat"]
+
+
+def _line(job: str, strategy: str, symbol: str, created: str, data_version: int = 2) -> dict:
+    return {"job": job, "headline": "h", "caveat": "c", "created_utc": created,
+            "spec": {"strategy": strategy, "symbol": symbol, "data_version": data_version}}
+
+
+def _summary(job: str) -> dict:
+    gap = {"j_old": 0.01, "j_new": 0.05}[job]
+    return {
+        "top": [{"id": f"best_{job}", "pass_rate": 0.3, "null_pass_rate": 0.25, "gap": gap,
+                 "gap_ci": {"L60": [-0.02, 0.09]}}],
+        "meta": {"bootstrap": {"primary_block": 29}},      # a short horizon clips the block; the key stays L60
+        "evidence_ids": [], "n_nominal": 80,
+        "headline": f"headline {job}", "caveat": f"caveat {job}",
+    }
+
+
+def test_ideas_carry_the_latest_result_per_symbol_and_list_unlogged_strategies(monkeypatch):
+    monkeypatch.setattr(service, "strategies", lambda: [
+        {"id": "a1", "name": "A1"}, {"id": "session_open", "name": "Session"},
+        {"id": "import_abc", "name": "Imported · list.csv"},
+    ])
+    monkeypatch.setattr(service, "results", lambda: [
+        _line("j_old", "a1", "MNQ", "2026-12-01T00:00:00+00:00"),
+        _line("j_new", "a1", "MNQ", "2026-12-14T00:00:00+00:00"),
+    ])
+    monkeypatch.setattr(service, "result_summary", _summary)
+    found = {i["id"]: i for i in client.get("/api/eval-lab/ideas").json()}
+    for idea in found.values():
+        EvalLabIdea.model_validate(idea)
+    (result,) = found["a1"]["results"]
+    assert result["job"] == "j_new" and result["best_config_id"] == "best_j_new"
+    assert result["gap"] == 0.05 and result["gap_ci"] == [-0.02, 0.09] and result["evidence_count"] == 0
+    assert found["session_open"]["results"] == []
+    assert found["vwap_mean_reversion"]["status"] == "active"
+    assert found["import_abc"]["status"] == "unlogged" and found["import_abc"]["stage"] is None
+    assert "log" in found["import_abc"]["rules"].lower()
+    assert found["import_abc"]["name"] == "Imported · list.csv"
+
+
+def test_ideas_are_served_without_the_research_extra(monkeypatch):
+    def unavailable():
+        raise service.Unavailable("the Eval Lab needs the research extra")
+
+    monkeypatch.setattr(service, "strategies", unavailable)
+    response = client.get("/api/eval-lab/ideas")
+    assert response.status_code == 200
+    assert all(i["results"] == [] for i in response.json())
+    assert {i["id"] for i in response.json()} == {i["id"] for i in _registry()}
+
+
+def test_preview_refuses_a_spec_the_job_would_refuse():
+    spec = {"strategy": "a1", "symbol": "MNQ", "data_version": 2, "risk_usd": [250], "target_r": [2.0], "seeds": 5}
+    response = client.post("/api/eval-lab/jobs/preview", json=spec)
+    assert response.status_code in (422, 503)         # 503: the research extra is not installed here
+    if response.status_code == 422:
+        assert "random-entry seeds" in response.json()["detail"]
