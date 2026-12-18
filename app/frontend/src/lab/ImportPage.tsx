@@ -191,14 +191,13 @@ function ImportReport({ shown, onOpen, onDelete }: { shown: EvalLabImport; onOpe
         <p role="status" className="lab-card flex items-start gap-2 px-4 py-3 text-xs leading-[1.4] text-text">
           <Info size={16} strokeWidth={1.75} className="shrink-0 text-text-muted" aria-hidden="true" />
           <span>
-            This file was already imported on {day(shown.created_utc)}, so the stored import is shown and nothing new was saved.
-            {shown.differs.length > 0 && ` It was imported with a different ${shown.differs.join(', ')}. To use your new settings, delete it and import the file again.`}
+            This file was already imported with these settings on {day(shown.created_utc)}, so the stored import is shown and nothing new was saved.
           </span>
         </p>
       )}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-medium text-text">{shown.label}</h2>
+          <h2 className="break-words text-base font-medium text-text">{shown.label}</h2>
           <p className="mt-1 text-xs tabular-nums text-text-muted">{settingsLine(shown)}</p>
         </div>
         <div className="flex gap-2">

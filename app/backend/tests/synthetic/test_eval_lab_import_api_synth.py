@@ -45,7 +45,7 @@ def _post(content: bytes, **changes: str | int):
     return client.post("/api/eval-lab/imports", params=params, content=content)
 
 
-def test_the_same_file_again_is_the_same_import_and_deleting_keeps_the_register(lab, export):
+def test_the_same_file_and_settings_is_the_same_import(lab, export):
     first = _post(export).json()
     report = first["reconciliation"]
     assert not first["reused"] and first["n_results"] == 0
@@ -54,12 +54,27 @@ def test_the_same_file_again_is_the_same_import_and_deleting_keeps_the_register(
         "label": "All trades", "trades": report["trades"], "our_points": report["our_total_points"],
         "tradingview_points": report["their_total_points"], "difference_points": report["total_diff_points"],
     }]
+    assert report["fill_mode_used"] == "bar" and first["label"] == "Imported · list.csv"
 
-    again = _post(export, filename="renamed.csv").json()
-    assert again["reused"] and again["differs"] == [] and again["id"] == first["id"] and again["name"] == "list.csv"
-    other = _post(export, bar_minutes=15).json()
-    assert other["id"] == first["id"] and other["differs"] == ["bar length"]
+    for asked in ({"filename": "renamed.csv"}, {"fill_mode": "bar"}):      # `auto` had picked bar fills
+        again = _post(export, **asked).json()
+        assert again["reused"] and again["id"] == first["id"] and again["name"] == "list.csv"
     assert [i["id"] for i in client.get("/api/eval-lab/imports").json()].count(first["id"]) == 1
+
+
+def test_the_same_file_with_other_settings_is_a_new_import_named_by_them(lab, export):
+    first = _post(export).json()
+    other = _post(export, timezone="US/Eastern").json()      # the same instants, asked for differently
+    assert not other["reused"] and other["id"] != first["id"]
+    assert other["label"] == "Imported · list.csv · MNQ 5m · US/Eastern · bar open/close · data v1"
+    stored = {i["id"]: i["label"] for i in client.get("/api/eval-lab/imports").json()}
+    assert stored[first["id"]] == f"Imported · list.csv · MNQ 5m · {TZ} · bar open/close · data v1"
+    assert _post(export, timezone="US/Eastern").json()["reused"]
+    assert client.delete(f"/api/eval-lab/imports/{other['id']}").status_code == 200
+
+
+def test_deleting_keeps_the_register(lab, export):
+    first = _post(export).json()
 
     folder = store.import_root() / first["strategy"]
     (folder / "params" / "cache").mkdir(parents=True)

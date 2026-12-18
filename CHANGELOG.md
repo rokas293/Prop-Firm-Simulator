@@ -27,8 +27,9 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   bar length and fill mode, and read the reconciliation: matched share, unmatched trades with their reasons, and our
   totals next to TradingView's, with the known optimism gap stated. Refusals are shown in words with their numbers.
   Stored imports are listed with "Open in Eval Lab" and can be deleted after a confirmation; a delete keeps the
-  register of configs already tried. Uploading the same file again returns the stored import instead of making a second
-  one (the CLI import is unchanged). New API: `DELETE /api/eval-lab/imports/{id}`; unreadable files and unknown
+  register of configs already tried. Uploading the same file with the same settings returns the stored import; with
+  other settings it makes a new import, and imports that share a file name are labelled with their settings (the CLI
+  import is unchanged). New API: `DELETE /api/eval-lab/imports/{id}`; unreadable files and unknown
   timezones are refused (422) instead of failing.
 - **Python type checking in CI** (issue #23): mypy as a step of the Python job and a stage of the Jenkinsfile, run by
   `scripts/mypy_baseline.py` against `mypy-baseline.txt`. The baseline is the errors that existed when the gate was

@@ -13,7 +13,7 @@ import { fmtPoints, refusalWords } from './importWords'
 const IMPORT: EvalLabImport = {
   id: '0123456789ab', strategy: 'import_0123456789ab', name: 'list.xlsx', label: 'Imported · list.xlsx', symbol: 'MNQ',
   data_version: 2, bar_minutes: 5, chart_timezone: 'America/New_York', fill_mode: 'level', created_utc: '2026-12-01T10:00:00+00:00',
-  tolerance: { max_trade_points: 5, min_share_within: 0.9, max_total_share: 0.1 }, n_results: 2, reused: false, differs: [],
+  tolerance: { max_trade_points: 5, min_share_within: 0.9, max_total_share: 0.1 }, n_results: 2, reused: false,
   reconciliation: {
     trades: 200, share_within: 0.985, accepted: true, reversals_closed_early: 0, fill_mode_requested: 'auto', fill_mode_used: 'level',
     mode_evidence: { entries_at_bar_open: 0.12 }, matched_trades: 199, matched_share: 0.995, unmatched_note: 'Kept at TradingView prices.',
@@ -110,16 +110,15 @@ describe('ImportPage', () => {
     expect(state.remove.mutate).toHaveBeenCalledWith(IMPORT.id, expect.anything())
   })
 
-  it('says when the file was already imported with other settings', () => {
+  it('says when the file was already imported with these settings', () => {
     state.upload = {
-      ...state.upload, data: { ...IMPORT, reused: true, differs: ['bar length'] },
+      ...state.upload, data: { ...IMPORT, reused: true },
       mutate: vi.fn(),
     }
     render()
     click('Show the report for Imported · list.xlsx')      // viewing from the list drops the upload's answer
     expect(state.upload.reset).toHaveBeenCalled()
-    expect(host.textContent).toContain('already imported on 2026-12-01')
-    expect(host.textContent).toContain('different bar length')
+    expect(host.textContent).toContain('already imported with these settings on 2026-12-01')
   })
 
   it('shows a refusal in words with its numbers', () => {

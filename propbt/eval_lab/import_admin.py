@@ -25,13 +25,21 @@ def result_count(strategy_id: str) -> int:
     return sum(bool(j["has_results"]) for j in _jobs(strategy_id))
 
 
-def find_by_source(source_sha256: str) -> dict[str, Any] | None:
-    """The stored import of a file with these exact bytes, whatever its settings were: one with results first,
-    then the newest."""
-    found = [m for m in trades.list_imports() if m.get("source_sha256") == source_sha256]
-    if not found:
-        return None
-    return max(found, key=lambda m: (result_count(m["strategy"]) > 0, m.get("created_utc", "")))
+def find_same(
+    source_sha256: str, chart_timezone: str, symbol: str, data_version: int, bar_minutes: int,
+    tolerance: dict[str, float], fill_mode: str,
+) -> dict[str, Any] | None:
+    """The stored import of a file with these exact bytes, made with these exact settings: the things an import's id
+    is made of. `auto` means whatever the prices say, so it matches the import made in the mode the prices picked."""
+    limits = {**trades.DEFAULT_TOLERANCE, **tolerance}
+    asked = (source_sha256, chart_timezone, symbol, data_version, bar_minutes, limits)
+    for m in trades.list_imports():
+        stored = (m.get("source_sha256"), m["chart_timezone"], m["symbol"], m["data_version"], m["bar_minutes"],
+                  m["tolerance"])
+        picked = m["reconciliation"].get("mode_evidence", {}).get("mode") if fill_mode == "auto" else fill_mode
+        if stored == asked and m.get("fill_mode", "bar") == picked:
+            return m
+    return None
 
 
 def delete(import_id: str) -> int:

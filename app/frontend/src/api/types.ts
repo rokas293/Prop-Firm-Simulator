@@ -1505,9 +1505,8 @@ export interface EvalLabImport {
   reconciliation: EvalLabReconciliation
   created_utc: string
   n_results: number
-  /** this file was imported before: the stored import is returned and nothing new was saved */
+  /** this file was imported before with these settings: the stored import is returned and nothing new was saved */
   reused: boolean
-  differs: string[]
 }
 
 export interface EvalLabImportParams {

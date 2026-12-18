@@ -1590,8 +1590,7 @@ class EvalLabImport(BaseModel):
     label: str = ""                        # the name the UI shows
     created_utc: str = ""
     n_results: int = 0
-    reused: bool = False                   # the same file was imported before; nothing new was stored
-    differs: List[str] = []                # which asked-for settings the stored import was not made with
+    reused: bool = False                   # this file and these settings were imported before; nothing new was stored
 
 
 class EvalLabImportDeleted(BaseModel):

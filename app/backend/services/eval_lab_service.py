@@ -66,13 +66,27 @@ def _registry_document() -> dict:
     return yaml.safe_load(IDEAS_PATH.read_text(encoding="utf-8"))
 
 
+def _import_settings(manifest: dict) -> str:
+    fills = "price levels" if manifest.get("fill_mode") == "level" else "bar open/close"
+    return (f"{manifest['symbol']} {manifest['bar_minutes']}m · {manifest['chart_timezone']} · {fills} · "
+            f"data v{manifest['data_version']}")
+
+
 def _names(manifests: list[dict]) -> dict[str, tuple[str, str | None]]:
-    """Strategy id -> (the name the UI shows, its experiment code): the idea's, or for an import the file's name."""
+    """Strategy id -> (the name the UI shows, its experiment code): the idea's, or for an import the file's name,
+    with the settings it was made with when another import has the same file name."""
     names = {sid: (idea["name"], idea.get("code")) for idea in _registry_document()["ideas"] for sid in idea["strategies"]}
     files = Counter(manifest["name"] for manifest in manifests)
+    labels = {}
     for manifest in manifests:
         label = f"Imported · {manifest['name']}"
-        if files[manifest["name"]] > 1:      # the same file name imported twice: tell them apart by when
+        if files[manifest["name"]] > 1:
+            label += f" · {_import_settings(manifest)}"
+        labels[manifest["strategy"]] = label
+    shared = Counter(labels.values())
+    for manifest in manifests:
+        label = labels[manifest["strategy"]]
+        if shared[label] > 1:      # same name and same settings (another export of it): tell them apart by when
             label += f" · {manifest['created_utc'][:16].replace('T', ' ')}"
         names.setdefault(manifest["strategy"], (label, None))
     return names
@@ -159,10 +173,10 @@ def _reconciled(report: dict) -> dict:
             "totals_rows": [{"label": label, **row} for label, row in rows]}
 
 
-def _import_view(manifest: dict, names: dict, reused: bool = False, differs: list[str] | None = None) -> dict:
+def _import_view(manifest: dict, names: dict, reused: bool = False) -> dict:
     name, _ = names.get(manifest["strategy"], (manifest["name"], None))
     return {**manifest, "reconciliation": _reconciled(manifest["reconciliation"]), "label": name,
-            "n_results": _import_admin().result_count(manifest["strategy"]), "reused": reused, "differs": differs or []}
+            "n_results": _import_admin().result_count(manifest["strategy"]), "reused": reused}
 
 
 def imports() -> list[dict]:
@@ -184,18 +198,6 @@ def delete_import(import_id: str) -> dict:
         raise Conflict(f"Some of its files are in use and could not be removed. Try again in a moment. ({e})") from e
 
 
-def _differences(manifest: dict, timezone: str, symbol: str, data_version: int, bar_minutes: int,
-                 fill_mode: str) -> list[str]:
-    """Which of the asked-for settings the stored import was not made with."""
-    asked = (("chart timezone", timezone, manifest["chart_timezone"]), ("symbol", symbol, manifest["symbol"]),
-             ("data version", data_version, manifest["data_version"]),
-             ("bar length", bar_minutes, manifest["bar_minutes"]))
-    out = [label for label, wanted, stored in asked if wanted != stored]
-    if fill_mode != "auto" and fill_mode != manifest.get("fill_mode", "bar"):
-        out.append("fill mode")
-    return out
-
-
 def import_list(content: bytes, filename: str, timezone: str, symbol: str, data_version: int, bar_minutes: int,
                 tolerance: dict, fill_mode: str = "auto") -> dict:
     _, _, _, trades, _ = _lab()
@@ -206,10 +208,10 @@ def import_list(content: bytes, filename: str, timezone: str, symbol: str, data_
     suffix = Path(filename).suffix.lower()
     if suffix not in (".xlsx", ".csv"):
         raise Refused("the file name must end in .xlsx or .csv")
-    existing = _import_admin().find_by_source(hashlib.sha256(content).hexdigest())
-    if existing:      # the same file again: the stored import is the answer, nothing new is written
-        return _import_view(existing, _names(trades.list_imports()), reused=True,
-                            differs=_differences(existing, timezone, symbol, data_version, bar_minutes, fill_mode))
+    existing = _import_admin().find_same(
+        hashlib.sha256(content).hexdigest(), timezone, symbol, data_version, bar_minutes, tolerance, fill_mode)
+    if existing:      # the same file with the same settings: the stored import is the answer, nothing is written
+        return _import_view(existing, _names(trades.list_imports()), reused=True)
     try:
         zoneinfo.ZoneInfo(timezone)
     except (zoneinfo.ZoneInfoNotFoundError, ValueError) as e:

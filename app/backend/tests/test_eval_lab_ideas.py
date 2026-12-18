@@ -27,18 +27,28 @@ def test_the_registry_follows_the_funnel_rules():
         assert bool(idea["kill_reason"]) == (idea["status"] == "killed"), idea["id"]
 
 
+def _manifest(strategy: str, name: str, created: str, **settings) -> dict:
+    return {"strategy": strategy, "name": name, "created_utc": created, "symbol": "MNQ", "bar_minutes": 5,
+            "chart_timezone": "America/New_York", "fill_mode": "level", "data_version": 2, **settings}
+
+
 def test_strategies_are_named_for_people_not_by_id():
     manifests = [
-        {"strategy": "import_one", "name": "list.csv", "created_utc": "2026-12-17T01:45:02+00:00"},
-        {"strategy": "import_two", "name": "list.csv", "created_utc": "2026-12-17T13:15:27+00:00"},
-        {"strategy": "import_three", "name": "other.xlsx", "created_utc": "2026-12-17T13:20:00+00:00"},
+        _manifest("import_one", "list.csv", "2026-12-17T01:45:02+00:00"),
+        _manifest("import_two", "list.csv", "2026-12-17T13:15:27+00:00", fill_mode="bar", data_version=1),
+        _manifest("import_three", "other.xlsx", "2026-12-17T13:20:00+00:00"),
+        _manifest("import_four", "again.csv", "2026-12-17T14:00:00+00:00"),
+        _manifest("import_five", "again.csv", "2026-12-17T15:00:00+00:00"),
     ]
     names = service._names(manifests)
     assert names["a1"] == ("NY opening-range breakout", "A1")
     assert names["session_open"][1] == "E2"
     assert names["import_three"] == ("Imported · other.xlsx", None)
-    assert names["import_one"][0] == "Imported · list.csv · 2026-12-17 01:45"
-    assert names["import_two"][0] == "Imported · list.csv · 2026-12-17 13:15"
+    assert names["import_one"][0] == "Imported · list.csv · MNQ 5m · America/New_York · price levels · data v2"
+    assert names["import_two"][0] == "Imported · list.csv · MNQ 5m · America/New_York · bar open/close · data v1"
+    same = "Imported · again.csv · MNQ 5m · America/New_York · price levels · data v2"
+    assert names["import_four"][0] == f"{same} · 2026-12-17 14:00"
+    assert names["import_five"][0] == f"{same} · 2026-12-17 15:00"
 
 
 def _document(evidence_ids: list[str], n_distinct: int = 16) -> dict:
