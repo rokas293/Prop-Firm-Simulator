@@ -5,11 +5,15 @@ The Eval Lab needs the `research` extra (numba, psutil), which the backend image
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
+import zipfile
+import zoneinfo
 from collections import Counter
 from pathlib import Path
 from typing import Literal
+from xml.etree import ElementTree
 
 import yaml
 
@@ -129,8 +133,67 @@ def strategies() -> list[dict]:
     return out
 
 
+def _import_admin():
+    _lab()
+    from propbt.eval_lab import import_admin
+
+    return import_admin
+
+
+def _reconciled(report: dict) -> dict:
+    """The report with what the page shows worked out here: how many trades were matched, and our totals next to
+    TradingView's. A level-mode report holds both totals already; a bar-mode one matched every trade."""
+    if "share_within" not in report:
+        return report
+    totals = report.get("totals") or {}
+    if totals:
+        rows = [("All trades", totals["all_trades"]), ("Matched only", totals["matched_only"])]
+        matched = totals["matched_only"]["trades"]
+    else:
+        matched = report["trades"]
+        rows = [("All trades", {
+            "trades": report["trades"], "our_points": report["our_total_points"],
+            "tradingview_points": report["their_total_points"], "difference_points": report["total_diff_points"],
+        })]
+    return {**report, "matched_trades": matched, "matched_share": matched / report["trades"],
+            "totals_rows": [{"label": label, **row} for label, row in rows]}
+
+
+def _import_view(manifest: dict, names: dict, reused: bool = False, differs: list[str] | None = None) -> dict:
+    name, _ = names.get(manifest["strategy"], (manifest["name"], None))
+    return {**manifest, "reconciliation": _reconciled(manifest["reconciliation"]), "label": name,
+            "n_results": _import_admin().result_count(manifest["strategy"]), "reused": reused, "differs": differs or []}
+
+
 def imports() -> list[dict]:
-    return _lab()[3].list_imports()
+    manifests = _lab()[3].list_imports()
+    names = _names(manifests)
+    newest = sorted(manifests, key=lambda m: m.get("created_utc", ""), reverse=True)
+    return [_import_view(m, names) for m in newest]
+
+
+def delete_import(import_id: str) -> dict:
+    job = _lab()[0]
+    try:
+        return {"id": import_id, "deleted_results": _import_admin().delete(import_id)}
+    except KeyError as e:
+        raise NotFound("no such import: it may already have been deleted") from e
+    except job.JobRunning as e:
+        raise Conflict("A run on this import is still going. Cancel it or wait for it to finish, then delete.") from e
+    except OSError as e:
+        raise Conflict(f"Some of its files are in use and could not be removed. Try again in a moment. ({e})") from e
+
+
+def _differences(manifest: dict, timezone: str, symbol: str, data_version: int, bar_minutes: int,
+                 fill_mode: str) -> list[str]:
+    """Which of the asked-for settings the stored import was not made with."""
+    asked = (("chart timezone", timezone, manifest["chart_timezone"]), ("symbol", symbol, manifest["symbol"]),
+             ("data version", data_version, manifest["data_version"]),
+             ("bar minutes", bar_minutes, manifest["bar_minutes"]))
+    out = [label for label, wanted, stored in asked if wanted != stored]
+    if fill_mode != "auto" and fill_mode != manifest.get("fill_mode", "bar"):
+        out.append("fill mode")
+    return out
 
 
 def import_list(content: bytes, filename: str, timezone: str, symbol: str, data_version: int, bar_minutes: int,
@@ -143,16 +206,27 @@ def import_list(content: bytes, filename: str, timezone: str, symbol: str, data_
     suffix = Path(filename).suffix.lower()
     if suffix not in (".xlsx", ".csv"):
         raise Refused("the file name must end in .xlsx or .csv")
+    existing = _import_admin().find_by_source(hashlib.sha256(content).hexdigest())
+    if existing:      # the same file again: the stored import is the answer, nothing new is written
+        return _import_view(existing, _names(trades.list_imports()), reused=True,
+                            differs=_differences(existing, timezone, symbol, data_version, bar_minutes, fill_mode))
+    try:
+        zoneinfo.ZoneInfo(timezone)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError) as e:
+        raise Refused(f"unknown timezone {timezone!r}") from e
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / f"upload{suffix}"
         path.write_bytes(content)
         try:
-            return trades.import_trades(path, timezone, symbol, data_version, bar_minutes, tolerance,
-                                        name=Path(filename).name, fill_mode=fill_mode)
+            manifest = trades.import_trades(path, timezone, symbol, data_version, bar_minutes, tolerance,
+                                            name=Path(filename).name, fill_mode=fill_mode)
         except trades.ImportRefused as e:
-            raise Refused(str(e), e.report) from e
+            raise Refused(str(e), None if e.report is None else _reconciled(e.report)) from e
+        except (zipfile.BadZipFile, ElementTree.ParseError, IndexError) as e:
+            raise Refused("the file could not be read as a TradingView export") from e
         except (ValueError, KeyError, OSError) as e:
             raise Refused(str(e)) from e
+    return _import_view(manifest, _names(trades.list_imports()))
 
 
 def start_job(spec: dict) -> dict:

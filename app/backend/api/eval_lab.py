@@ -65,6 +65,12 @@ async def post_import(
         fill_mode)
 
 
+@router.delete("/imports/{import_id}", response_model=models.EvalLabImportDeleted)
+def delete_import(import_id: str) -> dict:
+    """Removes the imported trades and their results. The count of configs tried on it is kept."""
+    return _call(service.delete_import, import_id)
+
+
 @router.post("/jobs/preview", response_model=models.EvalLabPreview)
 def post_preview(spec: models.EvalLabSpec) -> dict:
     """What Run would do for this spec: its config count, whether results exist, whether it may start. Starts nothing."""

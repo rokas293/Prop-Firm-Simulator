@@ -1455,3 +1455,70 @@ export interface EvalLabIdea {
   log: string | null
   results: EvalLabIdeaResult[]
 }
+
+export type EvalLabFillMode = 'auto' | 'bar' | 'level'
+
+export interface EvalLabTotalsRow {
+  label: string
+  trades: number
+  our_points: number
+  tradingview_points: number
+  difference_points: number
+}
+
+export interface EvalLabUnmatched {
+  trade_no: number
+  day: string
+  reason: string
+  roll_week: boolean
+  points: number
+}
+
+/** How an imported list compares with our bars. The API works every number out. */
+export interface EvalLabReconciliation {
+  trades: number
+  share_within: number | null
+  accepted: boolean
+  reversals_closed_early: number
+  fill_mode_requested: string
+  fill_mode_used: string
+  mode_evidence: { entries_at_bar_open?: number | null; threshold?: number }
+  unmatched: EvalLabUnmatched[]
+  unmatched_by_reason: Record<string, number>
+  unmatched_note: string
+  matched_trades: number | null
+  matched_share: number | null
+  totals_rows: EvalLabTotalsRow[]
+}
+
+export interface EvalLabImport {
+  id: string
+  strategy: string
+  name: string
+  label: string
+  symbol: string
+  data_version: number
+  bar_minutes: number
+  chart_timezone: string
+  tolerance: Record<string, number>
+  fill_mode: 'bar' | 'level'
+  reconciliation: EvalLabReconciliation
+  created_utc: string
+  n_results: number
+  /** this file was imported before: the stored import is returned and nothing new was saved */
+  reused: boolean
+  differs: string[]
+}
+
+export interface EvalLabImportParams {
+  filename: string
+  timezone: string
+  symbol: string
+  bar_minutes: number
+  fill_mode: EvalLabFillMode
+}
+
+export interface EvalLabImportDeleted {
+  id: string
+  deleted_results: number
+}

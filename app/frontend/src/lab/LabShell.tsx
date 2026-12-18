@@ -30,11 +30,12 @@ function RailButton({ label, active, onClick, children }: { label: string; activ
   )
 }
 
-export default function LabShell({ page, title, status, ticket, children }: {
+export default function LabShell({ page, title, status, ticket, ticketLabel = 'Evaluation ticket', children }: {
   page: LabPage
   title: string
   status?: ReactNode
   ticket?: ReactNode
+  ticketLabel?: string
   children: ReactNode
 }) {
   const setLabPage = useUiStore((s) => s.setLabPage)
@@ -66,7 +67,7 @@ export default function LabShell({ page, title, status, ticket, children }: {
         <div className="flex min-h-0 flex-1">
           <main className="lab-canvas min-w-0 flex-1 overflow-y-auto rounded-tl-[20px]">{children}</main>
           {ticket && (
-            <aside aria-label="Evaluation ticket" className="lab-frame w-[320px] shrink-0 overflow-y-auto bg-surface px-4 pt-4 text-text">
+            <aside aria-label={ticketLabel} className="lab-frame w-[320px] shrink-0 overflow-y-auto bg-surface px-4 pt-4 text-text">
               {ticket}
             </aside>
           )}
