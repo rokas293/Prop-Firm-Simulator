@@ -1232,10 +1232,15 @@ export interface EvalLabStrategy {
   id: string
   /** what the UI shows instead of the id */
   name: string
+  /** the experiment code (A1), shown as a small tag beside the name */
+  code?: string | null
   kind: 'native' | 'trades'
   sizing: EvalLabSizing
   dimensions: string[]
   params: Record<string, unknown>
+  /** set for an imported trade list: the one market it exists on */
+  symbol?: string | null
+  data_version?: number | null
 }
 
 export interface EvalLabSpec {
@@ -1404,23 +1409,44 @@ export type FunnelStage = 'written' | 'pine_screen' | 'eval_lab' | 'fresh_data' 
 
 export interface EvalLabIdeaResult {
   job: string
+  strategy: string
   symbol: string
   data_version: number
   created_utc: string
-  best_config_id: string
-  pass_rate: number
-  null_pass_rate: number
-  gap: number
-  gap_ci: number[]
+  current: boolean
+  first_start: string
+  last_start: string
+  /** the job's best config, so never shown without the caveat */
+  best: EvalLabGridRow
   evidence_count: number
   n_configs: number
+  verdict: EvalLabVerdict
+  caveat: string
+  caveat_short: string
+}
+
+export interface EvalLabPassLabResult {
+  symbol: string
+  data_version: number
+  n_configs: number
+  first_start: string
+  last_start: string
+  /** the highest raw pass rate, so never shown without random entries and the caveat */
+  best: Pick<EvalLabGridRow, 'risk_usd' | 'target_r' | 'max_trades' | 'profit_stop' | 'dll_on' | 'consistency' | 'session_arm'
+    | 'pass_rate' | 'null_pass_rate' | 'gap' | 'gap_ci' | 'evidence'>
   headline: string
+  caveat_short: string
   caveat: string
 }
 
 export interface EvalLabIdea {
   id: string
   name: string
+  code?: string | null
+  /** replaces the stage's usual name */
+  stage_label?: string | null
+  from_pass_lab?: boolean
+  pass_lab?: EvalLabPassLabResult[]
   rules: string
   stage: FunnelStage | null
   status: 'active' | 'killed' | 'unlogged'

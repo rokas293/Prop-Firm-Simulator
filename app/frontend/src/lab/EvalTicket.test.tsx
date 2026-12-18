@@ -8,7 +8,7 @@ import { defaultTicket } from './views'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const A1: EvalLabStrategy = { id: 'a1', name: 'A1 · NY opening-range breakout', kind: 'native', sizing: 'risk', dimensions: ['target_r'], params: {} }
+const A1: EvalLabStrategy = { id: 'a1', name: 'NY opening-range breakout', code: 'A1', kind: 'native', sizing: 'risk', dimensions: ['target_r'], params: {} }
 const PREVIEW: EvalLabPreview = { job_id: 'j', n_configs: 18, cached: false, status: null, needs_parity: false, reason: null, parity_command: null, spec: {} }
 
 let host: HTMLDivElement
@@ -40,7 +40,7 @@ const pill = (text: string) => [...host.querySelectorAll('button')].find((b) => 
 describe('EvalTicket', () => {
   it('names the strategy, never its id', () => {
     render()
-    expect(host.textContent).toContain('A1 · NY opening-range breakout on the Topstep $50K Combine')
+    expect(host.textContent).toContain('NY opening-range breakout A1 on the Topstep $50K Combine')
   })
 
   it('fills a selected pill and leaves the others quiet', () => {

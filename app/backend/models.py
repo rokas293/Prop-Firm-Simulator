@@ -1537,10 +1537,13 @@ class PassLabSampleJob(BaseModel):
 class EvalLabStrategy(BaseModel):
     id: str
     name: str                          # what the UI shows instead of the id
+    code: Optional[str] = None         # the experiment code (A1), shown as a small tag beside the name
     kind: Literal["native", "trades"]
     sizing: Literal["risk", "contracts"]
     dimensions: List[str]
     params: Dict[str, Any]
+    symbol: Optional[str] = None       # set for an imported trade list: the one market it exists on
+    data_version: Optional[int] = None
 
 
 class EvalLabReconciliation(BaseModel):
@@ -1754,23 +1757,55 @@ class EvalLabSample(BaseModel):
 
 class EvalLabIdeaResult(BaseModel):
     job: str
+    strategy: str
     symbol: str
     data_version: int
     created_utc: str
-    best_config_id: str
+    current: bool                      # False when the code or rules changed after this job ran
+    first_start: str
+    last_start: str
+    best: EvalLabGridRow               # the job's best config, so never shown without the caveat
+    evidence_count: int
+    n_configs: int
+    verdict: EvalLabVerdict
+    caveat: str
+    caveat_short: str
+
+
+class EvalLabPassLabRow(BaseModel):
+    risk_usd: float
+    target_r: float
+    max_trades: Optional[int] = None
+    profit_stop: Optional[float] = None
+    dll_on: bool
+    consistency: float
+    session_arm: Optional[str] = None
     pass_rate: float
     null_pass_rate: float
     gap: float
-    gap_ci: List[float]
-    evidence_count: int
+    gap_ci: Dict[str, List[float]]
+    evidence: bool
+
+
+class EvalLabPassLabResult(BaseModel):
+    symbol: str
+    data_version: int
     n_configs: int
+    first_start: str
+    last_start: str
+    best: EvalLabPassLabRow            # the highest raw pass rate, so never shown without random entries and caveat
     headline: str
+    caveat_short: str
     caveat: str
 
 
 class EvalLabIdea(BaseModel):
     id: str
     name: str
+    code: Optional[str] = None
+    stage_label: Optional[str] = None  # replaces the stage's usual name
+    from_pass_lab: bool = False        # its numbers are E2's, in `pass_lab`, when that file is on this server
+    pass_lab: List[EvalLabPassLabResult] = []
     rules: str
     stage: Optional[Literal["written", "pine_screen", "eval_lab", "fresh_data", "paper", "eval_gate"]] = None
     status: Literal["active", "killed", "unlogged"]

@@ -91,8 +91,11 @@ export function labGapScale(rows: readonly EvalLabGridRow[]): number {
 }
 
 /** A config in words, "$500 risk · 1R · DLL on · 50% consistency": the UI never shows a config's id. */
-export function describeRow(row: EvalLabGridRow, sizing: EvalLabSizing): string {
-  const size = sizeLabel(sizing, sizeOf(row))
+type ConfigWords = Pick<EvalLabGridRow, 'risk_usd' | 'target_r' | 'max_trades' | 'profit_stop' | 'dll_on' | 'consistency' | 'session_arm'>
+  & { contracts?: number | null }
+
+export function describeRow(row: ConfigWords, sizing: EvalLabSizing): string {
+  const size = sizeLabel(sizing, sizeOf({ risk_usd: row.risk_usd, contracts: row.contracts ?? null }))
   return [
     sizing === 'risk' ? `${size} risk` : size,
     targetLabel(row.target_r),
@@ -266,7 +269,7 @@ export function previewLine(preview: EvalLabPreview | undefined): string {
 // ---- the funnel -------------------------------------------------------------------------------------------------
 
 export const FUNNEL_STAGE_LABEL: Record<FunnelStage, string> = {
-  written: 'Written down',
+  written: 'Write it down',
   pine_screen: 'Pine screen',
   eval_lab: 'Eval Lab',
   fresh_data: 'Fresh data',
@@ -279,14 +282,44 @@ export interface FunnelBadge {
   tone: 'active' | 'killed' | 'unlogged'
 }
 
-export function funnelBadge(idea: Pick<EvalLabIdea, 'stage' | 'status'> | null): FunnelBadge {
+export function funnelBadge(idea: Pick<EvalLabIdea, 'stage' | 'status' | 'stage_label'> | null): FunnelBadge {
   if (idea === null || idea.status === 'unlogged') return { text: 'Not logged', tone: 'unlogged' }
-  const stage = idea.stage ? FUNNEL_STAGE_LABEL[idea.stage] : ''
+  const stage = idea.stage_label ?? (idea.stage ? FUNNEL_STAGE_LABEL[idea.stage] : '')
   return idea.status === 'killed' ? { text: `Killed · ${stage}`, tone: 'killed' } : { text: stage, tone: 'active' }
 }
 
 export function ideaFor(ideas: readonly EvalLabIdea[], strategyId: string): EvalLabIdea | null {
   return ideas.find((i) => i.strategies.includes(strategyId)) ?? null
+}
+
+export type FunnelState = 'passed' | 'current' | 'killed' | 'ahead'
+
+/** The six funnel stages with where this idea is, or where it was stopped. Nothing for an idea that is not logged. */
+export function funnelSteps(idea: Pick<EvalLabIdea, 'stage' | 'status' | 'stage_label'>): { stage: FunnelStage; label: string; state: FunnelState }[] {
+  if (idea.stage === null) return []
+  const stages = Object.keys(FUNNEL_STAGE_LABEL) as FunnelStage[]
+  const at = stages.indexOf(idea.stage)
+  return stages.map((stage, i) => ({
+    stage,
+    label: i === at && idea.stage_label ? idea.stage_label : FUNNEL_STAGE_LABEL[stage],
+    state: i < at ? 'passed' : i > at ? 'ahead' : idea.status === 'killed' ? 'killed' : 'current',
+  }))
+}
+
+/** An idea with no code and no test behind it yet: there is nothing to show but its name and its words. */
+export function isBacklog(idea: Pick<EvalLabIdea, 'stage' | 'status' | 'strategies'>): boolean {
+  return idea.status === 'active' && idea.stage === 'written' && idea.strategies.length === 0
+}
+
+/** The page's groups, the ones with something to show first. */
+export function groupIdeas(ideas: readonly EvalLabIdea[]) {
+  const groups = [
+    { key: 'active', title: 'In the funnel', ideas: ideas.filter((i) => i.status === 'active' && !isBacklog(i)) },
+    { key: 'killed', title: 'Killed', ideas: ideas.filter((i) => i.status === 'killed') },
+    { key: 'unlogged', title: 'Not logged yet', ideas: ideas.filter((i) => i.status === 'unlogged') },
+    { key: 'backlog', title: 'Not tested yet', ideas: ideas.filter(isBacklog) },
+  ]
+  return groups.filter((g) => g.ideas.length > 0)
 }
 
 // ---- sample attempt ---------------------------------------------------------------------------------------------

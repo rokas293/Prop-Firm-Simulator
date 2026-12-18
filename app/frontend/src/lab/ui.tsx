@@ -122,22 +122,33 @@ export function StatCard({ label, value, note, tone }: { label: string; value: s
   )
 }
 
+/** An experiment code (A1, E2): a small muted tag beside the display name, never in place of it. */
+export function CodeTag({ code }: { code: string | null | undefined }) {
+  if (!code) return null
+  return <span className="inline-flex h-4 shrink-0 items-center rounded px-1 align-middle text-[11px] tabular-nums text-text-muted ring-1 ring-inset ring-border">{code}</span>
+}
+
 export function StatusBadge({ badge, title }: { badge: FunnelBadge; title?: string }) {
   const tone = {
     active: 'bg-accent/15 text-accent-fg',
-    killed: 'bg-surface-2 text-text-muted',
-    unlogged: 'bg-warning/15 text-warning',
+    killed: 'bg-surface-2 text-text-muted ring-1 ring-inset ring-border',
+    unlogged: 'bg-warning/15 text-[var(--color-warning-fg)]',
   }[badge.tone]
   return <span title={title} className={`inline-flex h-6 items-center rounded-full px-3 text-xs ${tone}`}>{badge.text}</span>
 }
 
 /** Pinned above the results and never dismissible: the best-of-N caveat travels with every table (API's own text).
  * One line is always on screen; the full sentences are on hover and behind Details. */
-export function CaveatBar({ short, full }: { short: string; full: string }) {
+export function CaveatBar({ short, full, inline = false }: {
+  short: string
+  full: string
+  /** beside one table instead of pinned above the whole page */
+  inline?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
-    <div role="note" className="sticky top-0 z-20 bg-[color-mix(in_srgb,var(--color-warning)_15%,var(--lab-canvas))] px-6 py-1" data-testid="caveat-bar">
+    <div role="note" className={`bg-[color-mix(in_srgb,var(--color-warning)_15%,var(--lab-canvas))] py-1 ${inline ? 'rounded px-3' : 'sticky top-0 z-20 px-6'}`} data-testid="caveat-bar">
       <div className="flex items-center gap-2">
         <Info size={16} className="shrink-0 text-[var(--color-warning-fg)]" aria-hidden="true" />
         <p className="min-w-0 truncate text-xs leading-[1.4] text-text" title={full}>{short}</p>

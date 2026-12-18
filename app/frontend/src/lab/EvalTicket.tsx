@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import type { EvalLabJob, EvalLabPreview, EvalLabStrategy } from '../api/types'
 import { fmtRisk } from '../passlab/views'
-import { FOCUS, MICRO, Pill, PillGroup } from './ui'
+import { CodeTag, FOCUS, MICRO, Pill, PillGroup } from './ui'
 import {
   MIN_SEEDS, PRESETS, jobView, pillValues, previewLine, sizeAxisName, sizeLabel, targetLabel, ticketProblem, toggled, type Ticket,
 } from './views'
@@ -60,7 +60,7 @@ export default function EvalTicket({
         <h2 className="text-[13px] font-medium text-text">Evaluation ticket</h2>
         <span className="text-xs tabular-nums text-text-muted">{symbol} · data v{dataVersion}</span>
       </div>
-      <p className="mt-1 text-xs text-text-muted">{strategy.name} on the Topstep $50K Combine, in-sample.</p>
+      <p className="mt-1 text-xs text-text-muted">{strategy.name} <CodeTag code={strategy.code} /> on the Topstep $50K Combine, in-sample.</p>
 
       <div className="mt-4 flex flex-col gap-4">
         <PillGroup

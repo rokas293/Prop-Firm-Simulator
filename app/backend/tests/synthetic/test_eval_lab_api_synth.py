@@ -37,7 +37,7 @@ def lab(synthetic_env, tmp_path_factory):
 def test_strategies_list_the_natives(lab):
     found = {s["id"]: s for s in client.get("/api/eval-lab/strategies").json()}
     assert found["a1"]["dimensions"] == ["target_r"] and found["session_open"]["sizing"] == "risk"
-    assert found["a1"]["name"] == "A1 · NY opening-range breakout"
+    assert (found["a1"]["name"], found["a1"]["code"]) == ("NY opening-range breakout", "A1")
 
 
 def test_bad_uploads_and_specs_are_refused(lab):
@@ -81,7 +81,7 @@ def test_a_job_needs_parity_then_runs_detached_and_serves_its_results(lab):
     assert [line["job"] for line in lines] == [job_id] and lines[0]["current"] is True
     summary = client.get(f"/api/eval-lab/results/{job_id}").json()
     assert summary["caveat"].startswith("Best of 2 configs") and summary["register"]["jobs"] == 1
-    assert "best of 2 configs" in summary["caveat_short"] and summary["strategy_name"].startswith("A1 · ")
+    assert "best of 2 configs" in summary["caveat_short"] and summary["strategy_name"] == "NY opening-range breakout"
     assert summary["verdict"]["edge"] is bool(summary["evidence_ids"])
     rows = client.get(f"/api/eval-lab/results/{job_id}/grid").json()
     assert [r["risk_usd"] for r in rows] == [250, 1000] and rows[0]["session_arm"] is None
@@ -116,6 +116,7 @@ def test_preview_after_a_run_and_the_sample_attempts_the_engine_replays(lab):
     # the funnel joins A1's registry entry to this job, also on a short horizon (the CI key stays L60 when the block is clipped)
     a1 = next(i for i in client.get("/api/eval-lab/ideas").json() if i["id"] == "a1")
     (latest,) = a1["results"]
-    assert latest["job"] == job_id and latest["n_configs"] == 2 and len(latest["gap_ci"]) == 2
+    assert latest["job"] == job_id and latest["n_configs"] == 2 and len(latest["best"]["gap_ci"]["L60"]) == 2
+    assert latest["current"] is True and latest["first_start"] <= latest["last_start"] and latest["caveat_short"]
     assert client.get(f"/api/eval-lab/results/{job_id}/configs/nope/sample/passed").status_code == 404
     assert client.get(f"/api/eval-lab/results/{job_id}/configs/{row['id']}/sample/neither").status_code == 422
