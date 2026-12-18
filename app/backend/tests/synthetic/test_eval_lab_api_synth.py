@@ -116,6 +116,7 @@ def test_preview_after_a_run_and_the_sample_attempts_the_engine_replays(lab):
     # the funnel joins A1's registry entry to this job, also on a short horizon (the CI key stays L60 when the block is clipped)
     a1 = next(i for i in client.get("/api/eval-lab/ideas").json() if i["id"] == "a1")
     (latest,) = a1["results"]
-    assert latest["job"] == job_id and latest["n_configs"] == 2 and len(latest["gap_ci"]) == 2
+    assert latest["job"] == job_id and latest["n_configs"] == 2 and len(latest["best"]["gap_ci"]["L60"]) == 2
+    assert latest["current"] is True and latest["first_start"] <= latest["last_start"] and latest["caveat_short"]
     assert client.get(f"/api/eval-lab/results/{job_id}/configs/nope/sample/passed").status_code == 404
     assert client.get(f"/api/eval-lab/results/{job_id}/configs/{row['id']}/sample/neither").status_code == 422

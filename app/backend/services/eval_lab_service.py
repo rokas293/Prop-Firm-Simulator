@@ -113,12 +113,16 @@ def strategies() -> list[dict]:
     manifests = trades.list_imports()
     names = _names(manifests)
     ids = [*registry.NATIVE, *(manifest["strategy"] for manifest in manifests)]
+    markets = {manifest["strategy"]: manifest for manifest in manifests}
     out = []
     for strategy_id in ids:
         strategy = registry.get_strategy(strategy_id)
         out.append({
             "id": strategy.id, "name": names.get(strategy.id, strategy.id), "kind": strategy.kind, "sizing": strategy.sizing,
             "dimensions": sorted(strategy.dimensions), "params": strategy.params(),
+            # an imported trade list exists on one market only; a native strategy runs on any
+            "symbol": markets.get(strategy.id, {}).get("symbol"),
+            "data_version": markets.get(strategy.id, {}).get("data_version"),
         })
     return out
 
@@ -293,7 +297,7 @@ def sample(job_id: str, config_id: str, outcome: Literal["passed", "failed"]) ->
 # ---- the idea registry joined to the latest results ---------------------------------------------------------------
 
 def _latest_results(lines: list[dict], strategy_id: str) -> list[dict]:
-    """The newest finished job per (symbol, data version) of one strategy, with its best config's numbers."""
+    """The newest finished job per (symbol, data version) of one strategy, with its best config."""
     newest: dict[tuple, dict] = {}
     for line in lines:
         spec = line["spec"]
@@ -305,13 +309,12 @@ def _latest_results(lines: list[dict], strategy_id: str) -> list[dict]:
     out = []
     for (symbol, data_version), line in sorted(newest.items()):
         summary = result_summary(line["job"])
-        best = summary["top"][0]
-        primary = CI_KEY
         out.append({
-            "job": line["job"], "symbol": symbol, "data_version": data_version, "created_utc": line["created_utc"],
-            "best_config_id": best["id"], "pass_rate": best["pass_rate"], "null_pass_rate": best["null_pass_rate"],
-            "gap": best["gap"], "gap_ci": best["gap_ci"][primary], "evidence_count": len(summary["evidence_ids"]),
-            "n_configs": summary["n_nominal"], "headline": summary["headline"], "caveat": summary["caveat"],
+            "job": line["job"], "strategy": strategy_id, "symbol": symbol, "data_version": data_version,
+            "created_utc": line["created_utc"], "current": line["current"],
+            "first_start": summary["meta"]["first_start"], "last_start": summary["meta"]["last_start"],
+            "best": summary["top"][0], "evidence_count": len(summary["evidence_ids"]), "n_configs": summary["n_nominal"],
+            "verdict": summary["verdict"], "caveat": summary["caveat"], "caveat_short": summary["caveat_short"],
         })
     return out
 

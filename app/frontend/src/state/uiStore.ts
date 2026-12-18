@@ -57,12 +57,19 @@ interface UiState {
   labPage: LabPage | null
   setLabPage: (page: LabPage | null) => void
   // What the Eval Lab page opens on: "Open in Eval Lab" on the Strategies page sets it. One-shot.
-  labStrategyId: string | null
-  openInEvalLab: (strategyId: string) => void
-  consumeLabStrategy: () => void
+  labTarget: LabTarget | null
+  openInEvalLab: (target: LabTarget) => void
+  consumeLabTarget: () => void
 }
 
 export type LabPage = 'eval' | 'strategies' | 'import'
+
+/** A strategy and, where known, the market to show it on. */
+export interface LabTarget {
+  strategy: string
+  symbol?: string
+  dataVersion?: number
+}
 
 // Persisted to localStorage (Phase V7: "persist view state -- selected
 // run, timeframe, filters, indicator toggles" -- filters/indicators have
@@ -99,9 +106,9 @@ export const useUiStore = create<UiState>()(
       setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
       labPage: null,
       setLabPage: (page) => set({ labPage: page }),
-      labStrategyId: null,
-      openInEvalLab: (strategyId) => set({ labPage: 'eval', labStrategyId: strategyId }),
-      consumeLabStrategy: () => set({ labStrategyId: null }),
+      labTarget: null,
+      openInEvalLab: (target) => set({ labPage: 'eval', labTarget: target }),
+      consumeLabTarget: () => set({ labTarget: null }),
     }),
     {
       name: 'propbt-viz:ui-state',

@@ -1236,6 +1236,9 @@ export interface EvalLabStrategy {
   sizing: EvalLabSizing
   dimensions: string[]
   params: Record<string, unknown>
+  /** set for an imported trade list: the one market it exists on */
+  symbol?: string | null
+  data_version?: number | null
 }
 
 export interface EvalLabSpec {
@@ -1404,18 +1407,20 @@ export type FunnelStage = 'written' | 'pine_screen' | 'eval_lab' | 'fresh_data' 
 
 export interface EvalLabIdeaResult {
   job: string
+  strategy: string
   symbol: string
   data_version: number
   created_utc: string
-  best_config_id: string
-  pass_rate: number
-  null_pass_rate: number
-  gap: number
-  gap_ci: number[]
+  current: boolean
+  first_start: string
+  last_start: string
+  /** the job's best config, so never shown without the caveat */
+  best: EvalLabGridRow
   evidence_count: number
   n_configs: number
-  headline: string
+  verdict: EvalLabVerdict
   caveat: string
+  caveat_short: string
 }
 
 export interface EvalLabIdea {

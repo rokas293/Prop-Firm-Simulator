@@ -63,18 +63,19 @@ export default function EvalLabPage() {
   const strategies = useEvalLabStrategies()
   const ideas = useEvalLabIdeas()
   const resultLines = useEvalLabResults()
-  const wantedStrategy = useUiStore((s) => s.labStrategyId)
-  const consumeStrategy = useUiStore((s) => s.consumeLabStrategy)
+  const target = useUiStore((s) => s.labTarget)
+  const consumeTarget = useUiStore((s) => s.consumeLabTarget)
 
   const [strategyId, setStrategyId] = useState<string | null>(null)
   const [symbol, setSymbol] = useState('MNQ')
   const [dataVersion, setDataVersion] = useState(2)
   useEffect(() => {
-    if (wantedStrategy) {
-      setStrategyId(wantedStrategy)
-      consumeStrategy()
-    }
-  }, [wantedStrategy, consumeStrategy])
+    if (!target) return
+    setStrategyId(target.strategy)
+    if (target.symbol) setSymbol(target.symbol)
+    if (target.dataVersion) setDataVersion(target.dataVersion)
+    consumeTarget()
+  }, [target, consumeTarget])
 
   // Open on a strategy that has a result, so the page starts with something to read.
   const withResults = strategies.data?.find((s) => resultLines.data?.some((l) => l.spec.strategy === s.id))

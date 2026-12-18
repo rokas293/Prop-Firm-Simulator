@@ -64,18 +64,20 @@ def test_the_caveat_is_one_line_with_the_full_sentences_behind_it():
 
 
 def _line(job: str, strategy: str, symbol: str, created: str, data_version: int = 2) -> dict:
-    return {"job": job, "headline": "h", "caveat": "c", "created_utc": created,
+    return {"job": job, "headline": "h", "caveat": "c", "created_utc": created, "current": job == "j_new",
             "spec": {"strategy": strategy, "symbol": symbol, "data_version": data_version}}
 
 
 def _summary(job: str) -> dict:
     gap = {"j_old": 0.01, "j_new": 0.05}[job]
     return {
-        "top": [{"id": f"best_{job}", "pass_rate": 0.3, "null_pass_rate": 0.25, "gap": gap,
-                 "gap_ci": {"L60": [-0.02, 0.09]}}],
-        "meta": {"bootstrap": {"primary_block": 29}},      # a short horizon clips the block; the key stays L60
+        "top": [{"id": f"best_{job}", "risk_usd": 500, "target_r": 1.0, "dll_on": True, "consistency": 0.5,
+                 "pass_rate": 0.3, "null_pass_rate": 0.25, "gap": gap, "gap_ci": {"L60": [-0.02, 0.09]},
+                 "duplicates": 1, "evidence": False, "signals_total": 10, "signals_skipped": 0, "neighbours": []}],
+        "meta": {"first_start": "2021-07-19", "last_start": "2024-07-22"},
         "evidence_ids": [], "n_nominal": 80,
-        "headline": f"headline {job}", "caveat": f"caveat {job}",
+        "verdict": {"edge": False, "title": "No edge detected", "detail": f"detail {job}"},
+        "caveat": f"caveat {job}", "caveat_short": f"short {job}",
     }
 
 
@@ -93,8 +95,10 @@ def test_ideas_carry_the_latest_result_per_symbol_and_list_unlogged_strategies(m
     for idea in found.values():
         EvalLabIdea.model_validate(idea)
     (result,) = found["a1"]["results"]
-    assert result["job"] == "j_new" and result["best_config_id"] == "best_j_new"
-    assert result["gap"] == 0.05 and result["gap_ci"] == [-0.02, 0.09] and result["evidence_count"] == 0
+    assert result["job"] == "j_new" and result["strategy"] == "a1" and result["current"] is True
+    assert result["best"]["id"] == "best_j_new" and result["best"]["gap"] == 0.05 and result["evidence_count"] == 0
+    # the key numbers never travel without their verdict and the best-of-N caveat
+    assert result["verdict"]["title"] == "No edge detected" and result["caveat_short"] == "short j_new"
     assert found["session_open"]["results"] == []
     assert found["vwap_mean_reversion"]["status"] == "active"
     assert found["import_abc"]["status"] == "unlogged" and found["import_abc"]["stage"] is None

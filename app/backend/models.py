@@ -1541,6 +1541,8 @@ class EvalLabStrategy(BaseModel):
     sizing: Literal["risk", "contracts"]
     dimensions: List[str]
     params: Dict[str, Any]
+    symbol: Optional[str] = None       # set for an imported trade list: the one market it exists on
+    data_version: Optional[int] = None
 
 
 class EvalLabReconciliation(BaseModel):
@@ -1754,18 +1756,19 @@ class EvalLabSample(BaseModel):
 
 class EvalLabIdeaResult(BaseModel):
     job: str
+    strategy: str
     symbol: str
     data_version: int
     created_utc: str
-    best_config_id: str
-    pass_rate: float
-    null_pass_rate: float
-    gap: float
-    gap_ci: List[float]
+    current: bool                      # False when the code or rules changed after this job ran
+    first_start: str
+    last_start: str
+    best: EvalLabGridRow               # the job's best config, so never shown without the caveat
     evidence_count: int
     n_configs: int
-    headline: str
+    verdict: EvalLabVerdict
     caveat: str
+    caveat_short: str
 
 
 class EvalLabIdea(BaseModel):

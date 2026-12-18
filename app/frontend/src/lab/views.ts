@@ -266,7 +266,7 @@ export function previewLine(preview: EvalLabPreview | undefined): string {
 // ---- the funnel -------------------------------------------------------------------------------------------------
 
 export const FUNNEL_STAGE_LABEL: Record<FunnelStage, string> = {
-  written: 'Written down',
+  written: 'Write it down',
   pine_screen: 'Pine screen',
   eval_lab: 'Eval Lab',
   fresh_data: 'Fresh data',
@@ -287,6 +287,36 @@ export function funnelBadge(idea: Pick<EvalLabIdea, 'stage' | 'status'> | null):
 
 export function ideaFor(ideas: readonly EvalLabIdea[], strategyId: string): EvalLabIdea | null {
   return ideas.find((i) => i.strategies.includes(strategyId)) ?? null
+}
+
+export type FunnelState = 'passed' | 'current' | 'killed' | 'ahead'
+
+/** The six funnel stages with where this idea is, or where it was stopped. Nothing for an idea that is not logged. */
+export function funnelSteps(idea: Pick<EvalLabIdea, 'stage' | 'status'>): { stage: FunnelStage; label: string; state: FunnelState }[] {
+  if (idea.stage === null) return []
+  const stages = Object.keys(FUNNEL_STAGE_LABEL) as FunnelStage[]
+  const at = stages.indexOf(idea.stage)
+  return stages.map((stage, i) => ({
+    stage,
+    label: FUNNEL_STAGE_LABEL[stage],
+    state: i < at ? 'passed' : i > at ? 'ahead' : idea.status === 'killed' ? 'killed' : 'current',
+  }))
+}
+
+/** An idea with no code and no test behind it yet: there is nothing to show but its name and its words. */
+export function isBacklog(idea: Pick<EvalLabIdea, 'stage' | 'status' | 'strategies'>): boolean {
+  return idea.status === 'active' && idea.stage === 'written' && idea.strategies.length === 0
+}
+
+/** The page's groups, the ones with something to show first. */
+export function groupIdeas(ideas: readonly EvalLabIdea[]) {
+  const groups = [
+    { key: 'active', title: 'In the funnel', ideas: ideas.filter((i) => i.status === 'active' && !isBacklog(i)) },
+    { key: 'killed', title: 'Killed', ideas: ideas.filter((i) => i.status === 'killed') },
+    { key: 'unlogged', title: 'Not logged yet', ideas: ideas.filter((i) => i.status === 'unlogged') },
+    { key: 'backlog', title: 'Not tested yet', ideas: ideas.filter(isBacklog) },
+  ]
+  return groups.filter((g) => g.ideas.length > 0)
 }
 
 // ---- sample attempt ---------------------------------------------------------------------------------------------
