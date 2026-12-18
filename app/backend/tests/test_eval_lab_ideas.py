@@ -34,10 +34,11 @@ def test_strategies_are_named_for_people_not_by_id():
         {"strategy": "import_three", "name": "other.xlsx", "created_utc": "2026-12-17T13:20:00+00:00"},
     ]
     names = service._names(manifests)
-    assert names["a1"] == "A1 · NY opening-range breakout"
-    assert names["import_three"] == "Imported · other.xlsx"
-    assert names["import_one"] == "Imported · list.csv · 2026-12-17 01:45"
-    assert names["import_two"] == "Imported · list.csv · 2026-12-17 13:15"
+    assert names["a1"] == ("NY opening-range breakout", "A1")
+    assert names["session_open"][1] == "E2"
+    assert names["import_three"] == ("Imported · other.xlsx", None)
+    assert names["import_one"][0] == "Imported · list.csv · 2026-12-17 01:45"
+    assert names["import_two"][0] == "Imported · list.csv · 2026-12-17 13:15"
 
 
 def _document(evidence_ids: list[str], n_distinct: int = 16) -> dict:
@@ -115,6 +116,42 @@ def test_ideas_are_served_without_the_research_extra(monkeypatch):
     assert response.status_code == 200
     assert all(i["results"] == [] for i in response.json())
     assert {i["id"] for i in response.json()} == {i["id"] for i in _registry()}
+
+
+def _pass_lab_document(synthetic: bool = False) -> dict:
+    def row(pass_rate: float, gap: float) -> dict:
+        return {"risk_usd": 500, "target_r": 3.0, "max_trades": 1, "profit_stop": None, "dll_on": True,
+                "consistency": 0.5, "session_arm": "first_signal", "pass_rate": pass_rate,
+                "null_pass_rate": pass_rate - gap, "gap": gap, "gap_ci": {"L60": [-0.05, 0.09]}, "evidence": False}
+
+    document = {"headline": "No evidence.", "instruments": {"MNQ": {
+        "n_nominal": 640, "start_dates": ["2021-07-19", "2024-07-22"],
+        # the highest raw pass rate is not the largest gap: the headline figure is the raw one, with its own gap
+        "configs": [row(0.20, 0.087), row(0.241, 0.026), row(0.15, 0.01)]}}}
+    return {**document, "synthetic": True} if synthetic else document
+
+
+def test_the_pass_lab_idea_shows_the_best_raw_pass_rate_from_the_results_file(monkeypatch):
+    monkeypatch.setattr(service, "strategies", list)
+    monkeypatch.setattr(service, "results", list)
+    monkeypatch.setattr(service.pass_lab_service, "load_results", lambda: (_pass_lab_document(), "results"))
+    found = {i["id"]: i for i in client.get("/api/eval-lab/ideas").json()}
+    idea = found["session_open"]
+    assert (idea["code"], idea["stage_label"], idea["from_pass_lab"]) == ("E2", "Pass Lab (E2)", True)
+    (row,) = idea["pass_lab"]
+    assert (row["symbol"], row["data_version"], row["n_configs"]) == ("MNQ", 1, 640)
+    assert row["best"]["pass_rate"] == 0.241 and row["best"]["gap"] == 0.026 and row["best"]["gap_ci"]["L60"] == [-0.05, 0.09]
+    assert "best of 640 configs" in row["caveat_short"]
+    assert found["a1"]["pass_lab"] == [] and found["a1"]["from_pass_lab"] is False
+
+
+def test_a_synthetic_fixture_is_never_shown_as_e2(monkeypatch):
+    monkeypatch.setattr(service, "strategies", list)
+    monkeypatch.setattr(service, "results", list)
+    for loaded in ((_pass_lab_document(synthetic=True), "fixture"), (_pass_lab_document(synthetic=True), "results")):
+        monkeypatch.setattr(service.pass_lab_service, "load_results", lambda loaded=loaded: loaded)
+        idea = next(i for i in client.get("/api/eval-lab/ideas").json() if i["id"] == "session_open")
+        assert idea["pass_lab"] == [] and idea["from_pass_lab"] is True
 
 
 def test_preview_refuses_a_spec_the_job_would_refuse():

@@ -91,8 +91,11 @@ export function labGapScale(rows: readonly EvalLabGridRow[]): number {
 }
 
 /** A config in words, "$500 risk · 1R · DLL on · 50% consistency": the UI never shows a config's id. */
-export function describeRow(row: EvalLabGridRow, sizing: EvalLabSizing): string {
-  const size = sizeLabel(sizing, sizeOf(row))
+type ConfigWords = Pick<EvalLabGridRow, 'risk_usd' | 'target_r' | 'max_trades' | 'profit_stop' | 'dll_on' | 'consistency' | 'session_arm'>
+  & { contracts?: number | null }
+
+export function describeRow(row: ConfigWords, sizing: EvalLabSizing): string {
+  const size = sizeLabel(sizing, sizeOf({ risk_usd: row.risk_usd, contracts: row.contracts ?? null }))
   return [
     sizing === 'risk' ? `${size} risk` : size,
     targetLabel(row.target_r),
@@ -279,9 +282,9 @@ export interface FunnelBadge {
   tone: 'active' | 'killed' | 'unlogged'
 }
 
-export function funnelBadge(idea: Pick<EvalLabIdea, 'stage' | 'status'> | null): FunnelBadge {
+export function funnelBadge(idea: Pick<EvalLabIdea, 'stage' | 'status' | 'stage_label'> | null): FunnelBadge {
   if (idea === null || idea.status === 'unlogged') return { text: 'Not logged', tone: 'unlogged' }
-  const stage = idea.stage ? FUNNEL_STAGE_LABEL[idea.stage] : ''
+  const stage = idea.stage_label ?? (idea.stage ? FUNNEL_STAGE_LABEL[idea.stage] : '')
   return idea.status === 'killed' ? { text: `Killed · ${stage}`, tone: 'killed' } : { text: stage, tone: 'active' }
 }
 
@@ -292,13 +295,13 @@ export function ideaFor(ideas: readonly EvalLabIdea[], strategyId: string): Eval
 export type FunnelState = 'passed' | 'current' | 'killed' | 'ahead'
 
 /** The six funnel stages with where this idea is, or where it was stopped. Nothing for an idea that is not logged. */
-export function funnelSteps(idea: Pick<EvalLabIdea, 'stage' | 'status'>): { stage: FunnelStage; label: string; state: FunnelState }[] {
+export function funnelSteps(idea: Pick<EvalLabIdea, 'stage' | 'status' | 'stage_label'>): { stage: FunnelStage; label: string; state: FunnelState }[] {
   if (idea.stage === null) return []
   const stages = Object.keys(FUNNEL_STAGE_LABEL) as FunnelStage[]
   const at = stages.indexOf(idea.stage)
   return stages.map((stage, i) => ({
     stage,
-    label: FUNNEL_STAGE_LABEL[stage],
+    label: i === at && idea.stage_label ? idea.stage_label : FUNNEL_STAGE_LABEL[stage],
     state: i < at ? 'passed' : i > at ? 'ahead' : idea.status === 'killed' ? 'killed' : 'current',
   }))
 }

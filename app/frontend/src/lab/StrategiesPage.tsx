@@ -8,7 +8,7 @@ import Skeleton from '../components/Skeleton'
 import { fmtCi, fmtGap, fmtRate } from '../passlab/views'
 import { useUiStore, type LabTarget } from '../state/uiStore'
 import LabShell from './LabShell'
-import { CaveatBar, FOCUS, MICRO, StatusBadge } from './ui'
+import { CaveatBar, CodeTag, FOCUS, MICRO, StatusBadge } from './ui'
 import { PRIMARY_CI_KEY, describeRow, funnelBadge, funnelSteps, groupIdeas, labGapClass } from './views'
 
 const OPEN = `h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs text-text ring-1 ring-inset ring-border transition-colors duration-150 motion-reduce:transition-none hover:bg-surface-2-hover active:bg-border ${FOCUS}`
@@ -33,6 +33,58 @@ function FunnelTrack({ idea }: { idea: EvalLabIdea }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+/** E2's headline numbers: the highest raw pass rate per instrument, next to random entries at the same sizing. */
+function PassLab({ idea }: { idea: EvalLabIdea }) {
+  const rows = idea.pass_lab ?? []
+  return (
+    <div>
+      {/* One line when every market's caveat reads the same. */}
+      <div className="mb-2 flex flex-col gap-1">
+        {rows.filter((r, i) => rows.findIndex((o) => o.caveat_short === r.caveat_short) === i).map((r) => (
+          <CaveatBar key={r.symbol} inline full={r.caveat} short={r.caveat_short} />
+        ))}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs text-text">
+          <caption className="sr-only">Pass Lab result per market for {idea.name}: the highest raw pass rate against random entries</caption>
+          <thead>
+            <tr className="border-b border-border text-left">
+              <th scope="col" className={HEAD}>Market</th>
+              <th scope="col" className={HEAD}>Best raw pass rate</th>
+              <th scope="col" className={`${HEAD} text-right`}>Pass rate</th>
+              <th scope="col" className={`${HEAD} text-right`}>Random</th>
+              <th scope="col" className={`${HEAD} text-right`}>Gap (95% CI)</th>
+              <th scope="col" className={`${HEAD} text-right`}>Tried</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const ci = r.best.gap_ci[PRIMARY_CI_KEY]
+              return (
+                <tr key={r.symbol}>
+                  <td className={CELL}>
+                    <div className="whitespace-nowrap">{r.symbol} · data v{r.data_version}</div>
+                    <div className="whitespace-nowrap text-[11px] tabular-nums text-text-muted">In-sample {r.first_start} to {r.last_start}</div>
+                  </td>
+                  <td className={CELL}>{describeRow(r.best, 'risk')}</td>
+                  <td className={NUMBER}>{fmtRate(r.best.pass_rate)}</td>
+                  <td className={NUMBER}>{fmtRate(r.best.null_pass_rate)}</td>
+                  <td className={NUMBER}>
+                    <div className={labGapClass(r.best)}>{fmtGap(r.best.gap)}</div>
+                    {ci && <div className="whitespace-nowrap text-[11px] text-text-muted">{fmtCi(ci)}</div>}
+                  </td>
+                  <td className={NUMBER}>{r.n_configs.toLocaleString('en-US')}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {rows[0] && <p className="max-w-[84ch] text-xs leading-[1.4] text-text-muted">{rows[0].headline}</p>}
+    </div>
   )
 }
 
@@ -117,6 +169,7 @@ export function IdeaCard({ idea, strategies, onOpen }: {
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h3 className="text-[16px] font-medium leading-[1.4] text-text">{idea.name}</h3>
+          <CodeTag code={idea.code} />
           <StatusBadge badge={funnelBadge(idea)} />
           {coded?.symbol && <span className="text-xs tabular-nums text-text-muted">{coded.symbol} · data v{coded.data_version}</span>}
         </div>
@@ -135,8 +188,12 @@ export function IdeaCard({ idea, strategies, onOpen }: {
           <p className="text-text">{idea.rules}</p>
           {idea.kill_reason && <p className="mt-2 text-text-muted">Why it was killed: {idea.kill_reason}</p>}
         </div>
+        {(idea.pass_lab?.length ?? 0) > 0 && <PassLab idea={idea} />}
+        {idea.from_pass_lab && !idea.pass_lab?.length && (
+          <p className="text-xs text-text-muted">The E2 results file is not on this server, so its numbers are not shown.</p>
+        )}
         {idea.results.length > 0 && <Results idea={idea} onOpen={onOpen} />}
-        {idea.results.length === 0 && idea.strategies.length > 0 && onOpen && (
+        {idea.results.length === 0 && !idea.from_pass_lab && idea.strategies.length > 0 && onOpen && (
           <p className="text-xs text-text-muted">
             {idea.status === 'killed' ? 'No saved Eval Lab run to show: the reason it was closed is above.' : 'Not run in the Eval Lab yet.'}
           </p>

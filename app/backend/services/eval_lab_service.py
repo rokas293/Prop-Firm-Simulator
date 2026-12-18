@@ -13,6 +13,7 @@ from typing import Literal
 
 import yaml
 
+from app.backend.services import pass_lab_service
 from propbt.config import PROJECT_ROOT
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -61,15 +62,15 @@ def _registry_document() -> dict:
     return yaml.safe_load(IDEAS_PATH.read_text(encoding="utf-8"))
 
 
-def _names(manifests: list[dict]) -> dict[str, str]:
-    """Strategy id -> the name the UI shows: its idea's name, or for an import the uploaded file's name."""
-    names = {sid: idea["name"] for idea in _registry_document()["ideas"] for sid in idea["strategies"]}
+def _names(manifests: list[dict]) -> dict[str, tuple[str, str | None]]:
+    """Strategy id -> (the name the UI shows, its experiment code): the idea's, or for an import the file's name."""
+    names = {sid: (idea["name"], idea.get("code")) for idea in _registry_document()["ideas"] for sid in idea["strategies"]}
     files = Counter(manifest["name"] for manifest in manifests)
     for manifest in manifests:
         label = f"Imported · {manifest['name']}"
-        if files[manifest["name"]] > 1:      # the same file imported twice: tell them apart by when
+        if files[manifest["name"]] > 1:      # the same file name imported twice: tell them apart by when
             label += f" · {manifest['created_utc'][:16].replace('T', ' ')}"
-        names.setdefault(manifest["strategy"], label)
+        names.setdefault(manifest["strategy"], (label, None))
     return names
 
 
@@ -117,8 +118,9 @@ def strategies() -> list[dict]:
     out = []
     for strategy_id in ids:
         strategy = registry.get_strategy(strategy_id)
+        name, code = names.get(strategy.id, (strategy.id, None))
         out.append({
-            "id": strategy.id, "name": names.get(strategy.id, strategy.id), "kind": strategy.kind, "sizing": strategy.sizing,
+            "id": strategy.id, "name": name, "code": code, "kind": strategy.kind, "sizing": strategy.sizing,
             "dimensions": sorted(strategy.dimensions), "params": strategy.params(),
             # an imported trade list exists on one market only; a native strategy runs on any
             "symbol": markets.get(strategy.id, {}).get("symbol"),
@@ -220,8 +222,9 @@ def result_summary(job_id: str) -> dict:
     rows = {row["id"]: row for row in document["configs"]}
     summary = {k: v for k, v in document.items() if k not in ("configs", "start_dates", "top")}
     strategy_id = document["spec"]["strategy"]
-    name = _names(_lab()[3].list_imports()).get(strategy_id, strategy_id)
-    summary.update(strategy_name=name, verdict=_verdict(document), **_caveat(document, name))
+    name, code = _names(_lab()[3].list_imports()).get(strategy_id, (strategy_id, None))
+    label = f"{name} ({code})" if code else name
+    summary.update(strategy_name=name, verdict=_verdict(document), **_caveat(document, label))
     summary["top"] = [{**_grid_row(rows[t["id"]]), "neighbours": t["neighbours"]} for t in document["top"]]
     return summary
 
@@ -319,6 +322,36 @@ def _latest_results(lines: list[dict], strategy_id: str) -> list[dict]:
     return out
 
 
+PASS_LAB_FIELDS = (
+    "risk_usd", "target_r", "max_trades", "profit_stop", "dll_on", "consistency", "session_arm",
+    "pass_rate", "null_pass_rate", "gap", "gap_ci", "evidence",
+)
+
+
+def _pass_lab_figures(data_version: int) -> list[dict]:
+    """E2's headline numbers per instrument: the config with the highest raw pass rate, next to its random entries.
+    Read from the Pass Lab results file, and never from the synthetic fixture that stands in for it."""
+    try:
+        document, source = pass_lab_service.load_results()
+    except (pass_lab_service.ResultsUnavailable, pass_lab_service.ResultsUnreadable):
+        return []
+    if source != "results" or pass_lab_service.is_synthetic(document):
+        return []
+    out = []
+    for symbol, instrument in sorted(document["instruments"].items()):
+        configs = instrument["configs"]
+        best = max(configs.values() if isinstance(configs, dict) else configs, key=lambda row: row["pass_rate"])
+        tried = int(instrument["n_nominal"])
+        short = f"In-sample, best of {_plural(tried, 'config')} tried: optimistic until out-of-sample confirms."
+        out.append({
+            "symbol": symbol, "data_version": data_version, "n_configs": tried,
+            "first_start": instrument["start_dates"][0], "last_start": instrument["start_dates"][-1],
+            "best": {field: best[field] for field in PASS_LAB_FIELDS},
+            "headline": document["headline"], "caveat_short": short, "caveat": f"{document['headline']} {short}",
+        })
+    return out
+
+
 def ideas() -> list[dict]:
     """Every idea in ideas.yaml, then each strategy no idea claims ("unlogged": the funnel says log it first)."""
     document = _registry_document()
@@ -329,6 +362,10 @@ def ideas() -> list[dict]:
         names, lines = {}, []
     claimed = {sid for idea in document["ideas"] for sid in idea["strategies"]}
     entries = [dict(idea, log=idea.get("log")) for idea in document["ideas"]]
+    for entry in entries:
+        source = entry.pop("pass_lab", None)
+        entry["pass_lab"] = _pass_lab_figures(source["data_version"]) if source else []
+        entry["from_pass_lab"] = bool(source)
     entries += [
         {"id": sid, "name": name, "rules": "Imported from a TradingView export. It is not in the funnel log yet: write "
                                          "its rules in EXPERIMENT_LOG.md first.",

@@ -20,7 +20,8 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   and the best-of-N caveat is one line with the full text behind it.
 - **Eval Lab UI, page 2: Strategies** (issue #39): every idea with its funnel stage, rules and kill reason, its latest
   result per market (verdict, best config in words, pass rate next to random entries, gap with CI, best-of-N caveat) and
-  "Open in Eval Lab" on that strategy and market. `GET /api/eval-lab/ideas` results now carry the whole best config, the
+  "Open in Eval Lab" on that strategy and market. The session-open idea shows E2's own figures from the Pass Lab
+  results file (data v1), and experiment codes are small tags beside the names. `GET /api/eval-lab/ideas` results now carry the whole best config, the
   verdict and the caveat.
 - **Python type checking in CI** (issue #23): mypy as a step of the Python job and a stage of the Jenkinsfile, run by
   `scripts/mypy_baseline.py` against `mypy-baseline.txt`. The baseline is the errors that existed when the gate was

@@ -2,7 +2,7 @@
 // strategy are the idea registry's (propbt/config/ideas.yaml).
 import type { EvalLabIdea } from '../api/types'
 import Skeleton from '../components/Skeleton'
-import { Section } from './ui'
+import { CodeTag, Section } from './ui'
 
 const PRODUCES: [string, string][] = [
   ['Verdict', 'Whether any config beats random entries at the same sizing by more than chance would.'],
@@ -13,8 +13,9 @@ const PRODUCES: [string, string][] = [
   ['One attempt, day by day', 'A passed and a failed attempt replayed day by day against the loss limit.'],
 ]
 
-export default function LabEmpty({ strategyName, symbol, dataVersion, idea }: {
+export default function LabEmpty({ strategyName, code, symbol, dataVersion, idea }: {
   strategyName: string
+  code?: string | null
   symbol: string
   dataVersion: number
   /** undefined while the registry loads, null for a strategy no idea claims */
@@ -25,7 +26,7 @@ export default function LabEmpty({ strategyName, symbol, dataVersion, idea }: {
       <div className="max-w-[72ch]">
         <h2 className="text-[20px] font-medium leading-[1.1] text-text">Not evaluated yet</h2>
         <p className="mt-2 text-[13px] leading-[1.4] text-text">
-          {strategyName} has no results on {symbol}, data v{dataVersion}. Set the sizes and targets in the ticket, then press Run evaluation.
+          {strategyName} <CodeTag code={code} /> has no results on {symbol}, data v{dataVersion}. Set the sizes and targets in the ticket, then press Run evaluation.
         </p>
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-2">

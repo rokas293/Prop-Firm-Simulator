@@ -17,7 +17,7 @@ import EvalTicket from './EvalTicket'
 import LabEmpty from './LabEmpty'
 import LabShell from './LabShell'
 import SummaryCards from './SummaryCards'
-import { CaveatBar, FOCUS, Section, Segmented, StatusBadge } from './ui'
+import { CaveatBar, CodeTag, FOCUS, Section, Segmented, StatusBadge } from './ui'
 import {
   defaultTicket, describeRow, funnelBadge, ideaFor, labGapScale, labHeatGrid, latestResult, sliceChoices, sliceOf, specFromTicket,
   ticketFromSpec, ticketProblem, withSlice, PRIMARY_CI_KEY, type Ticket,
@@ -170,6 +170,7 @@ export default function EvalLabPage() {
       <select aria-label="Strategy" value={strategy.id} onChange={(e) => setStrategyId(e.target.value)} className={SELECT}>
         {strategies.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
+      <CodeTag code={strategy.code} />
       <select aria-label="Instrument" value={symbol} onChange={(e) => setSymbol(e.target.value)} className={SELECT}>
         {SYMBOLS.map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
@@ -198,7 +199,7 @@ export default function EvalLabPage() {
       <CaveatBar short={caveat.short} full={caveat.full} />
       <div className="flex flex-col gap-6 p-6">
         {/* "Not evaluated yet" is said only once the list of results has arrived. */}
-        {!viewId && resultLines.data && <LabEmpty strategyName={strategy.name} symbol={symbol} dataVersion={dataVersion} idea={emptyIdea} />}
+        {!viewId && resultLines.data && <LabEmpty strategyName={strategy.name} code={strategy.code} symbol={symbol} dataVersion={dataVersion} idea={emptyIdea} />}
         {!viewId && resultLines.isError && <EmptyState title="The list of results could not be read" hint={words(resultLines.error) ?? undefined} />}
         {((!viewId && resultLines.isLoading) || (viewId && result.isLoading)) && <ResultSkeleton />}
         {viewId && result.isError && <EmptyState title="These results could not be read" hint={words(result.error) ?? undefined} />}

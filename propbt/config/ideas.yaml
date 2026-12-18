@@ -2,8 +2,10 @@
 # BEFORE an idea is tested, including the ones that die. The Strategies page reads it; every number it shows next to an
 # idea comes from that idea's Eval Lab results, not from here. Only the words are here: rules, stage, kill reason.
 #
-# name: what the UI shows for the idea and its strategy, so no internal ids or experiment codes in it (the same goes for
-#   rules and kill_reason, which are shown too).
+# name: what the UI shows for the idea and its strategy, so no internal ids in it (the same goes for rules and
+#   kill_reason, which are shown too). code: the experiment code (A1, E2), shown as a small tag beside the name.
+# stage_label: replaces the stage's usual name, for an idea judged by the Pass Lab, the Eval Lab's predecessor.
+# pass_lab: the idea's numbers are in the E2 Pass Lab results file (reports/E2/results), run on this data version.
 # stage: where the idea is, or, for a killed idea, where it was killed.
 #   written | pine_screen | eval_lab | fresh_data | paper | eval_gate
 # status: active | killed
@@ -11,19 +13,24 @@
 ideas:
   - id: session_open
     name: Session-open · three legs and news
+    code: E2
     rules: >-
       Three legs at each session open (Asia, London, New York) and at scheduled high-impact news: one continuation
       trade in the open's spike direction, then up to three mean-reversion trades back toward fair value.
       Static stop and target in points.
     stage: eval_lab
+    stage_label: Pass Lab (E2)
     status: killed
     kill_reason: >-
       Closed 2026-11-30: no in-sample evidence of beating random entries at any tested sizing. Every gap's
-      confidence interval includes zero (best raw pass rate about 24% against about 22% for random entries).
+      confidence interval includes zero.
+    pass_lab:
+      data_version: 1
     strategies: [session_open]
     log: EXPERIMENT_LOG.md
   - id: a1
-    name: A1 · NY opening-range breakout
+    name: NY opening-range breakout
+    code: A1
     rules: >-
       Range is the high and low of 09:30 to 09:45 ET. One stop-entry breakout a day, 09:45 to 11:30 ET, stop at the
       opposite edge, target a multiple of the range, flat by 15:55 ET.

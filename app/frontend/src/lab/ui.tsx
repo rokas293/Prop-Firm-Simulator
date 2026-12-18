@@ -122,6 +122,12 @@ export function StatCard({ label, value, note, tone }: { label: string; value: s
   )
 }
 
+/** An experiment code (A1, E2): a small muted tag beside the display name, never in place of it. */
+export function CodeTag({ code }: { code: string | null | undefined }) {
+  if (!code) return null
+  return <span className="inline-flex h-4 shrink-0 items-center rounded px-1 align-middle text-[11px] tabular-nums text-text-muted ring-1 ring-inset ring-border">{code}</span>
+}
+
 export function StatusBadge({ badge, title }: { badge: FunnelBadge; title?: string }) {
   const tone = {
     active: 'bg-accent/15 text-accent-fg',

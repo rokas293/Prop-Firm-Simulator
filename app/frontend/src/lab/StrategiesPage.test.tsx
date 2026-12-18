@@ -31,7 +31,7 @@ const RESULT: EvalLabIdeaResult = {
   },
 }
 const IDEA: EvalLabIdea = {
-  id: 'a1', name: 'A1 · NY opening-range breakout', rules: 'One breakout a day.', stage: 'pine_screen', status: 'killed',
+  id: 'a1', name: 'NY opening-range breakout', code: 'A1', rules: 'One breakout a day.', stage: 'pine_screen', status: 'killed',
   kill_reason: 'Profit factor too low.', strategies: ['a1'], log: null, results: [RESULT],
 }
 const A1: EvalLabStrategy = { id: 'a1', name: IDEA.name, kind: 'native', sizing: 'risk', dimensions: ['target_r'], params: {} }
@@ -72,6 +72,35 @@ describe('IdeaCard', () => {
   it('offers nothing to open for an idea that is not coded yet', () => {
     render({ ...IDEA, stage: 'written', status: 'active', kill_reason: null, strategies: [], results: [] })
     expect(open()).toHaveLength(0)
+  })
+})
+
+describe('a Pass Lab idea', () => {
+  const e2: EvalLabIdea = {
+    ...IDEA, id: 'session_open', name: 'Session-open', code: 'E2', stage: 'eval_lab', stage_label: 'Pass Lab (E2)', results: [],
+    from_pass_lab: true, strategies: ['a1'],
+    pass_lab: [{
+      symbol: 'MNQ', data_version: 1, n_configs: 640, first_start: '2021-07-19', last_start: '2024-07-22',
+      best: { risk_usd: 500, target_r: 3, max_trades: 1, profit_stop: null, dll_on: true, consistency: 0.5, session_arm: 'first_signal',
+        pass_rate: 0.241, null_pass_rate: 0.215, gap: 0.026, gap_ci: { L60: [-0.055, 0.093] }, evidence: false },
+      headline: 'No in-sample evidence.', caveat_short: 'Best of 640.', caveat: 'Full.',
+    }],
+  }
+
+  it('is killed at the Pass Lab and shows E2 numbers beside random entries, tagged with the data version', () => {
+    render(e2)
+    for (const words of ['Killed · Pass Lab (E2)', 'E2', 'MNQ · data v1', '24.1%', '21.5%', '+2.6 pts', '−5.5 to +9.3 pts', 'Best of 640.',
+      '$500 risk · 3R · 1 trade a day · First signal · DLL on · 50% consistency']) {
+      expect(host.textContent).toContain(words)
+    }
+    expect(host.textContent).not.toContain('No saved Eval Lab run')
+    expect(host.innerHTML).not.toContain('positive')
+  })
+
+  it('says so when the results file is not there, and shows no numbers', () => {
+    render({ ...e2, pass_lab: [] })
+    expect(host.textContent).toContain('The E2 results file is not on this server')
+    expect(host.querySelector('table')).toBeNull()
   })
 })
 
