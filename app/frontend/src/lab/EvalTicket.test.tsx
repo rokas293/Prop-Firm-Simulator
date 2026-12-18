@@ -8,7 +8,7 @@ import { defaultTicket } from './views'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const A1: EvalLabStrategy = { id: 'a1', kind: 'native', sizing: 'risk', dimensions: ['target_r'], params: {} }
+const A1: EvalLabStrategy = { id: 'a1', name: 'A1 · NY opening-range breakout', kind: 'native', sizing: 'risk', dimensions: ['target_r'], params: {} }
 const PREVIEW: EvalLabPreview = { job_id: 'j', n_configs: 18, cached: false, status: null, needs_parity: false, reason: null, parity_command: null, spec: {} }
 
 let host: HTMLDivElement
@@ -38,6 +38,24 @@ const runButton = () => [...host.querySelectorAll('button')].find((b) => /Run ev
 const pill = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === text)!
 
 describe('EvalTicket', () => {
+  it('names the strategy, never its id', () => {
+    render()
+    expect(host.textContent).toContain('A1 · NY opening-range breakout on the Topstep $50K Combine')
+  })
+
+  it('fills a selected pill and leaves the others quiet', () => {
+    render()
+    expect(pill('$250').className).toContain('bg-[var(--lab-run)]')
+    expect(pill('$100').className).not.toMatch(/(^| )bg-/)
+  })
+
+  it('keeps the disabled Run button readable and points it at the reason', () => {
+    render({ preview: { ...PREVIEW, needs_parity: true, reason: 'Parity comes first.' } })
+    const button = runButton()
+    expect(button.className).not.toContain('opacity')
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toContain('Parity comes first.')
+  })
+
   it('shows only the pills the strategy has, with the config count from the API', () => {
     render()
     expect(host.textContent).toContain('Risk per trade')

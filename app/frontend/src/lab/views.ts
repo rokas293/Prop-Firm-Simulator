@@ -5,7 +5,7 @@ import type {
   EvalLabGridRow, EvalLabIdea, EvalLabJob, EvalLabPreview, EvalLabResultLine, EvalLabSizing, EvalLabSpec,
   EvalLabStrategy, FunnelStage,
 } from '../api/types'
-import { fmtRisk, gapTextClass } from '../passlab/views'
+import { armLabel, fmtRisk, gapTextClass } from '../passlab/views'
 
 /** The key of the primary block bootstrap in every `gap_ci` (the block length asked for, not the one used). */
 export const PRIMARY_CI_KEY = 'L60'
@@ -90,11 +90,18 @@ export function labGapScale(rows: readonly EvalLabGridRow[]): number {
   return rows.reduce((largest, r) => Math.max(largest, Math.abs(r.gap)), 0)
 }
 
+/** A config in words, "$500 risk · 1R · DLL on · 50% consistency": the UI never shows a config's id. */
 export function describeRow(row: EvalLabGridRow, sizing: EvalLabSizing): string {
+  const size = sizeLabel(sizing, sizeOf(row))
   return [
-    sizeLabel(sizing, sizeOf(row)), targetLabel(row.target_r), row.dll_on ? 'DLL on' : 'DLL off',
+    sizing === 'risk' ? `${size} risk` : size,
+    targetLabel(row.target_r),
+    row.max_trades === null ? null : `${row.max_trades} ${row.max_trades === 1 ? 'trade' : 'trades'} a day`,
+    row.session_arm === null ? null : armLabel(row.session_arm),
+    row.profit_stop === null ? null : `${fmtRisk(row.profit_stop)} profit stop`,
+    row.dll_on ? 'DLL on' : 'DLL off',
     `${Math.round(row.consistency * 100)}% consistency`,
-  ].join(' · ')
+  ].filter((part) => part !== null).join(' · ')
 }
 
 /** A gap is coloured only where the server's evidence rule is met. A number the rule calls noise stays in the text
@@ -191,6 +198,7 @@ export function specFromTicket(strategy: EvalLabStrategy, symbol: string, dataVe
 /** Why the ticket cannot be sent yet, in words, before the server is asked. */
 export function ticketProblem(strategy: EvalLabStrategy, ticket: Ticket): string | null {
   if (ticket.sizes.length === 0) return strategy.sizing === 'risk' ? 'Pick at least one risk per trade.' : 'Pick at least one contract count.'
+  if (strategy.sizing === 'contracts' && !ticket.sizes.every(Number.isInteger)) return 'Contracts are whole numbers.'
   if (strategy.dimensions.includes('target_r') && ticket.targets.length === 0) return 'Pick at least one target.'
   if (ticket.dllOn.length === 0) return 'Pick DLL on, off or both.'
   if (ticket.consistency.length === 0) return 'Pick a consistency rule.'

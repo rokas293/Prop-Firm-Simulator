@@ -1,6 +1,6 @@
 // The "eval ticket": the sweep to run, laid out like an order ticket. It sends the API a spec and shows the API's
 // answers (the config count, the reason it cannot run yet, the job's progress). It decides nothing itself.
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { EvalLabJob, EvalLabPreview, EvalLabStrategy } from '../api/types'
 import { fmtRisk } from '../passlab/views'
 import { FOCUS, MICRO, Pill, PillGroup } from './ui'
@@ -8,7 +8,7 @@ import {
   MIN_SEEDS, PRESETS, jobView, pillValues, previewLine, sizeAxisName, sizeLabel, targetLabel, ticketProblem, toggled, type Ticket,
 } from './views'
 
-const NUMBER_INPUT = `h-8 w-full rounded-full bg-surface-2 px-3 text-xs tabular-nums text-text ${FOCUS}`
+const NUMBER_INPUT = `h-8 w-full rounded-full bg-surface-2 px-3 text-xs tabular-nums text-text hover:bg-surface-2-hover ${FOCUS}`
 
 function NumberField({ label, value, min, onChange }: { label: string; value: number; min: number; onChange: (value: number) => void }) {
   return (
@@ -45,6 +45,7 @@ export default function EvalTicket({
   const running = view?.active ?? false
   const blocked = problem ?? previewError ?? preview?.reason ?? null
   const disabled = running || starting || problem !== null || previewError !== null || !preview || preview.needs_parity
+  const reasonId = useId()
   const [copied, setCopied] = useState(false)
   const set = (change: Partial<Ticket>) => onChange({ ...ticket, ...change })
 
@@ -59,7 +60,7 @@ export default function EvalTicket({
         <h2 className="text-[13px] font-medium text-text">Evaluation ticket</h2>
         <span className="text-xs tabular-nums text-text-muted">{symbol} · data v{dataVersion}</span>
       </div>
-      <p className="mt-1 text-xs text-text-muted">{strategy.id} on the Topstep $50K Combine, in-sample.</p>
+      <p className="mt-1 text-xs text-text-muted">{strategy.name} on the Topstep $50K Combine, in-sample.</p>
 
       <div className="mt-4 flex flex-col gap-4">
         <PillGroup
@@ -125,26 +126,31 @@ export default function EvalTicket({
         </div>
       </div>
 
-      <div className="mt-4 min-h-[32px] text-xs leading-[1.4]" aria-live="polite">
-        {blocked ? <p className="text-warning">{blocked}</p> : <p className="text-text-muted">{previewLine(preview)}</p>}
-        {preview?.needs_parity && preview.parity_command && (
-          <div className="mt-2 text-text-muted">
-            <p>Save this spec as <span className="tabular-nums text-text">spec.json</span>, then run:</p>
-            <code className="mt-1 block rounded bg-surface-2 px-2 py-1 text-[11px] text-text">{preview.parity_command}</code>
-            <button type="button" onClick={copySpec} className={`mt-2 h-6 min-w-6 rounded-full px-2 text-xs text-accent-fg hover:underline ${FOCUS}`}>
-              {copied ? 'Copied the spec' : 'Copy the spec'}
-            </button>
-          </div>
-        )}
+      {/* How to clear a parity block: above the pinned footer, so the reason stays right beside the button. */}
+      {preview?.needs_parity && preview.parity_command && (
+        <div className="mt-4 text-xs leading-[1.4] text-text-muted">
+          <p>Before this can run, save the spec as <span className="tabular-nums text-text">spec.json</span>, then run:</p>
+          <code className="mt-1 block rounded bg-surface-2 px-2 py-1 text-[11px] text-text">{preview.parity_command}</code>
+          <button type="button" onClick={copySpec} className={`mt-2 h-6 min-w-6 rounded-full px-2 text-xs text-accent-fg hover:underline ${FOCUS}`}>
+            {copied ? 'Copied the spec' : 'Copy the spec'}
+          </button>
+        </div>
+      )}
+
+      {/* The reason travels with the button: both stay pinned to the bottom of the ticket. */}
+      <div className="sticky bottom-0 -mx-4 mt-4 bg-surface px-4 pb-4 pt-3">
+      <div id={reasonId} className="mb-3 text-xs leading-[1.4]" aria-live="polite">
+        {blocked
+          ? <p className="text-warning">{blocked}</p>
+          : <p className="text-text-muted">{preview ? previewLine(preview) : 'Checking what this would run…'}</p>}
         {startError && <p className="mt-1 text-warning">{startError}</p>}
       </div>
-
-      <div className="sticky bottom-0 -mx-4 bg-surface px-4 pb-4 pt-3">
       <button
         type="button"
         onClick={onRun}
         disabled={disabled}
-        className={`h-10 w-full rounded-full bg-[var(--lab-run)] text-[13px] font-medium text-white transition-[filter,opacity] duration-150 motion-reduce:transition-none hover:brightness-110 active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 ${FOCUS}`}
+        aria-describedby={reasonId}
+        className={`h-10 w-full rounded-full bg-[var(--lab-run)] text-[13px] font-medium text-white transition-[filter] duration-150 motion-reduce:transition-none hover:brightness-110 active:brightness-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-text-muted disabled:ring-1 disabled:ring-inset disabled:ring-border disabled:hover:brightness-100 ${FOCUS}`}
       >
         {running ? 'Running…' : starting ? 'Starting…' : 'Run evaluation'}
       </button>

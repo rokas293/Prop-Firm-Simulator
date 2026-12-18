@@ -27,6 +27,42 @@ def test_the_registry_follows_the_funnel_rules():
         assert bool(idea["kill_reason"]) == (idea["status"] == "killed"), idea["id"]
 
 
+def test_strategies_are_named_for_people_not_by_id():
+    manifests = [
+        {"strategy": "import_one", "name": "list.csv", "created_utc": "2026-12-17T01:45:02+00:00"},
+        {"strategy": "import_two", "name": "list.csv", "created_utc": "2026-12-17T13:15:27+00:00"},
+        {"strategy": "import_three", "name": "other.xlsx", "created_utc": "2026-12-17T13:20:00+00:00"},
+    ]
+    names = service._names(manifests)
+    assert names["a1"] == "A1 · NY opening-range breakout"
+    assert names["import_three"] == "Imported · other.xlsx"
+    assert names["import_one"] == "Imported · list.csv · 2026-12-17 01:45"
+    assert names["import_two"] == "Imported · list.csv · 2026-12-17 13:15"
+
+
+def _document(evidence_ids: list[str], n_distinct: int = 16) -> dict:
+    return {"evidence_ids": evidence_ids, "n_distinct": n_distinct, "n_nominal": 18,
+            "register": {"configs_evaluated": 98, "distinct_outcomes": 60, "jobs": 2, "benchmark": [0.01, 0.201]}}
+
+
+def test_the_verdict_follows_the_evidence_rule_and_names_no_config():
+    none = service._verdict(_document([]))
+    assert (none["edge"], none["title"]) == (False, "No edge detected")
+    assert "None of the 16 distinct configs" in none["detail"] and "does not prove" in none["detail"]
+    one = service._verdict(_document(["r500_t1_dllon_c50"]))
+    assert (one["edge"], one["title"]) == (True, "Edge detected")
+    assert one["detail"].startswith("1 of 16 distinct configs beats") and "r500" not in one["detail"]
+    for verdict in (none, one):
+        assert verdict["detail"].count(". ") == 0 and verdict["detail"].endswith(".")     # one sentence
+
+
+def test_the_caveat_is_one_line_with_the_full_sentences_behind_it():
+    words = service._caveat(_document([]), "A1 · NY opening-range breakout")
+    assert words["caveat_short"] == "In-sample, best of 98 configs tried: optimistic until out-of-sample confirms."
+    assert "evaluated for A1 · NY opening-range breakout across 2 runs" in words["caveat"]
+    assert "gap of +20.1 points" in words["caveat"] and "job" not in words["caveat"]
+
+
 def _line(job: str, strategy: str, symbol: str, created: str, data_version: int = 2) -> dict:
     return {"job": job, "headline": "h", "caveat": "c", "created_utc": created,
             "spec": {"strategy": strategy, "symbol": symbol, "data_version": data_version}}
@@ -44,7 +80,10 @@ def _summary(job: str) -> dict:
 
 
 def test_ideas_carry_the_latest_result_per_symbol_and_list_unlogged_strategies(monkeypatch):
-    monkeypatch.setattr(service, "strategies", lambda: [{"id": "a1"}, {"id": "session_open"}, {"id": "import_abc"}])
+    monkeypatch.setattr(service, "strategies", lambda: [
+        {"id": "a1", "name": "A1"}, {"id": "session_open", "name": "Session"},
+        {"id": "import_abc", "name": "Imported · list.csv"},
+    ])
     monkeypatch.setattr(service, "results", lambda: [
         _line("j_old", "a1", "MNQ", "2026-12-01T00:00:00+00:00"),
         _line("j_new", "a1", "MNQ", "2026-12-14T00:00:00+00:00"),
@@ -60,6 +99,7 @@ def test_ideas_carry_the_latest_result_per_symbol_and_list_unlogged_strategies(m
     assert found["vwap_mean_reversion"]["status"] == "active"
     assert found["import_abc"]["status"] == "unlogged" and found["import_abc"]["stage"] is None
     assert "log" in found["import_abc"]["rules"].lower()
+    assert found["import_abc"]["name"] == "Imported · list.csv"
 
 
 def test_ideas_are_served_without_the_research_extra(monkeypatch):

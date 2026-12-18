@@ -1536,6 +1536,7 @@ class PassLabSampleJob(BaseModel):
 
 class EvalLabStrategy(BaseModel):
     id: str
+    name: str                          # what the UI shows instead of the id
     kind: Literal["native", "trades"]
     sizing: Literal["risk", "contracts"]
     dimensions: List[str]
@@ -1665,9 +1666,18 @@ class EvalLabRegister(BaseModel):
     benchmark: Optional[List[float]] = None
 
 
+class EvalLabVerdict(BaseModel):
+    edge: bool                         # at least one config meets the evidence rule
+    title: str
+    detail: str
+
+
 class EvalLabResult(BaseModel):
-    # The caveat travels with every table, so none can be drawn without it.
+    # The caveat travels with every table, so none can be drawn without it: one line, and the full sentences.
     caveat: str
+    caveat_short: str
+    strategy_name: str
+    verdict: EvalLabVerdict
     headline: str
     meta: Dict[str, Any]
     spec: Dict[str, Any]

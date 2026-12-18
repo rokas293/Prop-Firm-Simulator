@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import Literal
 
@@ -54,14 +55,69 @@ def _lab():
     return job, parity, strategies, trades, GridSpec
 
 
+# ---- names and sentences: the UI shows these, never an internal id ------------------------------------------------
+
+def _registry_document() -> dict:
+    return yaml.safe_load(IDEAS_PATH.read_text(encoding="utf-8"))
+
+
+def _names(manifests: list[dict]) -> dict[str, str]:
+    """Strategy id -> the name the UI shows: its idea's name, or for an import the uploaded file's name."""
+    names = {sid: idea["name"] for idea in _registry_document()["ideas"] for sid in idea["strategies"]}
+    files = Counter(manifest["name"] for manifest in manifests)
+    for manifest in manifests:
+        label = f"Imported · {manifest['name']}"
+        if files[manifest["name"]] > 1:      # the same file imported twice: tell them apart by when
+            label += f" · {manifest['created_utc'][:16].replace('T', ' ')}"
+        names.setdefault(manifest["strategy"], label)
+    return names
+
+
+def _verdict(document: dict) -> dict:
+    """The evidence rule's answer for this job, as a title and one sentence."""
+    found, tested = len(document["evidence_ids"]), document["n_distinct"]
+    noun = "configs" if tested == document["n_nominal"] else "distinct configs"
+    if found:
+        verb = "beats" if found == 1 else "beat"
+        return {"edge": True, "title": "Edge detected", "detail": (
+            f"{found} of {tested} {noun} {verb} random entries at the same sizing by more than chance would, "
+            f"in-sample only, so out-of-sample data still has to confirm it.")}
+    return {"edge": False, "title": "No edge detected", "detail": (
+        f"None of the {tested} {noun} tested beat random entries at the same sizing by more than chance would, "
+        f"which does not prove there is no edge.")}
+
+
+def _plural(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def _caveat(document: dict, name: str) -> dict:
+    """The best-of-N caveat twice: one line that is always on screen, and the full sentences behind it."""
+    seen = document["register"]
+    full = (
+        f"Best of {_plural(seen['configs_evaluated'], 'config')} "
+        f"({_plural(seen['distinct_outcomes'], 'distinct outcome')}) evaluated for {name} across "
+        f"{_plural(seen['jobs'], 'run')}; this run: {_plural(document['n_nominal'], 'config')}, "
+        f"{document['n_distinct']} distinct. In-sample: optimistic until out-of-sample confirms."
+    )
+    if seen.get("benchmark"):
+        full += (f" The best of {len(seen['benchmark'])} random-entry seeds over the same configs reached a gap of "
+                 f"{max(seen['benchmark']) * 100:+.1f} points.")
+    short = (f"In-sample, best of {_plural(seen['configs_evaluated'], 'config')} tried: optimistic until "
+             f"out-of-sample confirms.")
+    return {"caveat": full, "caveat_short": short}
+
+
 def strategies() -> list[dict]:
     _, _, registry, trades, _ = _lab()
-    ids = [*registry.NATIVE, *(manifest["strategy"] for manifest in trades.list_imports())]
+    manifests = trades.list_imports()
+    names = _names(manifests)
+    ids = [*registry.NATIVE, *(manifest["strategy"] for manifest in manifests)]
     out = []
     for strategy_id in ids:
         strategy = registry.get_strategy(strategy_id)
         out.append({
-            "id": strategy.id, "kind": strategy.kind, "sizing": strategy.sizing,
+            "id": strategy.id, "name": names.get(strategy.id, strategy.id), "kind": strategy.kind, "sizing": strategy.sizing,
             "dimensions": sorted(strategy.dimensions), "params": strategy.params(),
         })
     return out
@@ -159,6 +215,9 @@ def result_summary(job_id: str) -> dict:
     document = _document(job_id)
     rows = {row["id"]: row for row in document["configs"]}
     summary = {k: v for k, v in document.items() if k not in ("configs", "start_dates", "top")}
+    strategy_id = document["spec"]["strategy"]
+    name = _names(_lab()[3].list_imports()).get(strategy_id, strategy_id)
+    summary.update(strategy_name=name, verdict=_verdict(document), **_caveat(document, name))
     summary["top"] = [{**_grid_row(rows[t["id"]]), "neighbours": t["neighbours"]} for t in document["top"]]
     return summary
 
@@ -259,19 +318,19 @@ def _latest_results(lines: list[dict], strategy_id: str) -> list[dict]:
 
 def ideas() -> list[dict]:
     """Every idea in ideas.yaml, then each strategy no idea claims ("unlogged": the funnel says log it first)."""
-    document = yaml.safe_load(IDEAS_PATH.read_text(encoding="utf-8"))
+    document = _registry_document()
     try:
-        known = [s["id"] for s in strategies()]
+        names = {s["id"]: s["name"] for s in strategies()}
         lines = results()
     except Unavailable:
-        known, lines = [], []
+        names, lines = {}, []
     claimed = {sid for idea in document["ideas"] for sid in idea["strategies"]}
     entries = [dict(idea, log=idea.get("log")) for idea in document["ideas"]]
     entries += [
-        {"id": sid, "name": sid, "rules": "Imported from a TradingView export. It is not in the funnel log yet: write "
+        {"id": sid, "name": name, "rules": "Imported from a TradingView export. It is not in the funnel log yet: write "
                                          "its rules in EXPERIMENT_LOG.md first.",
          "stage": None, "status": "unlogged", "kill_reason": None, "strategies": [sid], "log": None}
-        for sid in known if sid not in claimed
+        for sid, name in names.items() if sid not in claimed
     ]
     for entry in entries:
         entry["results"] = [r for sid in entry["strategies"] for r in _latest_results(lines, sid)]

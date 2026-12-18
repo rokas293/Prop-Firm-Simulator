@@ -11,21 +11,28 @@ import type { EvalLabGridRow, EvalLabSpec } from '../api/types'
 import EmptyState from '../components/EmptyState'
 import Skeleton from '../components/Skeleton'
 import { AccountsCurve, DaysToPass } from '../passlab/charts'
-import { fmtCi, fmtDays, fmtGap, fmtRate } from '../passlab/views'
 import { useUiStore } from '../state/uiStore'
 import { LabHeatLegend, LabHeatmap, SampleAttemptChart } from './charts'
 import EvalTicket from './EvalTicket'
+import LabEmpty from './LabEmpty'
 import LabShell from './LabShell'
-import { CaveatBar, FOCUS, Section, Segmented, StatCard, StatusBadge } from './ui'
+import SummaryCards from './SummaryCards'
+import { CaveatBar, FOCUS, Section, Segmented, StatusBadge } from './ui'
 import {
-  defaultTicket, funnelBadge, ideaFor, labGapClass, labGapScale, labHeatGrid, latestResult, sizeLabel, sizeOf, sliceChoices, sliceOf, specFromTicket,
+  defaultTicket, describeRow, funnelBadge, ideaFor, labGapScale, labHeatGrid, latestResult, sliceChoices, sliceOf, specFromTicket,
   ticketFromSpec, ticketProblem, withSlice, PRIMARY_CI_KEY, type Ticket,
 } from './views'
 
 const SYMBOLS = ['MNQ', 'MES']
 const DATA_VERSIONS = [2, 1]
-const NO_RESULT_CAVEAT =
-  'In-sample only: a result here is optimistic until out-of-sample confirms. Every config you run counts toward a best-of-N, and the caveat with its numbers appears with the first result.'
+const RANDOM_WORDS = {
+  mean: 'Random entries', meanPerSeed: 'Random entries, mean per seed', perSeed: 'Random entries, per seed',
+  column: 'Random', independent: 'Random, independent',
+}
+const NO_RESULT_CAVEAT = {
+  short: 'In-sample only: a result here is optimistic until out-of-sample confirms.',
+  full: 'In-sample only: a result here is optimistic until out-of-sample confirms. Every config you run counts toward a best-of-N, and the caveat with its numbers appears with the first result.',
+}
 const SELECT = `h-8 rounded-full bg-surface-2 px-3 text-xs text-text hover:bg-surface-2-hover ${FOCUS}`
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -39,6 +46,17 @@ function useDebounced<T>(value: T, ms: number): T {
 
 const words = (error: unknown): string | null =>
   error === null || error === undefined ? null : error instanceof LabApiError ? error.message : error instanceof Error ? error.message : String(error)
+
+/** The result's shape while it loads: the verdict, the four cards, the heat grid. */
+function ResultSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" data-testid="result-skeleton">
+      <Skeleton className="h-16 max-w-[72ch]" />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>
+      <Skeleton className="h-72" />
+    </div>
+  )
+}
 
 export default function EvalLabPage() {
   const queryClient = useQueryClient()
@@ -139,17 +157,17 @@ export default function EvalLabPage() {
   }
 
   const idea = ideas.data ? ideaFor(ideas.data, strategy.id) : null
+  const emptyIdea = ideas.isLoading ? undefined : idea
   const meta = result.data?.meta
-  const primaryKey = PRIMARY_CI_KEY
   const choices = sliceChoices(rows)
   const grid2d = selected ? labHeatGrid(rows, sliceOf(selected)) : null
-  const caveat = result.data?.caveat ?? NO_RESULT_CAVEAT
+  const caveat = result.data ? { short: result.data.caveat_short, full: result.data.caveat } : NO_RESULT_CAVEAT
   const d = detail.data
 
   const statusStrip = (
     <>
       <select aria-label="Strategy" value={strategy.id} onChange={(e) => setStrategyId(e.target.value)} className={SELECT}>
-        {strategies.data?.map((s) => <option key={s.id} value={s.id}>{s.id}</option>)}
+        {strategies.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
       <select aria-label="Instrument" value={symbol} onChange={(e) => setSymbol(e.target.value)} className={SELECT}>
         {SYMBOLS.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -176,19 +194,18 @@ export default function EvalLabPage() {
 
   return (
     <LabShell page="eval" title="Eval Lab" status={statusStrip} ticket={ticketPanel}>
-      <CaveatBar text={caveat} />
+      <CaveatBar short={caveat.short} full={caveat.full} />
       <div className="flex flex-col gap-6 p-6">
-        {!viewId && (
-          <EmptyState
-            title={`No results yet for ${strategy.id} on ${symbol}, data v${dataVersion}`}
-            hint="Choose the sizes and targets in the ticket and press Run evaluation. Each config is simulated under the Topstep rules and set against random entries at the same sizing."
-          />
-        )}
+        {/* "Not evaluated yet" is said only once the list of results has arrived. */}
+        {!viewId && resultLines.data && <LabEmpty strategyName={strategy.name} symbol={symbol} dataVersion={dataVersion} idea={emptyIdea} />}
+        {!viewId && resultLines.isError && <EmptyState title="The list of results could not be read" hint={words(resultLines.error) ?? undefined} />}
+        {((!viewId && resultLines.isLoading) || (viewId && result.isLoading)) && <ResultSkeleton />}
         {viewId && result.isError && <EmptyState title="These results could not be read" hint={words(result.error) ?? undefined} />}
         {viewId && result.data && (
           <>
-            <div className="max-w-[72ch]">
-              <p className="text-[13px] leading-[1.4] text-text" data-testid="headline">{result.data.headline}</p>
+            <div className="max-w-[72ch]" data-testid="headline">
+              <h2 className="text-[20px] font-medium leading-[1.1] text-text">{result.data.verdict.title}</h2>
+              <p className="mt-2 text-[13px] leading-[1.4] text-text">{result.data.verdict.detail}</p>
               {resultLines.data?.find((l) => l.job === viewId)?.current === false && (
                 <p className="mt-2 text-xs leading-[1.4] text-[var(--color-warning-fg)]" data-testid="older-code">
                   These numbers were produced by an earlier version of the simulator code. Run evaluation plays the same spec again on the current code.
@@ -196,28 +213,14 @@ export default function EvalLabPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4 xl:grid-cols-4" aria-busy={detail.isLoading}>
-              <StatCard
-                label="Pass rate" value={d ? fmtRate(d.pass_rate) : null}
-                note={d && `95% CI ${fmtRate(d.pass_rate_ci[0])} to ${fmtRate(d.pass_rate_ci[1])}`}
-              />
-              <StatCard
-                label="Random entries" value={d ? fmtRate(d.null_pass_rate) : null}
-                note={d && `${result.data.spec.seeds ?? ''} seeds, ${fmtRate(d.null_seed_range[0])} to ${fmtRate(d.null_seed_range[1])}`}
-              />
-              <StatCard
-                label="Gap to random" value={d ? fmtGap(d.gap) : null} tone={d ? labGapClass(d) : undefined}
-                note={d && `95% CI ${fmtCi(d.gap_ci[primaryKey] ?? d.gap_ci.L60)} · ${d.evidence ? 'meets' : 'does not meet'} the evidence rule`}
-              />
-              <StatCard
-                label="Days to pass" value={d ? fmtDays(d.to_pass.median_days) : null}
-                note={d && `median · 90th percentile ${fmtDays(d.to_pass.p90_days)} · random ${fmtDays(d.null_to_pass.median_days)}`}
-              />
+            <div>
+              {selected && <p className="mb-2 text-xs text-text-muted" data-testid="cards-config">{describeRow(selected, strategy.sizing)}</p>}
+              <SummaryCards detail={d} seeds={result.data.spec.seeds} loading={detail.isLoading} />
             </div>
 
             <Section
               title="Gap to random entries"
-              note={selected ? `Selected: ${sizeLabel(strategy.sizing, sizeOf(selected))}, ${selected.target_r === null ? 'no target' : `${selected.target_r}R target`}. Click a cell to look at that config.` : undefined}
+              note="The outlined cell is the config the cards describe. Click a cell to look at another."
               actions={
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {choices.dll_on.length > 1 && selected && (
@@ -230,7 +233,7 @@ export default function EvalLabPage() {
                   {choices.consistency.length > 1 && selected && (
                     <Segmented
                       label="Consistency rule" value={selected.consistency}
-                      options={choices.consistency.map((v) => ({ value: v, label: `${Math.round(v * 100)}%` }))}
+                      options={choices.consistency.map((v) => ({ value: v, label: `${Math.round(v * 100)}% consistency` }))}
                       onChange={(v) => { const next = withSlice(rows, selected, { consistency: v }); if (next) setPicked({ job: viewId, id: next.id }) }}
                     />
                   )}
@@ -240,7 +243,7 @@ export default function EvalLabPage() {
               {grid2d && selected ? (
                 <>
                   <LabHeatmap
-                    grid={grid2d} sizing={strategy.sizing} scale={labGapScale(rows)} ciKey={primaryKey}
+                    grid={grid2d} sizing={strategy.sizing} scale={labGapScale(rows)} ciKey={PRIMARY_CI_KEY}
                     selectedId={selected.id} onSelect={(r) => setPicked({ job: viewId, id: r.id })}
                   />
                   <div className="mt-3"><LabHeatLegend scale={labGapScale(rows)} /></div>
@@ -250,10 +253,10 @@ export default function EvalLabPage() {
 
             <div className="grid gap-6 xl:grid-cols-2">
               <Section title="Accounts until a pass" note="Chance of at least one pass within k chained accounts.">
-                {d ? <AccountsCurve detail={d} /> : <Skeleton className="h-52" />}
+                {d ? <AccountsCurve detail={d} words={RANDOM_WORDS} /> : <Skeleton className="h-52" />}
               </Section>
               <Section title="Days to pass" note="Passed attempts, by the trading day they passed on.">
-                {d ? <DaysToPass detail={d} /> : <Skeleton className="h-52" />}
+                {d ? <DaysToPass detail={d} words={RANDOM_WORDS} /> : <Skeleton className="h-52" />}
               </Section>
             </div>
 

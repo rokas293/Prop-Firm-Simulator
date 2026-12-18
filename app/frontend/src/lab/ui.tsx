@@ -1,6 +1,6 @@
 // Small shared pieces of the Eval Lab pages: pills, stat cards, badges, the pinned caveat. Flat surfaces, one accent,
 // tabular numbers (DESIGN_LANGUAGE.md sections 2, 3 and 11).
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 import Skeleton from '../components/Skeleton'
 import type { FunnelBadge } from './views'
@@ -22,10 +22,10 @@ export function Pill({ selected, onClick, children, disabled, title }: {
       aria-pressed={selected}
       disabled={disabled}
       title={title}
-      className={`h-7 rounded-full px-3 text-xs tabular-nums transition-colors duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS} ${
+      className={`h-7 rounded-full px-3 text-xs tabular-nums transition-[background-color,filter] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS} ${
         selected
-          ? 'bg-accent/15 text-accent-fg ring-1 ring-inset ring-accent/60 hover:bg-accent/25 active:bg-accent/30'
-          : 'bg-surface-2 text-text-muted hover:bg-surface-2-hover hover:text-text active:bg-border'
+          ? 'bg-[var(--lab-run)] font-medium text-white hover:brightness-110 active:brightness-95'
+          : 'text-text-muted ring-1 ring-inset ring-border hover:bg-surface-2 hover:text-text active:bg-border'
       }`}
     >
       {children}
@@ -68,9 +68,9 @@ export function PillGroup({ label, values, selected, format, onToggle, onAdd, hi
             onKeyDown={(e) => { if (e.key === 'Enter') add() }}
             onBlur={add}
             inputMode="decimal"
-            placeholder="add"
+            placeholder="+ add"
             aria-label={`Add a value to ${label}`}
-            className={`h-7 w-14 rounded-full bg-transparent px-3 text-xs tabular-nums text-text placeholder:text-text-muted ring-1 ring-inset ring-border focus:ring-accent ${FOCUS}`}
+            className={`h-7 w-14 rounded-full border border-dashed border-border bg-transparent px-2 text-xs tabular-nums text-text placeholder:text-text-muted hover:border-border-hover hover:bg-surface-2 focus:border-accent ${FOCUS}`}
           />
         )}
       </div>
@@ -131,12 +131,24 @@ export function StatusBadge({ badge, title }: { badge: FunnelBadge; title?: stri
   return <span title={title} className={`inline-flex h-6 items-center rounded-full px-3 text-xs ${tone}`}>{badge.text}</span>
 }
 
-/** Pinned above the results, never collapsible: the best-of-N caveat travels with every table (API's own text). */
-export function CaveatBar({ text }: { text: string }) {
+/** Pinned above the results and never dismissible: the best-of-N caveat travels with every table (API's own text).
+ * One line is always on screen; the full sentences are on hover and behind Details. */
+export function CaveatBar({ short, full }: { short: string; full: string }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
   return (
-    <div role="note" className="sticky top-0 z-20 flex items-start gap-2 bg-[color-mix(in_srgb,var(--color-warning)_15%,var(--lab-canvas))] px-6 py-2" data-testid="caveat-bar">
-      <Info size={16} className="shrink-0 text-[var(--color-warning-fg)]" aria-hidden="true" />
-      <p className="text-xs leading-[1.4] text-text">{text}</p>
+    <div role="note" className="sticky top-0 z-20 bg-[color-mix(in_srgb,var(--color-warning)_15%,var(--lab-canvas))] px-6 py-1" data-testid="caveat-bar">
+      <div className="flex items-center gap-2">
+        <Info size={16} className="shrink-0 text-[var(--color-warning-fg)]" aria-hidden="true" />
+        <p className="min-w-0 truncate text-xs leading-[1.4] text-text" title={full}>{short}</p>
+        <button
+          type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} title={full}
+          className={`h-6 shrink-0 rounded-full px-2 text-xs text-text-muted hover:bg-surface-2/60 hover:text-text active:bg-border ${FOCUS}`}
+        >
+          {open ? 'Hide details' : 'Details'}
+        </button>
+      </div>
+      <p id={id} hidden={!open} className="max-w-[96ch] pb-1 pl-6 text-xs leading-[1.4] text-text">{full}</p>
     </div>
   )
 }

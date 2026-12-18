@@ -2,13 +2,15 @@
 # BEFORE an idea is tested, including the ones that die. The Strategies page reads it; every number it shows next to an
 # idea comes from that idea's Eval Lab results, not from here. Only the words are here: rules, stage, kill reason.
 #
+# name: what the UI shows for the idea and its strategy, so no internal ids or experiment codes in it (the same goes for
+#   rules and kill_reason, which are shown too).
 # stage: where the idea is, or, for a killed idea, where it was killed.
 #   written | pine_screen | eval_lab | fresh_data | paper | eval_gate
 # status: active | killed
 # strategies: the Eval Lab strategy ids that run this idea (their results are listed next to it).
 ideas:
   - id: session_open
-    name: Session-open (R1, R2, E2)
+    name: Session-open · three legs and news
     rules: >-
       Three legs at each session open (Asia, London, New York) and at scheduled high-impact news: one continuation
       trade in the open's spike direction, then up to three mean-reversion trades back toward fair value.
@@ -16,19 +18,19 @@ ideas:
     stage: eval_lab
     status: killed
     kill_reason: >-
-      E2 Pass Lab, closed 2026-11-30: no in-sample evidence of beating random entries at any tested sizing. Every gap's
+      Closed 2026-11-30: no in-sample evidence of beating random entries at any tested sizing. Every gap's
       confidence interval includes zero (best raw pass rate about 24% against about 22% for random entries).
     strategies: [session_open]
     log: EXPERIMENT_LOG.md
   - id: a1
-    name: A1 New York opening-range breakout
+    name: A1 · NY opening-range breakout
     rules: >-
       Range is the high and low of 09:30 to 09:45 ET. One stop-entry breakout a day, 09:45 to 11:30 ET, stop at the
       opposite edge, target a multiple of the range, flat by 15:55 ET.
     stage: pine_screen
     status: killed
     kill_reason: >-
-      Killed at the Pine screen by the pre-registered rule: profit factor 1.141 on MNQ1!, below the 1.15 line. The
+      At the Pine screen, by the pre-registered rule: profit factor 1.141 on MNQ1!, below the 1.15 line. The
       native port on the logged rule gives 1.104, so the kill stands. It stays in the Eval Lab only as the first
       strategy through the machinery.
     strategies: [a1]

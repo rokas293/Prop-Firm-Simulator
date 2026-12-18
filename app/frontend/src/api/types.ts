@@ -1230,6 +1230,8 @@ export type EvalLabSizing = 'risk' | 'contracts'
 
 export interface EvalLabStrategy {
   id: string
+  /** what the UI shows instead of the id */
+  name: string
   kind: 'native' | 'trades'
   sizing: EvalLabSizing
   dimensions: string[]
@@ -1314,8 +1316,18 @@ export interface EvalLabGridRow {
   skipped_share: number | null
 }
 
+export interface EvalLabVerdict {
+  /** at least one config meets the evidence rule */
+  edge: boolean
+  title: string
+  detail: string
+}
+
 export interface EvalLabResult {
   caveat: string
+  caveat_short: string
+  strategy_name: string
+  verdict: EvalLabVerdict
   headline: string
   meta: {
     strategy: string

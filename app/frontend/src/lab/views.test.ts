@@ -3,12 +3,12 @@ import type { EvalLabGridRow, EvalLabIdea, EvalLabJob, EvalLabPreview, EvalLabRe
 import {
   DEFAULT_HORIZON_DAYS, MIN_SEEDS, defaultTicket, fmtEta, funnelBadge, ideaFor, jobView, labGapScale, labHeatGrid, latestResult,
   pillValues, previewLine, sampleSentence, sizeOf, sliceChoices, sliceOf, specFromTicket, ticketFromSpec, ticketProblem, toggled,
-  labGapClass, withSlice,
+  labGapClass, withSlice, describeRow,
 } from './views'
 
-const A1: EvalLabStrategy = { id: 'a1', kind: 'native', sizing: 'risk', dimensions: ['target_r'], params: {} }
-const SESSION: EvalLabStrategy = { id: 'session_open', kind: 'native', sizing: 'risk', dimensions: ['target_r', 'max_trades', 'session_arm'], params: {} }
-const IMPORTED: EvalLabStrategy = { id: 'import_x', kind: 'trades', sizing: 'contracts', dimensions: [], params: {} }
+const A1: EvalLabStrategy = { id: 'a1', name: 'A1', kind: 'native', sizing: 'risk', dimensions: ['target_r'], params: {} }
+const SESSION: EvalLabStrategy = { id: 'session_open', name: 'Session', kind: 'native', sizing: 'risk', dimensions: ['target_r', 'max_trades', 'session_arm'], params: {} }
+const IMPORTED: EvalLabStrategy = { id: 'import_x', name: 'Imported · x.csv', kind: 'trades', sizing: 'contracts', dimensions: [], params: {} }
 
 function row(over: Partial<EvalLabGridRow>): EvalLabGridRow {
   return {
@@ -56,6 +56,24 @@ describe('the heat grid', () => {
   it('scales every cell by the largest absolute gap in the whole result', () => {
     expect(labGapScale(GRID)).toBe(0.09)
     expect(labGapScale([])).toBe(0)
+  })
+})
+
+describe('a config in words', () => {
+  it('reads as settings, never as an id', () => {
+    expect(describeRow(row({ id: 'r500_t1_dllon_c50', risk_usd: 500, target_r: 1, consistency: 0.5 }), 'risk'))
+      .toBe('$500 risk · 1R · DLL on · 50% consistency')
+    expect(describeRow(row({ risk_usd: null, contracts: 2, target_r: null, dll_on: false }), 'contracts'))
+      .toBe('2 contracts · no target · DLL off · 55% consistency')
+    expect(describeRow(row({ max_trades: 1, session_arm: 'ny_only', profit_stop: 1500 }), 'risk'))
+      .toBe('$250 risk · 2R · 1 trade a day · NY open only · $1,500 profit stop · DLL on · 55% consistency')
+  })
+})
+
+describe('contract sizes', () => {
+  it('are whole numbers, said before the engine has to', () => {
+    expect(ticketProblem(IMPORTED, { ...defaultTicket(IMPORTED), sizes: [1.5] })).toBe('Contracts are whole numbers.')
+    expect(ticketProblem(A1, { ...defaultTicket(A1), sizes: [250.5] })).toBeNull()
   })
 })
 

@@ -16,6 +16,8 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   `propbt/eval_lab/sample.py`, outside the simulator hash) and `GET /api/eval-lab/ideas` (`propbt/config/ideas.yaml`
   joined with the newest result). Results now carry `current`: false when the simulator code has changed since the job
   ran. The Strategies and Import pages are placeholders until pages 2 and 3.
+  Results open with a plain verdict ("No edge detected" / "Edge detected"), strategies and configs are named in words,
+  and the best-of-N caveat is one line with the full text behind it.
 - **Python type checking in CI** (issue #23): mypy as a step of the Python job and a stage of the Jenkinsfile, run by
   `scripts/mypy_baseline.py` against `mypy-baseline.txt`. The baseline is the errors that existed when the gate was
   added (447: 258 in `propbt/eval_lab`, which is checked strictly, 189 in 51 other files), keyed on file, error code
