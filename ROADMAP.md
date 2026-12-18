@@ -77,16 +77,18 @@ Only add a CV line once the release is done.
 - **Phase 0 — Reset:** E2 closed, branches merged, docs archived, data moved to git-ignored `data/`, GitHub project board.
 - **v0.1.0 — CI (2026-11-30):** GitHub Actions (lint, tsc, tests without licensed data, build, data-leak guard), uv lock, ruff/eslint baselines, branch protection proven with a deliberately broken PR.
 - **v0.2.0 — Containers, Jenkins as code, demo mode (2026-12-09):** multi-stage non-root images (backend 838 → 568 MB, 600 MB budget), compose, `/api/health`, synthetic market running 242 data-dependent tests in CI, Jenkins as code (JCasC, declarative Jenkinsfile, shared library, controller/agent split), devcontainer, demo mode.
+- **v0.3.0 — Eval Lab (2026-12-18):** TradingView trade-list import with fills inside the bar, any strategy against random entries at the same sizing, the Eval Lab pages, volume-rolled data (version 2), Python type checking in CI.
 - **Infra:** Oracle Always Free VM auto-retry workflow (`.github/workflows/oci-vm-retry.yml`), running every 10 minutes until capacity frees up.
 
 ### v0.3 — Eval Lab
-- [ ] **TradingView import:** parse a Strategy Tester export (XLSX/CSV) with an explicit chart timezone; summary that matches TradingView's own report.
+- [x] **TradingView import:** parse a Strategy Tester export (XLSX/CSV) with an explicit chart timezone; the import reports our totals next to TradingView's and refuses a list that does not match. (Points and trade-by-trade reconciliation, not TradingView's full performance summary. Known gap: our time exits come out about 1.1% better on A1, #62.)
 - [x] **A1 in the engine:** the opening-range breakout as a native strategy, so reward:risk can be swept on real bars with Topstep rules.
-- [ ] **Eval Lab engine:** generalise the Pass Lab to any strategy (native or imported) × risk per trade × reward:risk × DLL on/off; random-entry baseline at the same sizing; pass rate, days to pass, accounts per pass, CI.
-- [ ] **Eval Lab UI:** strategy picker, sweep heatmap, strategy vs random, the "accounts until a pass" curve; Strategies page with funnel status.
+- [x] **Eval Lab engine:** generalise the Pass Lab to any strategy (native or imported) × size × DLL on/off; random-entry baseline at the same sizing; pass rate, days to pass, accounts per pass, CI. (Risk per trade and reward:risk are swept for native strategies; an imported list has no stop, so it sweeps contracts, daily trade limit and profit stop.)
+- [x] **Eval Lab UI:** strategy picker, sweep heatmap, strategy vs random, the "accounts until a pass" curve; Strategies page with funnel status; Import page.
 - [x] Python type checking in CI, baselined like ruff (mypy; `scripts/mypy_baseline.py`, issue #23).
-- **Done when:** a Pine idea goes from export (or a native port) to an eval verdict vs random in minutes.
-- **Skill:** background jobs, SonarQube quality gate.
+- **Done (v0.3.0):** an export or a native port gets a verdict against random entries. A new strategy still needs one parity check from a terminal before the app can run it, and the Eval Lab runs from a local checkout, not from the Docker images.
+- **Moved:** SonarQube quality gate and the Eval Lab in the images to v0.4; the by-year report (#10), the import's time-exit gap (#62) and a parity check from the app to Later.
+- **Skill:** background jobs.
 
 ### v0.4 — Deploy + monitoring (when the VM exists)
 - [ ] Jenkins on the Oracle VM: the same `jenkins/` setup, wiped and rebuilt from JCasC there; settle the agent's Docker-socket question for a networked machine.
@@ -94,6 +96,8 @@ Only add a CV line once the release is done.
 - [ ] Image registry + versioned tags (GHCR; Artifactory as the enterprise equivalent).
 - [ ] Monitoring: Prometheus + Grafana (uptime, request latency, job errors) and an alert when something is down.
 - [ ] Security scanning in the pipeline: gitleaks, Trivy, pip-audit.
+- [ ] SonarQube quality gate (from v0.3).
+- [ ] The Eval Lab in the backend image: install the `research` extra (numba, psutil) within the size budget (from v0.3).
 - **Done when:** a merge to main is live on the VM without manual steps, and a stopped container raises an alert.
 - **Skill:** deployment, registries, monitoring, alerting, security scanning.
 
@@ -104,7 +108,7 @@ Only add a CV line once the release is done.
 - **Skill:** static site pipeline, Pages deploy.
 
 ### Later
-Dependency upgrade (pandas 3 / numpy 2.4) proven by CI · scheduled data updates with validation · paper trading from TradingView webhooks · real Combine tracking and payouts · Terraform for the VM · more instruments.
+Gap by year in the Eval Lab (#10) · the import's time-exit gap (#62) · parity check started from the app · pyarrow exit race outside the image smoke test (#65) · pandas-stubs (#66) · Dependency upgrade (pandas 3 / numpy 2.4) proven by CI · scheduled data updates with validation · paper trading from TradingView webhooks · real Combine tracking and payouts · Terraform for the VM · more instruments.
 
 ---
 
