@@ -4,6 +4,11 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18 - Eval Lab
+
+A strategy, coded in the engine or imported from TradingView, is judged on the Topstep $50K Combine against random
+entries at the same sizing, on volume-rolled data, in pages built for it.
+
 ### Added
 - **Eval Lab UI, page 1: the Eval Lab page** (issue #39): a terminal-style shell (dark icon rail, status strip, ticket
   panel around a themed canvas) for the lab pages only, with a scoped green accent (`DESIGN_LANGUAGE.md` section 11).
@@ -15,7 +20,7 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   `GET .../configs/{id}/sample/{passed|failed}` (re-runs the stored sample start through the real engine,
   `propbt/eval_lab/sample.py`, outside the simulator hash) and `GET /api/eval-lab/ideas` (`propbt/config/ideas.yaml`
   joined with the newest result). Results now carry `current`: false when the simulator code has changed since the job
-  ran. The Strategies and Import pages are placeholders until pages 2 and 3.
+  ran.
   Results open with a plain verdict ("No edge detected" / "Edge detected"), strategies and configs are named in words,
   and the best-of-N caveat is one line with the full text behind it.
 - **Eval Lab UI, page 2: Strategies** (issue #39): every idea with its funnel stage, rules and kill reason, its latest
@@ -54,7 +59,7 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
 - **Eval Lab engine** (#38, `python -m propbt.eval_lab`): any registered strategy (session-open, A1, an imported
   TradingView list) against random entries at the same sizing, on data version 1 or 2, in-sample only. A parity gate
   against the real engine, background jobs that resume and fit the free memory, and a per-strategy register that the
-  best-of-N caveat counts. API under `/api/eval-lab` (no UI yet).
+  best-of-N caveat counts. API under `/api/eval-lab`.
 - **"Close at market" order** (`OrderType.CLOSE`): closes the open position at the close of the next bar, after that
   bar's stop, target and prop rules. Only an imported trade list uses it; no existing result moves.
 - **A1, the New York opening-range breakout, as a native strategy** (`python run.py a1`, in-sample only): range, window,
@@ -90,6 +95,18 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   entries, so no recorded result moves.
 - The data-leak guards (repo and image) now refuse `.xlsx` and `.dbn.zst` as well.
 - **ZN is not available in the app** for now: the file holds each contract past the point where trading leaves it (#47).
+
+### Not in this release
+- The cloud VM, deploy, image registry, monitoring and security scanning (v0.4).
+- SonarQube quality gate, and the Eval Lab in the Docker images (moved to v0.4).
+- Gap by year in the Eval Lab pages (#10), and a parity check started from the app.
+
+### Known limits
+- **In-sample only.** The Eval Lab has no out-of-sample option, so nothing it shows is evidence of an edge.
+- **The Docker images cannot run the Eval Lab** (no numba or psutil in them): it runs from a local checkout.
+- A new strategy or import needs one parity check from a terminal before the app can run it.
+- Imported level fills came out about 1.1% better than TradingView on A1, all of it in time exits (#62).
+- Each settings variant of an imported file keeps its own count of configs tried.
 
 ## [0.2.0] - 2026-12-09 - Containers, Jenkins as code, demo mode
 
