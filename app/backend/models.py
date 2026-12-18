@@ -1570,6 +1570,10 @@ class EvalLabReconciliation(BaseModel):
     totals: Dict[str, Any] = {}            # all trades (unmatched at TradingView's prices) and matched only
     unmatched_share: Dict[str, Any] = {}
     unmatched_note: str = ""
+    # worked out by the API for the report
+    matched_trades: Optional[int] = None
+    matched_share: Optional[float] = None
+    totals_rows: List[Dict[str, Any]] = []  # label, trades, our_points, tradingview_points, difference_points
 
 
 class EvalLabImport(BaseModel):
@@ -1583,6 +1587,15 @@ class EvalLabImport(BaseModel):
     tolerance: Dict[str, float]
     fill_mode: str = "bar"
     reconciliation: EvalLabReconciliation
+    label: str = ""                        # the name the UI shows
+    created_utc: str = ""
+    n_results: int = 0
+    reused: bool = False                   # this file and these settings were imported before; nothing new was stored
+
+
+class EvalLabImportDeleted(BaseModel):
+    id: str
+    deleted_results: int
 
 
 class EvalLabSpec(BaseModel):

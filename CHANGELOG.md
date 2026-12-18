@@ -23,6 +23,14 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   "Open in Eval Lab" on that strategy and market. The session-open idea shows E2's own figures from the Pass Lab
   results file (data v1), and experiment codes are small tags beside the names. `GET /api/eval-lab/ideas` results now carry the whole best config, the
   verdict and the caveat.
+- **Eval Lab UI, page 3: Import** (issue #39): drop a TradingView XLSX or CSV export, set the chart timezone, symbol, data version,
+  bar length and fill mode, and read the reconciliation: matched share, unmatched trades with their reasons, and our
+  totals next to TradingView's, with the known optimism gap stated. Refusals are shown in words with their numbers.
+  Stored imports are listed with "Open in Eval Lab" and can be deleted after a confirmation; a delete keeps the
+  register of configs already tried. Uploading the same file with the same settings returns the stored import; with
+  other settings it makes a new import, and imports that share a file name are labelled with their settings (the CLI
+  import is unchanged). New API: `DELETE /api/eval-lab/imports/{id}`; unreadable files and unknown
+  timezones are refused (422) instead of failing.
 - **Python type checking in CI** (issue #23): mypy as a step of the Python job and a stage of the Jenkinsfile, run by
   `scripts/mypy_baseline.py` against `mypy-baseline.txt`. The baseline is the errors that existed when the gate was
   added (447: 258 in `propbt/eval_lab`, which is checked strictly, 189 in 51 other files), keyed on file, error code

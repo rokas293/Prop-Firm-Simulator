@@ -23,7 +23,9 @@ def _call(fn, *args):
     except service.Conflict as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     except service.Refused as e:
-        detail = str(e) if e.report is None else {"message": str(e), "reconciliation": e.report}
+        # a refused file's report has the same shape as a stored one, whatever its fill mode left out
+        detail = str(e) if e.report is None else {
+            "message": str(e), "reconciliation": models.EvalLabReconciliation(**e.report).model_dump()}
         raise HTTPException(status_code=422, detail=detail) from e
 
 
@@ -63,6 +65,12 @@ async def post_import(
     return await run_in_threadpool(
         _call, service.import_list, content, filename, timezone, symbol, data_version, bar_minutes, tolerance,
         fill_mode)
+
+
+@router.delete("/imports/{import_id}", response_model=models.EvalLabImportDeleted)
+def delete_import(import_id: str) -> dict:
+    """Removes the imported trades and their results. The count of configs tried on it is kept."""
+    return _call(service.delete_import, import_id)
 
 
 @router.post("/jobs/preview", response_model=models.EvalLabPreview)

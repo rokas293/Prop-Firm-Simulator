@@ -5,6 +5,7 @@ import type { StatsScope, TradeQueryParams } from '../state/tradeStore'
 import type {
   AddScreenshotRequest,
   EvalLabSpec,
+  EvalLabImportParams,
   AutopilotState,
   BacktestSessionDetail,
   CreateManualTradeRequest,
@@ -706,5 +707,25 @@ export function useCancelEvalLabJob() {
   return useMutation({
     mutationFn: (job: string) => api.cancelEvalLabJob(job),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['eval-lab', 'job'] }),
+  })
+}
+
+export function useEvalLabImports() {
+  return useQuery({ queryKey: ['eval-lab', 'imports'], queryFn: api.getEvalLabImports, retry: false })
+}
+
+export function useImportEvalLabList() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ file, params }: { file: File; params: EvalLabImportParams }) => api.importEvalLabList(file, params),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['eval-lab'] }),
+  })
+}
+
+export function useDeleteEvalLabImport() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.deleteEvalLabImport(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['eval-lab'] }),
   })
 }
