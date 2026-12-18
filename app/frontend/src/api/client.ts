@@ -189,7 +189,7 @@ export const api = {
   cancelEvalLabJob: (job: string) => labRequest<EvalLabJob>(`/jobs/${job}/cancel`, { method: 'POST' }),
   getEvalLabImports: () => labRequest<EvalLabImport[]>('/imports'),
   importEvalLabList: (file: Blob, params: EvalLabImportParams) => labRequest<EvalLabImport>(
-    `/imports?${new URLSearchParams({ ...params, bar_minutes: String(params.bar_minutes) })}`,
+    `/imports?${new URLSearchParams({ ...params, data_version: String(params.data_version), bar_minutes: String(params.bar_minutes) })}`,
     { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file },
   ),
   deleteEvalLabImport: (id: string) => labRequest<EvalLabImportDeleted>(`/imports/${id}`, { method: 'DELETE' }),

@@ -19,7 +19,7 @@ const RULES: Rule[] = [
   [/^not reconciled \((bar|level) fills, requested \w+\): (no trade|\d+%) within ([\d.]+) points \(needs (\d+%)\), total differs by ([+-][\d.]+) points/,
     ([, mode, share, points, needed, difference]) => ({
       title: 'The trades do not match our bars',
-      detail: `${share === 'no trade' ? 'No trade is' : `Only ${share} of trades are`} within ${Number(points)} points of TradingView's (at least ${needed} must be), and the total differs by ${difference} points.`,
+      detail: `${share === 'no trade' ? 'No trade is' : `Only ${share} of trades are`} within ${Number(points)} points of TradingView's (at least ${needed} must be), and the total differs by ${fmtPoints(Number(difference), true)} points.`,
       next: `${SETTINGS_HINT} Fills were read as “${FILL_WORDS[mode]}”; if your strategy fills differently, choose the other fill mode.`,
     })],
   [/^too many unmatched trades \(\w+ fills, requested \w+\): (.+)$/,
@@ -62,6 +62,11 @@ const RULES: Rule[] = [
       detail: `The file has no “${money ?? plain}” column.`,
       next: 'Export the list of trades from the Strategy Tester without editing the file.',
     })],
+  [/^data version (\d+) is not built/, ([, version]) => ({
+    title: `Data version ${version} is not on this server`,
+    detail: `There are no version ${version} bars to check the file against.`,
+    next: 'Choose the other data version.',
+  })],
   [/^unknown timezone '(.*)'/, ([, zone]) => ({
     title: 'Unknown timezone',
     detail: `“${zone}” is not a timezone name.`,

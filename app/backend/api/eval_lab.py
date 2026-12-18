@@ -23,7 +23,9 @@ def _call(fn, *args):
     except service.Conflict as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     except service.Refused as e:
-        detail = str(e) if e.report is None else {"message": str(e), "reconciliation": e.report}
+        # a refused file's report has the same shape as a stored one, whatever its fill mode left out
+        detail = str(e) if e.report is None else {
+            "message": str(e), "reconciliation": models.EvalLabReconciliation(**e.report).model_dump()}
         raise HTTPException(status_code=422, detail=detail) from e
 
 

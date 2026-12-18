@@ -58,7 +58,7 @@ def test_the_same_file_again_is_the_same_import_and_deleting_keeps_the_register(
     again = _post(export, filename="renamed.csv").json()
     assert again["reused"] and again["differs"] == [] and again["id"] == first["id"] and again["name"] == "list.csv"
     other = _post(export, bar_minutes=15).json()
-    assert other["id"] == first["id"] and other["differs"] == ["bar minutes"]
+    assert other["id"] == first["id"] and other["differs"] == ["bar length"]
     assert [i["id"] for i in client.get("/api/eval-lab/imports").json()].count(first["id"]) == 1
 
     folder = store.import_root() / first["strategy"]
@@ -91,6 +91,7 @@ def test_refusals_carry_their_numbers_and_unreadable_files_are_not_errors(lab, s
     detail = refused.json()["detail"]
     assert detail["message"].startswith("not reconciled (bar fills")
     assert detail["reconciliation"]["totals_rows"][0]["difference_points"] != 0
+    assert detail["reconciliation"]["unmatched"] == [] and detail["reconciliation"]["unmatched_by_reason"] == {}
     broken = _post(b"not a zip", filename="x.xlsx")
     assert broken.status_code == 422 and "could not be read" in broken.json()["detail"]
     zone = _post(b"a,b\n1,2\n", filename="x.csv", timezone="Nowhere/City")

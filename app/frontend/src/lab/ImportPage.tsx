@@ -20,8 +20,9 @@ const FILL_HELP: Record<EvalLabFillMode, string> = {
 }
 const INPUT = `h-8 w-full rounded-full bg-surface-2 px-3 text-xs tabular-nums text-text hover:bg-surface-2-hover ${FOCUS}`
 const SOFT = `h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs text-text ring-1 ring-inset ring-border transition-colors duration-150 motion-reduce:transition-none hover:bg-surface-2-hover active:bg-border disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`
-const HEAD = `py-2 pr-4 align-bottom ${MICRO}`
-const CELL = 'py-2 pr-4 align-top'
+const ROW_ACTION = `h-6 shrink-0 whitespace-nowrap rounded-full px-2 text-xs text-text-muted transition-colors duration-150 motion-reduce:transition-none hover:bg-surface-2-hover hover:text-text active:bg-border ${FOCUS}`
+const HEAD = `py-2 pr-4 align-bottom last:pr-0 ${MICRO}`
+const CELL = 'py-2 pr-4 align-top last:pr-0'
 const NUMBER = `${CELL} text-right tabular-nums`
 
 const day = (utc: string) => utc.slice(0, 10)
@@ -31,7 +32,7 @@ const settingsLine = (i: EvalLabImport) =>
 function timezones(): { zone: string; label: string }[] {
   const zones = [{ zone: 'America/New_York', label: 'New York' }, { zone: 'America/Chicago', label: 'Chicago' }, { zone: 'UTC', label: 'UTC' }]
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return local && !zones.some((z) => z.zone === local) ? [...zones, { zone: local, label: 'This computer' }] : zones
+  return local && !zones.some((z) => z.zone === local) ? [...zones, { zone: local, label: 'Local' }] : zones
 }
 
 function Field({ label, help, children }: { label: string; help: string; children: ReactNode }) {
@@ -39,7 +40,7 @@ function Field({ label, help, children }: { label: string; help: string; childre
     <div role="group" aria-label={label}>
       <span className={MICRO}>{label}</span>
       <div className="mt-2 flex flex-col gap-2">{children}</div>
-      <p className="mt-1 text-[11px] leading-[1.4] text-text-muted">{help}</p>
+      <p className="mt-1 text-xs leading-[1.4] text-text-muted">{help}</p>
     </div>
   )
 }
@@ -69,9 +70,9 @@ function DropZone({ file, onFile }: { file: File | null; onFile: (file: File) =>
     <label
       className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed px-3 py-5 text-center transition-colors duration-150 motion-reduce:transition-none hover:border-border-hover hover:bg-surface-2/60 focus-within:outline focus-within:outline-2 focus-within:outline-accent-fg ${over ? 'border-accent bg-accent/15' : 'border-border'}`}
     >
-      <FileUp size={20} className="text-text-muted" aria-hidden="true" />
+      <FileUp size={16} strokeWidth={1.75} className="text-text-muted" aria-hidden="true" />
       <span className="max-w-full truncate text-xs font-medium text-text">{file ? file.name : 'Drop a TradingView export here'}</span>
-      <span className="text-[11px] text-text-muted">{file ? 'Drop or choose another to replace it' : 'or choose a file: XLSX or CSV'}</span>
+      <span className="text-xs text-text-muted">{file ? 'Drop or choose another to replace it' : 'or choose a file: XLSX or CSV'}</span>
       <input
         type="file" accept=".xlsx,.csv" className="sr-only" aria-label="TradingView export file"
         onChange={(e) => { const chosen = e.target.files?.[0]; if (chosen) onFile(chosen); e.target.value = '' }}
@@ -81,7 +82,8 @@ function DropZone({ file, onFile }: { file: File | null; onFile: (file: File) =>
 }
 
 /** The stored import's numbers, or the ones a refused file came with. */
-function ReportBody({ report, fillMode, limit, minShare }: {
+function ReportBody({ report, fillMode, limit, minShare, refused = false }: {
+  refused?: boolean
   report: EvalLabReconciliation
   fillMode: 'bar' | 'level'
   limit: number | undefined
@@ -131,13 +133,13 @@ function ReportBody({ report, fillMode, limit, minShare }: {
         <div className="mt-3 flex flex-col gap-1 text-xs leading-[1.4] text-text-muted">
           {fillMode === 'level' && difference > 0 && (
             <p className="flex items-start gap-2 rounded bg-warning/15 px-3 py-2 text-text" data-testid="optimism-note">
-              <Info size={16} className="shrink-0 text-[var(--color-warning-fg)]" aria-hidden="true" />
-              Our replay makes {fmtPoints(difference)} points more than TradingView’s. It can fill time exits a little better than TradingView did, so read a thin edge with caution.
+              <Info size={16} strokeWidth={1.75} className="shrink-0 text-[var(--color-warning-fg)]" aria-hidden="true" />
+              Our total is {fmtPoints(difference)} points higher than TradingView’s. Our replay can fill time exits a little better than TradingView did, so read a thin edge with caution.
             </p>
           )}
-          {fillMode === 'bar' && <p>In this mode the prices are our own bars’. TradingView’s come from its own contract series, so totals differ a little.</p>}
+          {fillMode === 'bar' && <p>In this mode the prices are our own bars’. TradingView’s come from its own contract series, so the totals can differ.</p>}
           {report.fill_mode_requested === 'auto' && evidence !== null && evidence !== undefined && (
-            <p>{FILL_WORDS[fillMode]} was chosen automatically: {Math.round(evidence * 100)}% of entries sat at our bar’s open.</p>
+            <p>Fill mode chosen automatically: {FILL_WORDS[fillMode].toLowerCase()}. {Math.round(evidence * 100)}% of entries sat at our bar’s open.</p>
           )}
           {report.reversals_closed_early > 0 && (
             <p>Exits moved one minute earlier because the next trade opened on the same chart bar: {report.reversals_closed_early}.</p>
@@ -148,7 +150,7 @@ function ReportBody({ report, fillMode, limit, minShare }: {
       {report.unmatched.length === 0 ? (
         <p className="text-xs text-text-muted">No unmatched trades: every trade was placed on our bars.</p>
       ) : (
-        <Section title={`Unmatched trades (${report.unmatched.length})`} note={report.unmatched_note}>
+        <Section title={`Unmatched trades (${report.unmatched.length})`} note={refused ? undefined : report.unmatched_note}>
           <ul className="flex flex-col gap-1 text-xs text-text">
             {Object.entries(report.unmatched_by_reason).map(([reason, count]) => (
               <li key={reason}><span className="tabular-nums">{count} ×</span> {reason}</li>
@@ -156,7 +158,7 @@ function ReportBody({ report, fillMode, limit, minShare }: {
           </ul>
           <div className="mt-3 max-h-64 overflow-y-auto" tabIndex={0} role="region" aria-label="Unmatched trade list">
             <table className="w-full text-xs text-text">
-              <thead className="sticky top-0 bg-surface">
+              <thead className="sticky top-0 bg-[var(--lab-card)]">
                 <tr className="border-b border-border text-left">
                   <th scope="col" className={HEAD}>Trade</th>
                   <th scope="col" className={HEAD}>Day</th>
@@ -186,8 +188,8 @@ function ImportReport({ shown, onOpen, onDelete }: { shown: EvalLabImport; onOpe
   return (
     <section aria-label="Import report" className="flex flex-col gap-4">
       {shown.reused && (
-        <p role="status" className="flex items-start gap-2 rounded bg-surface-2 px-3 py-2 text-xs leading-[1.4] text-text">
-          <Info size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+        <p role="status" className="lab-card flex items-start gap-2 px-4 py-3 text-xs leading-[1.4] text-text">
+          <Info size={16} strokeWidth={1.75} className="shrink-0 text-text-muted" aria-hidden="true" />
           <span>
             This file was already imported on {day(shown.created_utc)}, so the stored import is shown and nothing new was saved.
             {shown.differs.length > 0 && ` It was imported with a different ${shown.differs.join(', ')}. To use your new settings, delete it and import the file again.`}
@@ -196,12 +198,12 @@ function ImportReport({ shown, onOpen, onDelete }: { shown: EvalLabImport; onOpe
       )}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="truncate text-[18px] font-semibold leading-[1.2] text-text">{shown.label}</h2>
+          <h2 className="truncate text-base font-medium text-text">{shown.label}</h2>
           <p className="mt-1 text-xs tabular-nums text-text-muted">{settingsLine(shown)}</p>
         </div>
         <div className="flex gap-2">
           <button type="button" className={SOFT} onClick={onDelete}>Delete import</button>
-          <button type="button" className={`h-7 shrink-0 rounded-full bg-[var(--lab-run)] px-4 text-xs font-medium text-white hover:brightness-110 active:brightness-95 ${FOCUS}`} onClick={onOpen}>
+          <button type="button" className={SOFT} onClick={onOpen}>
             Open in Eval Lab
           </button>
         </div>
@@ -218,16 +220,16 @@ function Refusal({ error }: { error: unknown }) {
   return (
     <section aria-label="Import refused" className="flex flex-col gap-4">
       <div role="alert" className="lab-card flex items-start gap-3 p-4">
-        <AlertTriangle size={20} className="shrink-0 text-[var(--color-warning-fg)]" aria-hidden="true" />
+        <AlertTriangle size={16} strokeWidth={1.75} className="shrink-0 text-[var(--color-warning-fg)]" aria-hidden="true" />
         <div className="max-w-[80ch]">
-          <h2 className="text-[18px] font-semibold leading-[1.2] text-text">{words.title}</h2>
+          <h2 className="text-base font-medium text-text">{words.title}</h2>
           <p className="mt-2 text-[13px] leading-[1.5] text-text">{words.detail}</p>
           {words.next && <p className="mt-1 text-xs leading-[1.5] text-text-muted">{words.next}</p>}
           <p className="mt-2 text-xs text-text-muted">Nothing was saved.</p>
         </div>
       </div>
       {report?.totals_rows && (
-        <ReportBody report={report} fillMode={report.fill_mode_used === 'level' ? 'level' : 'bar'} limit={undefined} minShare={undefined} />
+        <ReportBody report={report} fillMode={report.fill_mode_used === 'level' ? 'level' : 'bar'} limit={undefined} minShare={undefined} refused />
       )}
     </section>
   )
@@ -278,7 +280,7 @@ function DeleteDialog({ target, busy, error, onConfirm, onCancel }: {
           <button ref={cancel} type="button" className={SOFT} onClick={onCancel} disabled={busy}>Cancel</button>
           <button
             type="button" onClick={onConfirm} disabled={busy}
-            className={`h-7 rounded-full px-4 text-xs font-medium text-negative-fg ring-1 ring-inset ring-negative/60 hover:bg-negative/15 active:bg-negative/25 disabled:opacity-40 ${FOCUS}`}
+            className={`${SOFT} font-medium`}
           >
             {busy ? 'Deleting…' : 'Delete import'}
           </button>
@@ -297,6 +299,7 @@ export default function ImportPage() {
   const [file, setFile] = useState<File | null>(null)
   const [timezone, setTimezone] = useState('America/New_York')
   const [symbol, setSymbol] = useState('MNQ')
+  const [dataVersion, setDataVersion] = useState(2)
   const [barMinutes, setBarMinutes] = useState(5)
   const [fillMode, setFillMode] = useState<EvalLabFillMode>('auto')
   const [selected, setSelected] = useState<string | null>(null)
@@ -319,7 +322,7 @@ export default function ImportPage() {
     if (!file || problem) return
     setSelected(null)
     upload.mutate(
-      { file, params: { filename: file.name, timezone: timezone.trim(), symbol, bar_minutes: barMinutes, fill_mode: fillMode } },
+      { file, params: { filename: file.name, timezone: timezone.trim(), symbol, data_version: dataVersion, bar_minutes: barMinutes, fill_mode: fillMode } },
       { onSuccess: (made) => setSelected(made.id) },
     )
   }
@@ -337,7 +340,7 @@ export default function ImportPage() {
   }
 
   const ticket = (
-    <div data-testid="import-ticket" className="flex flex-col gap-4 pb-4">
+    <div data-testid="import-ticket" className="flex flex-col gap-4">
       <h2 className="text-[13px] font-medium text-text">Import a trade list</h2>
       <DropZone file={file} onFile={setFile} />
       <Field label="Chart timezone" help="The timezone your TradingView chart showed when you exported. The file does not say.">
@@ -349,7 +352,10 @@ export default function ImportPage() {
         </div>
       </Field>
       <Field label="Symbol" help="The futures contract the strategy traded.">
-        <Segmented label="Symbol choice" value={symbol} options={[{ value: 'MNQ', label: 'MNQ' }, { value: 'MES', label: 'MES' }]} onChange={setSymbol} />
+        <div><Segmented label="Symbol choice" value={symbol} options={[{ value: 'MNQ', label: 'MNQ' }, { value: 'MES', label: 'MES' }]} onChange={setSymbol} /></div>
+      </Field>
+      <Field label="Data version" help="Which of our bar sets the trades are checked against. v2 is the current one.">
+        <div><Segmented label="Data version choice" value={dataVersion} options={[{ value: 2, label: 'v2' }, { value: 1, label: 'v1' }]} onChange={setDataVersion} /></div>
       </Field>
       <Field label="Bar length (minutes)" help="The timeframe of the chart the strategy ran on.">
         <div className="flex items-center gap-2">
@@ -361,12 +367,14 @@ export default function ImportPage() {
         </div>
       </Field>
       <Field label="Fills" help={FILL_HELP[fillMode]}>
-        <Segmented
-          label="Fill mode" value={fillMode} onChange={setFillMode}
-          options={(['auto', 'bar', 'level'] as const).map((value) => ({ value, label: FILL_WORDS[value] }))}
-        />
+        <div>
+          <Segmented
+            label="Fill mode" value={fillMode} onChange={setFillMode}
+            options={(['auto', 'bar', 'level'] as const).map((value) => ({ value, label: FILL_WORDS[value] }))}
+          />
+        </div>
       </Field>
-      <div>
+      <div className="sticky bottom-0 -mx-4 border-t border-border bg-surface px-4 pb-4 pt-3">
         {problem && <p id={reasonId} className="mb-2 text-xs text-text-muted">{problem}</p>}
         <button
           type="button" onClick={submit} disabled={problem !== null || upload.isPending} aria-describedby={problem ? reasonId : undefined}
@@ -387,7 +395,7 @@ export default function ImportPage() {
         {upload.isPending ? (
           <div role="status" aria-label="Importing the file" className="flex flex-col gap-4">
             <Skeleton className="h-6 w-72" />
-            <Skeleton className="h-24 w-full" />
+            <div className="grid grid-cols-3 gap-4"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
             <Skeleton className="h-40 w-full" />
           </div>
         ) : upload.isError ? (
@@ -428,20 +436,20 @@ export default function ImportPage() {
                 </thead>
                 <tbody>
                   {list.map((i) => (
-                    <tr key={i.id} aria-current={i.id === selected ? 'true' : undefined} className={`border-b border-border last:border-0 hover:bg-surface-2/60 ${i.id === selected ? 'bg-accent/15' : ''}`}>
+                    <tr key={i.id} aria-current={i.id === selected ? 'true' : undefined} className={`border-b border-border last:border-0 ${i.id === selected ? 'bg-surface-2' : 'hover:bg-surface-2/60'}`}>
                       <td className={CELL}>
                         <div className="max-w-[28ch] break-words">{i.label}</div>
-                        <div className="text-[11px] tabular-nums text-text-muted">{day(i.created_utc)}</div>
+                        <div className="text-xs tabular-nums text-text-muted">{day(i.created_utc)}</div>
                       </td>
                       <td className={`${CELL} whitespace-nowrap`}>{i.symbol} · {i.bar_minutes}m</td>
                       <td className={CELL}>{FILL_WORDS[i.fill_mode]}</td>
                       <td className={NUMBER}>{fmtRate(i.reconciliation.matched_share)}</td>
                       <td className={NUMBER}>{i.n_results}</td>
-                      <td className={`${CELL} pr-0`}>
-                        <div className="flex justify-end gap-2">
-                          <button type="button" className={SOFT} aria-label={`Show the report for ${i.label}`} onClick={() => view(i.id)}>Report</button>
-                          <button type="button" className={SOFT} aria-label={`Open ${i.label} in Eval Lab`} onClick={() => open(i)}>Open in Eval Lab</button>
-                          <button type="button" className={SOFT} aria-label={`Delete ${i.label}`} onClick={() => askDelete(i)}>Delete</button>
+                      <td className={CELL}>
+                        <div className="flex justify-end gap-1">
+                          <button type="button" className={ROW_ACTION} aria-label={`Show the report for ${i.label}`} onClick={() => view(i.id)}>Report</button>
+                          <button type="button" className={ROW_ACTION} aria-label={`Open ${i.label} in Eval Lab`} onClick={() => open(i)}>Open in Eval Lab</button>
+                          <button type="button" className={ROW_ACTION} aria-label={`Delete ${i.label}`} onClick={() => askDelete(i)}>Delete</button>
                         </div>
                       </td>
                     </tr>

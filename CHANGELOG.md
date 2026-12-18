@@ -23,7 +23,7 @@ All notable changes, one section per release (see `ROADMAP.md`). Dates are the d
   "Open in Eval Lab" on that strategy and market. The session-open idea shows E2's own figures from the Pass Lab
   results file (data v1), and experiment codes are small tags beside the names. `GET /api/eval-lab/ideas` results now carry the whole best config, the
   verdict and the caveat.
-- **Eval Lab UI, page 3: Import** (issue #39): drop a TradingView XLSX or CSV export, set the chart timezone, symbol,
+- **Eval Lab UI, page 3: Import** (issue #39): drop a TradingView XLSX or CSV export, set the chart timezone, symbol, data version,
   bar length and fill mode, and read the reconciliation: matched share, unmatched trades with their reasons, and our
   totals next to TradingView's, with the known optimism gap stated. Refusals are shown in words with their numbers.
   Stored imports are listed with "Open in Eval Lab" and can be deleted after a confirmation; a delete keeps the

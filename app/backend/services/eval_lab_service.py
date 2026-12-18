@@ -189,7 +189,7 @@ def _differences(manifest: dict, timezone: str, symbol: str, data_version: int, 
     """Which of the asked-for settings the stored import was not made with."""
     asked = (("chart timezone", timezone, manifest["chart_timezone"]), ("symbol", symbol, manifest["symbol"]),
              ("data version", data_version, manifest["data_version"]),
-             ("bar minutes", bar_minutes, manifest["bar_minutes"]))
+             ("bar length", bar_minutes, manifest["bar_minutes"]))
     out = [label for label, wanted, stored in asked if wanted != stored]
     if fill_mode != "auto" and fill_mode != manifest.get("fill_mode", "bar"):
         out.append("fill mode")

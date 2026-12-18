@@ -1514,6 +1514,7 @@ export interface EvalLabImportParams {
   filename: string
   timezone: string
   symbol: string
+  data_version: number
   bar_minutes: number
   fill_mode: EvalLabFillMode
 }

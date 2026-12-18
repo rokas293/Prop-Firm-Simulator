@@ -57,7 +57,7 @@ const click = (name: string) => act(() => button(name).click())
 describe('refusalWords', () => {
   const cases: [string, string, string[]][] = [
     ['not reconciled (bar fills, requested auto): 62% within 5.0 points (needs 90%), total differs by +12.3 points',
-      'The trades do not match our bars', ['Only 62%', 'within 5 points', 'at least 90%', '+12.3 points']],
+      'The trades do not match our bars', ['Only 62%', 'within 5 points', 'at least 90%', '+12.30 points']],
     ['too many unmatched trades (level fills, requested auto): 12.0% of trades are unmatched (limit 5%); unmatched trades carry 20.0% of the absolute P&L (limit 10%)',
       'Too many trades could not be placed on our bars', ['12.0% of trades are unmatched (limit 5%).', 'Unmatched trades carry 20.0%']],
     ['3 trade(s) have no bar in our data at their time, first: trade 41', 'Some trades are at times we have no bars for', ['3', 'trade 41']],
@@ -69,6 +69,7 @@ describe('refusalWords', () => {
     ["the trade list has no 'Price' column; it has ['a']", 'A column is missing', ['“Price”']],
     ["'Date and time'", 'A column is missing', ['“Date and time”']],
     ["unknown timezone 'Mars/Base'", 'Unknown timezone', ['Mars/Base']],
+    ['data version 2 is not built: no C:/x/manifest.json', 'Data version 2 is not on this server', ['version 2 bars']],
   ]
 
   it.each(cases)('%s', (message, title, parts) => {
@@ -111,14 +112,14 @@ describe('ImportPage', () => {
 
   it('says when the file was already imported with other settings', () => {
     state.upload = {
-      ...state.upload, data: { ...IMPORT, reused: true, differs: ['bar minutes'] },
+      ...state.upload, data: { ...IMPORT, reused: true, differs: ['bar length'] },
       mutate: vi.fn(),
     }
     render()
     click('Show the report for Imported · list.xlsx')      // viewing from the list drops the upload's answer
     expect(state.upload.reset).toHaveBeenCalled()
     expect(host.textContent).toContain('already imported on 2026-12-01')
-    expect(host.textContent).toContain('different bar minutes')
+    expect(host.textContent).toContain('different bar length')
   })
 
   it('shows a refusal in words with its numbers', () => {
@@ -128,7 +129,7 @@ describe('ImportPage', () => {
     }
     render()
     const alert = host.querySelector('[role="alert"]')!
-    for (const words of ['The trades do not match our bars', 'Only 40%', '-90.0 points', 'Nothing was saved.']) {
+    for (const words of ['The trades do not match our bars', 'Only 40%', '−90.00 points', 'Nothing was saved.']) {
       expect(alert.textContent).toContain(words)
     }
   })
