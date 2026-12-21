@@ -114,6 +114,22 @@ A survivor of the screen is **not** an edge: it is an idea allowed into the Eval
 
   - **Neighbours:** the gap does not hold across sizes: next to the best config, $750 risk gives -1.7 and $250 gives +3.6.
 
+#### A1 on the native screen — logged 2026-12-21 (retrofit), before the native screen run
+- **Why:** the first run of the native screen (`python -m propbt.eval_lab screen a1`), as a check of the machinery against what is already known about A1. It is a **cross-check, not a new test**: A1 was killed by the Pine screen (PF 1.141) and by its native port (PF 1.104 on version 1, 1.102 on version 2, 834 trades), and **stays killed** whatever this shows.
+- **Retrofit:** A1 was logged and judged before the screen existed, so this block is added after the fact, and says so. The rules are the logged ones (09:45 range, 11:30 window, flat 15:55, 2R), 1 contract, in-sample, data version 2. Expectation, from the version 2 re-run (`docs/experiments/data_v2_rerun.md`): 834 trades, PF 1.102, so KILLED on profit factor.
+
+```screen
+id: A1
+strategy: a1
+purpose: cross-check
+instruments: [MNQ]
+data_version: 2
+contracts: 1
+kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
+params_hash: a3ff70ecc8ca
+note: retrofit - A1 was killed on 2026-12-09; this checks the screen against the known native result
+```
+
 ### A2 — Overnight high/low sweep and reclaim (MNQ, MES) — logged 2026-12-18, before testing
 - **Idea:** at the New York open, price often runs the overnight high or low (stops resting there) and then snaps back. Fade the failed breakout.
 - **Rules:** overnight range = high/low from 18:00 ET (previous day) to 09:30 ET. Entry window 09:30–11:00 ET, 5-minute bars, decisions on bar close.

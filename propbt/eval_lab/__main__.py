@@ -6,6 +6,7 @@
     python -m propbt.eval_lab status [JOB_ID]
     python -m propbt.eval_lab cancel JOB_ID
     python -m propbt.eval_lab import FILE --tz ZONE --symbol MNQ --bar-minutes 5
+    python -m propbt.eval_lab screen STRATEGY --instrument MNQ [--dry-run]    # stage 1, natively; logged ideas only
 
 `parity` and `run` detach and return at once; `--foreground` keeps them in this process. Both resume when
 started again.
@@ -77,6 +78,18 @@ def _import(args) -> int:
     return 0
 
 
+def _screen(args: argparse.Namespace) -> int:
+    from propbt.eval_lab.screen import run as screen_run
+    from propbt.eval_lab.screen.idea import ScreenRefused
+
+    try:
+        screen_run.run(args.strategy, args.instrument, dry_run=args.dry_run, log=_say)
+    except ScreenRefused as refused:
+        _say(f"refused: {refused}")
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m propbt.eval_lab")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -102,8 +115,14 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--max-trade-points", type=float, default=None)
     add.add_argument("--min-share-within", type=float, default=None)
     add.add_argument("--max-total-share", type=float, default=None)
+    screen = commands.add_parser("screen", help="stage 1 on the platform: run a logged idea at 1 contract, in-sample")
+    screen.add_argument("strategy", help="the idea's strategy id or idea id, as in its screen block (e.g. a1)")
+    screen.add_argument("--instrument", default="MNQ", choices=("MNQ", "MES"))
+    screen.add_argument("--dry-run", action="store_true", help="run every check, then stop")
     args = parser.parse_args(argv)
 
+    if args.command == "screen":
+        return _screen(args)
     if args.command == "e2-regression":
         from propbt.eval_lab import regression as module
 
