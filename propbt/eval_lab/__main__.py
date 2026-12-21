@@ -6,7 +6,9 @@
     python -m propbt.eval_lab status [JOB_ID]
     python -m propbt.eval_lab cancel JOB_ID
     python -m propbt.eval_lab import FILE --tz ZONE --symbol MNQ --bar-minutes 5
-    python -m propbt.eval_lab screen STRATEGY --instrument MNQ [--dry-run]    # stage 1, natively; logged ideas only
+    python -m propbt.eval_lab screen STRATEGY --instrument MNQ [--dry-run] [--chain]   # stage 1, natively; logged ideas only
+    python -m propbt.eval_lab chain STRATEGY --instrument MNQ     # a screened survivor: parity, then its logged sweep
+    python -m propbt.eval_lab screen-queue ID [ID ...] [--chain]  # several logged ideas in turn, memory-aware, detached
 
 `parity` and `run` detach and return at once; `--foreground` keeps them in this process. Both resume when
 started again.
@@ -14,6 +16,7 @@ started again.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -79,15 +82,53 @@ def _import(args) -> int:
 
 
 def _screen(args: argparse.Namespace) -> int:
+    from propbt.eval_lab import workers
+    from propbt.eval_lab.screen import chain
     from propbt.eval_lab.screen import run as screen_run
     from propbt.eval_lab.screen.idea import ScreenRefused
 
     try:
-        screen_run.run(args.strategy, args.instrument, dry_run=args.dry_run, log=_say)
+        with workers.keep_awake():
+            done = screen_run.run(args.strategy, args.instrument, dry_run=args.dry_run, log=_say)
+        if args.chain and not args.dry_run:
+            _say(f"screened: {done['verdict']}")
+            if done["verdict"] != "SURVIVES THE SCREEN":
+                _say("not chained: only a survivor goes on to the Eval Lab")
+                return 0
+            chain.run(args.strategy, args.instrument, log=_say, limit=args.workers)
     except ScreenRefused as refused:
         _say(f"refused: {refused}")
         return 2
     return 0
+
+
+def _chain(args: argparse.Namespace) -> int:
+    from propbt.eval_lab.screen import chain
+    from propbt.eval_lab.screen.idea import ScreenRefused
+
+    try:
+        done = chain.run(args.strategy, args.instrument, log=_say, limit=args.workers)
+    except ScreenRefused as refused:
+        _say(f"refused: {refused}")
+        return 2
+    return 0 if done["chained"] else 1
+
+
+def _screen_queue(args: argparse.Namespace) -> int:
+    from propbt.eval_lab import job
+    from propbt.eval_lab.screen import queue
+    from propbt.eval_lab.screen import run as screen_run
+
+    if not args.foreground:
+        stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+        log_path = screen_run.screens_dir() / f"queue-{stamp}.log"
+        flags = ["--instrument", args.instrument, *(["--chain"] if args.chain else []), *_workers_flag(args)]
+        pid = job.detach(["screen-queue", *args.ideas, "--foreground", *flags], log_path)
+        _say(json.dumps({"pid": pid, "log": str(log_path)}))
+        return 0
+    state = queue.run(args.ideas, args.instrument, chain_survivors=args.chain, limit=args.workers, log=_say)
+    bad = {"failed", "refused"}
+    return 1 if any(item["status"] in bad for item in state["items"].values()) else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -119,10 +160,26 @@ def main(argv: list[str] | None = None) -> int:
     screen.add_argument("strategy", help="the idea's strategy id or idea id, as in its screen block (e.g. a1)")
     screen.add_argument("--instrument", default="MNQ", choices=("MNQ", "MES"))
     screen.add_argument("--dry-run", action="store_true", help="run every check, then stop")
+    screen.add_argument("--chain", action="store_true", help="if it survives, go on to parity and its logged sweep")
+    screen.add_argument("--workers", type=int, default=None, help="at most this many (for the chain)")
+    chain = commands.add_parser("chain", help="a screened survivor: parity, then the sweep its block logged")
+    chain.add_argument("strategy")
+    chain.add_argument("--instrument", default="MNQ", choices=("MNQ", "MES"))
+    chain.add_argument("--workers", type=int, default=None, help="at most this many")
+    queue = commands.add_parser("screen-queue", help="screen several logged ideas in turn (detached unless --foreground)")
+    queue.add_argument("ideas", nargs="+", help="idea ids or strategy ids, as in their screen blocks")
+    queue.add_argument("--instrument", default="MNQ", choices=("MNQ", "MES"))
+    queue.add_argument("--chain", action="store_true", help="chain each survivor into the Eval Lab afterwards")
+    queue.add_argument("--foreground", action="store_true")
+    queue.add_argument("--workers", type=int, default=None, help="at most this many")
     args = parser.parse_args(argv)
 
     if args.command == "screen":
         return _screen(args)
+    if args.command == "chain":
+        return _chain(args)
+    if args.command == "screen-queue":
+        return _screen_queue(args)
     if args.command == "e2-regression":
         from propbt.eval_lab import regression as module
 
