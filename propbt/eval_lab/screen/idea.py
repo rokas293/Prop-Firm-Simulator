@@ -196,20 +196,23 @@ def check_committed(idea: Idea, log_path: Path = LOG_PATH) -> None:
         raise ScreenRefused(f"{idea.id}: its screen block differs from the committed one; commit the change first")
 
 
-def result_heading(idea_id: str, instrument: str) -> str:
-    return f"#### {idea_id} native screen — {instrument} — "
+SCREEN_KIND = "native screen"
 
 
-def has_result(idea: Idea, instrument: str, log_path: Path = LOG_PATH) -> bool:
-    prefix = result_heading(idea.id, instrument)
+def result_heading(idea_id: str, instrument: str, kind: str = SCREEN_KIND) -> str:
+    return f"#### {idea_id} {kind} — {instrument} — "
+
+
+def has_result(idea: Idea, instrument: str, log_path: Path = LOG_PATH, kind: str = SCREEN_KIND) -> bool:
+    prefix = result_heading(idea.id, instrument, kind)
     section = next(s for s in sections(_read(log_path)) if s.id == idea.id)
     return any(line.startswith(prefix) for line in section.text.splitlines())
 
 
-def append_result(idea: Idea, instrument: str, block: str, log_path: Path = LOG_PATH) -> None:
+def append_result(idea: Idea, instrument: str, block: str, log_path: Path = LOG_PATH, kind: str = SCREEN_KIND) -> None:
     """Add `block` (a `####` subsection) at the end of the idea's entry. Nothing else in the file moves."""
-    if has_result(idea, instrument, log_path):
-        raise ScreenRefused(f"{idea.id} already has a native screen result for {instrument}")
+    if has_result(idea, instrument, log_path, kind):
+        raise ScreenRefused(f"{idea.id} already has its {kind} result for {instrument}")
     text = _read(log_path)
     newline = "\r\n" if "\r\n" in text else "\n"
     section = next(s for s in sections(text) if s.id == idea.id)

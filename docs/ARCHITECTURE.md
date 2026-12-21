@@ -45,6 +45,8 @@ propbt/
     level_fills.py   # the "level" mode's matcher: a TradingView fill's level -> the first of OUR minutes that reaches it
     sim.py           # numba simulator of the engine's per-bar loop; trusted only through parity.py
     parity.py job.py register.py results.py   # certificate, background jobs, best-of-N register, statistics
+    screen/          # stage 1 natively: idea.py (the logged `screen` block + committed-first checks), registry.py,
+                     # report.py (kill rules, per-year table, bootstrap CI), run.py, chain.py (parity + sweep), queue.py
   reporting/
     metrics.py       # expectancy, win rate, per-session/per-leg breakdown, fail reasons
     plots.py         # equity curves, distributions
@@ -55,6 +57,16 @@ propbt/
 Libraries: pandas or polars, numpy, pyyaml, typer, matplotlib, pytest.
 Numba/vectorization optional later for speed. Keep the engine
 deterministic and seedable.
+
+### The native screen (stage 1)
+`python -m propbt.eval_lab screen STRATEGY --instrument MNQ [--dry-run] [--chain]`, `chain STRATEGY`, and
+`screen-queue ID [ID ...] [--chain]` (detached, memory-aware via `workers.run_tasks`, resumable). An idea is run only if its
+`screen` block in EXPERIMENT_LOG.md is committed in HEAD and unchanged, its `params_hash` matches the strategy now, the
+instrument is listed and no result exists yet; the result is appended under the entry (never edited in). A `cross-check`
+idea never changes its stage-1 verdict and never chains. A chain needs a surviving screen, a `chain:` grid in the block and an
+`EvalStrategy` in `eval_lab/strategies.py`; that file is hashed into every parity certificate, so adding one is a separate,
+logged step followed by `e2-regression`. The screen package is outside every hashed file list so that it never invalidates a
+certificate. Kill rules and the A2 port: EXPERIMENT_LOG.md.
 
 ### Imported TradingView lists: two fill modes
 `python -m propbt.eval_lab import FILE --tz ZONE --symbol MNQ --bar-minutes 5 [--fill-mode auto|bar|level]`; the mode
