@@ -1,0 +1,12 @@
+# A2: overnight high/low sweep and reclaim (EXPERIMENT_LOG.md, "A2" and "A2 native port"; propbt/strategy/overnight_sweep.py).
+# KILLED at the Pine screen; ported natively only to cross-check the platform's screen against TradingView's.
+# All times are America/New_York wall clock. No top-level `legs` key on purpose: Autopilot cannot run this.
+strategy: overnight_sweep_reclaim
+symbol: MNQ
+
+window_end: "11:00"       # the reclaim bar (5 minutes) must end by this time; entry is the next bar's open
+target_r: 2.0             # target = this many risks from the reclaim bar's CLOSE
+stop_ticks: 1             # the stop is the sweep's extreme plus/minus this many ticks
+min_risk_points: 1.0      # skip a reclaim whose |close - stop| is under this
+flat_by: "15:55"          # flat by this time (the account's own 16:10 rule still applies)
+contracts: 1

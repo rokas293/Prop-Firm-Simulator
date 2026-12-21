@@ -190,6 +190,23 @@ note: retrofit - A1 was killed on 2026-12-09; this checks the screen against the
 - **Comparison bar, fixed now** (A1's): outside roll weeks, on days both traded, at least 95% the same direction and a median entry difference of at most 1 tick. Also reported, with no bar: same exit reason, exit within a tick, trades / net / PF by year for both, and everything inside roll weeks. Differences are reported, **not closed**: nothing is tuned toward the screen's 1.067.
 - **Not done here:** a native A2 sweep in the Eval Lab. The logged concern about the import's one-sided bracket stays untested.
 
+#### A2 on the native screen — logged 2026-12-21, before the native screen run
+- **What this runs:** `python -m propbt.eval_lab screen a2 --instrument MNQ`: the native port as fixed in "A2 native port" above, 1 contract, in-sample, data version 2, loss limits off, the engine's costs. The comparison with the TradingView list (`python -m propbt.research.a2_tv_compare`) is run with it.
+- **Cross-check, not a new test.** A2 is killed by the Pine screen. A native PF at or above 1.15 would not revive it. MES is not run.
+- **Expectation, written before the run:** a profit factor within about 0.1 of the screen's 1.067, below 1.15, so KILLED on profit factor. If the native number is far from that, the cause is looked for (data, fills, the port's open points) before anything is concluded.
+
+```screen
+id: A2
+strategy: a2
+purpose: cross-check
+instruments: [MNQ]
+data_version: 2
+contracts: 1
+kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
+params_hash: 59c8ab1b5aa3
+note: native port of the A2 Pine screen, to compare the platform's screen with TradingView's (PF 1.067)
+```
+
 ## How to fill a row (daily loop)
 
 1. Edit `propbt/config/strategy.yaml` — one change.
