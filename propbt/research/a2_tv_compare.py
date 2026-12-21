@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 from pathlib import Path
+from typing import Any
 
 from propbt.config import PROJECT_ROOT, load_contracts, load_prop_rules
 from propbt.data import versions
@@ -40,11 +41,11 @@ from propbt.strategy.overnight_sweep import (
     load_overnight_sweep_config,
 )
 
-ALIGNED = {"flat_by": "16:00"}
+ALIGNED_FLAT_BY = "16:00"      # where the Pine script filled its "flat by 15:55" exit
 
 
 def compare(export: Path, chart_timezone: str, data_version: int = 2, config: OvernightSweepConfig | None = None,
-            out_dir: Path | None = None) -> dict:
+            out_dir: Path | None = None) -> dict[str, Any]:
     config = config or load_overnight_sweep_config()
     tick = load_contracts()[config.symbol].tick_size
     bars = load_in_sample(config.symbol, data_version=data_version)
@@ -56,7 +57,7 @@ def compare(export: Path, chart_timezone: str, data_version: int = 2, config: Ov
 
     rules = limits_off(load_prop_rules())
     runs = {name: run_a2(bars, cfg, rules, roll_schedule=schedule) for name, cfg in (
-        ("rules", config), ("aligned", dataclasses.replace(config, **ALIGNED)),
+        ("rules", config), ("aligned", dataclasses.replace(config, flat_by=ALIGNED_FLAT_BY)),
     )}
     frames = {"TradingView": tv, **{name: native_frame(r.trades) for name, r in runs.items()}}
 
@@ -74,7 +75,7 @@ def compare(export: Path, chart_timezone: str, data_version: int = 2, config: Ov
         "rules vs TV, all": agreement(frames["rules"], tv, tick),
     }
     head = pairs["aligned vs TV, outside roll weeks"]
-    result = {
+    result: dict[str, Any] = {
         "pairs": pairs,
         "totals": {name: totals(f) for name, f in frames.items()},
         "tv_trades_dropped_outside_window": int((~inside).sum()),

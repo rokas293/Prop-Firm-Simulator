@@ -35,7 +35,7 @@ def market(days=("2024-03-12",), overrides=None, overnight=(OVERNIGHT_HIGH, OVER
     """Flat 1-minute bars from 18:00 ET the evening before the first day to 17:00 ET of the last, with an overnight
     range of `overnight` set by one bar at 03:00 ET each day. `overrides`: {(day, 'HH:MM'): (open, high, low, close)}."""
     overrides = overrides or {}
-    rows = {}
+    rows: dict[pd.Timestamp, tuple[float, ...]] = {}
     for day in days:
         previous = (pd.Timestamp(day) - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
         start, end = utc(previous, "18:00"), utc(day, "17:00")

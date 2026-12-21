@@ -203,7 +203,7 @@ instruments: [MNQ]
 data_version: 2
 contracts: 1
 kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
-params_hash: 59c8ab1b5aa3
+params_hash: edbf7b6715f0
 note: native port of the A2 Pine screen, to compare the platform's screen with TradingView's (PF 1.067)
 ```
 

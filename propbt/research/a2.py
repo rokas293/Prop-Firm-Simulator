@@ -49,7 +49,9 @@ def run_a2(
     )
     # Each trade's R is measured against its own fill-to-stop distance, as for A1.
     trades = [
-        dataclasses.replace(t, risk_dollars=abs(t.entry_price - t.sl_price) * spec.point_value * t.contracts)
+        dataclasses.replace(
+            t, risk_dollars=abs(t.entry_price - (t.entry_price if t.sl_price is None else t.sl_price))
+            * spec.point_value * t.contracts)
         for t in pair_trades(result.fills, tag_sessions(df, sessions)["session"])
     ]
     return A2Run(result=result, trades=trades, prop_rules=rules, double_reclaim_days=strategy.double_reclaim_days)
