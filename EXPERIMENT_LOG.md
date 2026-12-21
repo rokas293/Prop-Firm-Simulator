@@ -130,6 +130,21 @@ params_hash: a3ff70ecc8ca
 note: retrofit - A1 was killed on 2026-12-09; this checks the screen against the known native result
 ```
 
+#### A1 native screen — MNQ — 2026-12-21 (cross-check)
+- **Run:** the native engine, 1 contract, data version 2, in-sample only (2021-07-16 to 2024-10-11), loss limits and target off (not a Combine), the engine's costs. Strategy hash `a3ff70ecc8ca` (the block's), block committed at `8efd9b2`.
+- **Verdict by the rules in the block** (at least 200 trades, profit factor at least 1.15, no year over 50% of net profit): **KILLED**: profit factor 1.102 is below 1.15.
+- **Purpose is cross-check:** this does not change A1's stage-1 verdict; it tests the screen against the earlier result.
+- **Numbers:** 834 trades, profit factor **1.102**, net $7,186, win rate 42.2%, average win $221 / average loss -$146, expectancy $9 per trade (bootstrap 95% CI -$6 to $23), max closed-trade drawdown $3,471.
+- **Best year:** 2022, 36.5% of net profit.
+
+| Year | Trades | Net | PF | Win rate |
+|---|---|---|---|---|
+| 2021 | 118 | $2,287 | 1.297 | 49.2% |
+| 2022 | 258 | $2,622 | 1.091 | 43.0% |
+| 2023 | 257 | $772 | 1.043 | 38.5% |
+| 2024 | 201 | $1,505 | 1.092 | 41.8% |
+
+
 ### A2 — Overnight high/low sweep and reclaim (MNQ, MES) — logged 2026-12-18, before testing
 - **Idea:** at the New York open, price often runs the overnight high or low (stops resting there) and then snaps back. Fade the failed breakout.
 - **Rules:** overnight range = high/low from 18:00 ET (previous day) to 09:30 ET. Entry window 09:30–11:00 ET, 5-minute bars, decisions on bar close.
@@ -206,6 +221,27 @@ kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
 params_hash: edbf7b6715f0
 note: native port of the A2 Pine screen, to compare the platform's screen with TradingView's (PF 1.067)
 ```
+
+#### A2 native screen — MNQ — 2026-12-21 (cross-check)
+- **Run:** the native engine, 1 contract, data version 2, in-sample only (2021-07-16 to 2024-10-11), loss limits and target off (not a Combine), the engine's costs. Strategy hash `edbf7b6715f0` (the block's), block committed at `8efd9b2`.
+- **Verdict by the rules in the block** (at least 200 trades, profit factor at least 1.15, no year over 50% of net profit): **KILLED**: profit factor 1.068 is below 1.15; 2022 carries 70.7% of the net profit, more than 50%.
+- **Purpose is cross-check:** this does not change A2's stage-1 verdict; it tests the screen against the earlier result.
+- **Numbers:** 595 trades, profit factor **1.068**, net $1,943, win rate 34.3%, average win $150 / average loss -$73, expectancy $3 per trade (bootstrap 95% CI -$7 to $13), max closed-trade drawdown $2,974.
+- **Best year:** 2022, 70.7% of net profit.
+
+| Year | Trades | Net | PF | Win rate |
+|---|---|---|---|---|
+| 2021 | 85 | $888 | 1.283 | 37.6% |
+| 2022 | 181 | $1,374 | 1.136 | 34.3% |
+| 2023 | 188 | -$844 | 0.902 | 30.9% |
+| 2024 | 141 | $525 | 1.078 | 36.9% |
+
+
+#### A2 native cross-check vs TradingView — 2026-12-21 (`docs/experiments/A2_native_validation.md`)
+- **The native screen reproduces TradingView's:** 595 trades each, profit factor **1.068 vs 1.067**, net $1,943 vs $1,936, and the same sign in every year (2023 is the losing year in both: PF 0.902 native, 0.923 TradingView). The expectation logged beforehand (within about 0.1 of 1.067, below 1.15) held.
+- **Day by day** (flat at 16:00 as the screen did): 595 of 595 days traded by both, 100% the same direction, entry within a tick on 100% outside roll weeks (94.5% inside), same exit reason 99.3%. The comparison bar fixed in advance is met. 15 days differ; one early-close day (2022-11-25) is $97.50 of the $105 net gap, and the rest are small or in roll weeks. Five days with a different stop/target outcome are not traced.
+- **Read it as:** the platform's screen, run natively, agrees with a Pine screen on a rule whose open points were read from that screen's list, so the agreement on stop and target levels is by construction; the agreement on *which days trade and on which side* is the real check of the machinery.
+- **A2 stays killed.** The native screen also kills it on the logged rules (PF 1.068 < 1.15) and, by the best-year rule added on 2026-12-21, because 2022 carries 70.7% of the net profit (60.3% on the TradingView list). The screen's own verdict for an idea with `purpose: cross-check` changes nothing about A2's stage-1 verdict.
 
 ## How to fill a row (daily loop)
 
