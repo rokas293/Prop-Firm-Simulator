@@ -108,6 +108,45 @@ Every idea is logged here **before** it is tested, including the ones that die. 
 
   - **Neighbours:** the gap does not hold across sizes: next to the best config, $750 risk gives -1.7 and $250 gives +3.6.
 
+### A2 — Overnight high/low sweep and reclaim (MNQ, MES) — logged 2026-12-18, before testing
+- **Idea:** at the New York open, price often runs the overnight high or low (stops resting there) and then snaps back. Fade the failed breakout.
+- **Rules:** overnight range = high/low from 18:00 ET (previous day) to 09:30 ET. Entry window 09:30–11:00 ET, 5-minute bars, decisions on bar close.
+  - Short: price trades above the overnight high (the sweep), then a bar closes back below it (the reclaim) → short at the next bar's open. Stop 1 tick above the highest price of the sweep. Target = R × risk.
+  - Long: the mirror at the overnight low.
+  - Only the first reclaim per side is considered; skip it if the risk is under 1 point. One trade per day. Flat by 15:55 ET.
+- **Parameters fixed for the screen:** target 2R, 1 contract.
+- **Costs:** $0.65/side per contract, 1 tick slippage.
+- **Data:** in-sample only, 2021-07-16 → 2024-10-13 (TradingView Deep Backtesting, MNQ1! / MES1!, 5m).
+- **Kill if:** < 200 trades, profit factor < 1.15 after costs, or one year carries the result.
+- **Stage 1 result (Pine screen, MNQ1!, run 2026-12-18):** **KILLED by the pre-registered rule.** 595 trades, profit factor **1.067** (< 1.15), net +$1,937 on 1 contract, expectancy +$3.25/trade (bootstrap 95% CI −$6.85 to +$13.81, includes zero), 34.1% win rate, average win/loss 2.06, max drawdown $3,276 (intrabar). By year: 2021 PF 1.29, 2022 1.11, 2023 0.92 (−$661), 2024 1.08. Shorts PF 1.18 vs longs 0.96 — noted, but a shorts-only version would be a new idea found by looking at this result (data snooping) and must be logged and counted as such. MES not run.
+
+#### A2 calibration of the Pine-screen kill rule — logged 2026-12-18, before parity and the job
+- **Not a new idea.** A2 is dead by its pre-registered rule and stays dead whatever this shows. The question is whether the Eval Lab's pass-rate test agrees with a kill made on profit factor.
+- **Input:** the screen's trade list, `data/tv_A2_MNQ.xlsx` (Europe/Dublin, 5m, level fill mode, data version 2), import `9f72ac6c2bd9`. Accepted: 595 trades, 586 matched, 9 unmatched (1.5% of trades, 1.6% of absolute P&L), 99.1% within 5 points outside roll weeks, median difference 0.
+- **Grid (20 configs):** `docs/experiments/eval_lab_a2_mnq_calibration.json`. 1–5 MNQ contracts, daily loss limit on and off, consistency 50% and 55%, 20 random-entry seeds, in-sample only. Evidence rule as for A1.
+- **Concern found by reading the code, before any run:** a level-mode import keeps only the exit that happened (stop, target or time), and the random side gets just that one leg. A flipped stop-out has no target and a flipped winner has no stop, so the random side's bracket depends on how the real trade ended. This should push the random side down and the gap up.
+- **Test of the concern (diagnostic, not the headline):** the same simulator, seeds and configs, with every trade carrying A2's full bracket (stop at the sweep, target 2R, the screen's flat time) for both sides. The strategy's own attempts must come out identical to the job's.
+- **Result (2026-12-21, Eval Lab job `d0aee452b20d`, simulator `718726f63ffa`, in-sample only): an edge was not detected. This agrees with the Pine screen's kill, but only weakly. A2 stays dead.**
+  - **Order of proof:** parity 1,260 attempts, 0 mismatches, every balance bit-identical (resumed after an interrupted run); then the job. 779 attempt starts (2021-07-19 → 2024-07-22), 586 matched signals, none skipped. One local worker at a time during parity (about 0.5 GB each, 0.8 GB free); the job ran in 20 seconds.
+  - **Largest gap:** `n4_m1_psnone_dlloff_c50` (4 MNQ, daily limit off, consistency 50%) passes 24.1% of attempts, random entries 16.0%: **+8.2 points, 95% CI -5.5 to +25.8** (L = 20: -2.8 to +20.8; L = 120: -7.9 to +31.0).
+  - **Best-of-N:** 20 configs, 18 distinct outcomes (the two 1-contract consistency-55% configs repeat their 50% twins), 1 job. The bar (best gap any of the 20 random seeds reached over the same configs) is **+15.4 points**; 7 of the 20 seeds did at least +8.2 on their own best config. The gap is under the bar and the CI includes zero: no config meets the evidence rule.
+  - **All configs:** gaps -0.6 to +8.2, median +4.5, 16 of 20 above zero. Only the 1-contract configs have a CI entirely on one side of zero, and it is below zero (-1.3 to -0.1): 1 contract passes 0% of attempts against 0.6% for random (probably too small to reach the profit target in 60 days; not checked). CI widths for the other 16 are 24 to 31 points, so a gap of about 15 points could have gone undetected.
+  - **Highest raw pass rate** (not the headline): 24.3% (`n4_m1_psnone_dlloff_c55`), random 16.7%.
+
+| Config | Pass | Random | Gap | 95% CI (L = 60) | Gap 2021 / 22 / 23 / 24 | Fails on loss limit (random) |
+|---|---|---|---|---|---|---|
+| n4_m1_psnone_dlloff_c50 | 24.1% | 16.0% | +8.2 | -5.5 to +25.8 | +8.1 / +28.7 / -3.8 / -7.2 | 69% (82%) |
+| n4_m1_psnone_dlloff_c55 | 24.3% | 16.7% | +7.5 | -6.0 to +25.1 | +7.9 / +27.7 / -4.4 / -7.5 | 69% (82%) |
+| n4_m1_psnone_dllon_c50 | 23.7% | 17.0% | +6.7 | -6.3 to +23.8 | +7.5 / +26.9 / -6.9 / -5.5 | 66% (21%) |
+| n3_m1_psnone_dlloff_c50 | 20.4% | 14.0% | +6.5 | -7.1 to +24.0 | +12.6 / +25.6 / -2.9 / -16.1 | 58% (81%) |
+| n5_m1_psnone_dllon_c50 | 22.8% | 16.7% | +6.1 | -5.5 to +21.6 | -0.0 / +22.7 / -5.6 / +2.5 | 65% (20%) |
+
+  - **Year pattern:** 2022 carries the whole gap (+23 to +29 points); 2023 is negative in all 5 configs shown and 2024 in 4 of 5, the same shape as the screen's 2023 loss (PF 0.92). This is the "one year carries the result" kill, seen from the pass-rate side.
+  - **Neighbours:** the gap rises with size and then falls (4 contracts +8.2, 3 contracts +6.5, 5 contracts +5.5, 2 contracts +1.2), a smooth hump rather than a spike, but all of it inside the CIs.
+  - **Does it agree with the kill?** On the decision, yes: both say "not shown to work", and neither revives A2. As a second opinion it is weak. The Eval Lab did not contradict the screen, but with CIs about 27 points wide it could not have caught a modest edge either, and its point estimates are positive (median +4.5) for a strategy whose screen was PF 1.067 with a CI on expectancy that includes zero. Those two facts fit either a thin real edge or the bias below. They do not separate the two.
+  - **The concern logged above is not tested.** The diagnostic (full A2 bracket on both sides) needs code the Eval Lab does not have, so it was not run. The direction of the bias is as predicted (random side too weak, gap too large), so the positive gaps should be read as an upper bound. No conclusion is drawn about how much.
+  - **Calibration verdict, one data point:** a PF < 1.15 kill and a no-evidence Eval Lab result agreed on A2. They also agreed on A1. Neither run shows what the Eval Lab would say about a strategy the screen passes, so this does not show that the screen's kill rule is too strict or too loose.
+
 ## How to fill a row (daily loop)
 
 1. Edit `propbt/config/strategy.yaml` — one change.
