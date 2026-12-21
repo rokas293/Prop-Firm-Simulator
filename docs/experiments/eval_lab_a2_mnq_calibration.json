@@ -1,0 +1,10 @@
+{
+  "strategy": "import_9f72ac6c2bd9",
+  "symbol": "MNQ",
+  "data_version": 2,
+  "contracts": [1, 2, 3, 4, 5],
+  "dll_on": [true, false],
+  "consistency": [0.5, 0.55],
+  "seeds": 20,
+  "horizon_days": 60
+}
