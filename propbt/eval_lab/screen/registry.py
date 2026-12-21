@@ -19,7 +19,9 @@ from propbt.eval_lab import store
 from propbt.eval_lab.grid import canonical
 from propbt.reporting.metrics import Trade
 from propbt.research.a1 import limits_off, run_a1
+from propbt.research.a2 import run_a2
 from propbt.strategy.opening_range import load_opening_range_config
+from propbt.strategy.overnight_sweep import load_overnight_sweep_config
 
 
 class ScreenStrategy(ABC):
@@ -58,7 +60,26 @@ class A1Screen(ScreenStrategy):
         return run.trades
 
 
-REGISTRY: dict[str, type[ScreenStrategy]] = {"a1": A1Screen}
+class A2Screen(ScreenStrategy):
+    """The overnight high/low sweep and reclaim, as logged in "A2 native port": 5-minute decisions, 2R from the
+    reclaim close, flat 15:55. A cross-check of the screen against TradingView's; A2 stays killed."""
+
+    id = "a2"
+    code_files = ("strategy/overnight_sweep.py", "strategy/base.py", "research/a2.py", "config/strategy_a2.yaml")
+
+    def params(self) -> dict[str, Any]:
+        config = dataclasses.asdict(load_overnight_sweep_config())
+        config.pop("symbol")
+        return config
+
+    def trades(self, bars: pd.DataFrame, instrument: str, data_version: int) -> list[Trade]:
+        config = dataclasses.replace(load_overnight_sweep_config(), symbol=instrument, contracts=1)
+        run = run_a2(bars, config, limits_off(load_prop_rules()),
+                     roll_schedule=versions.roll_schedule(instrument, data_version))
+        return run.trades
+
+
+REGISTRY: dict[str, type[ScreenStrategy]] = {"a1": A1Screen, "a2": A2Screen}
 
 
 def get(strategy_id: str) -> ScreenStrategy:
