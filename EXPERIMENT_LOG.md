@@ -62,6 +62,12 @@ The point of this file: keep your daily tuning honest and reversible. Every time
 
 Every idea is logged here **before** it is tested, including the ones that die. Stages: Pine screen (in-sample only) → platform judge vs random entries → fresh-data test → paper trade → eval gate.
 
+**Stage 1 on the platform (from 2026-12-21).** The native screen (`python -m propbt.eval_lab screen`, being built) runs an idea at 1 contract, in-sample, data version 2, after costs, and applies the kill rules below. It refuses to run unless the idea's entry holds a `screen` block that is committed (in the branch's HEAD) before the run, and it appends its result under the entry. Kill rules, as logged for every idea so far plus one made precise here:
+- fewer than 200 trades;
+- profit factor below 1.15 after costs;
+- **one year carries the result: the best calendar year's net P&L is more than 50% of the total net profit** (checked only when the total is positive; partial years are shown as they are, not scaled). The earlier entries said "one year carries the result" without a number; A1 and A2 were both killed on profit factor alone, so this definition changed no verdict.
+A survivor of the screen is **not** an edge: it is an idea allowed into the Eval Lab. Ideas with a `purpose: cross-check` block (a native port of an already-judged idea) never change that idea's stage-1 verdict.
+
 ### A1 — NY 15-min opening-range breakout (MNQ, MES) — logged 2026-12-09, before testing
 - **Rules:** opening range = 9:30–9:45 ET high/low. One stop-entry breakout per day, 9:45–11:30 ET. Stop at the opposite side of the range, target 2R, flat by 15:55 ET. 1 contract.
 - **Costs:** $0.65/side per contract, 1 tick slippage.
@@ -146,6 +152,27 @@ Every idea is logged here **before** it is tested, including the ones that die. 
   - **Does it agree with the kill?** On the decision, yes: both say "not shown to work", and neither revives A2. As a second opinion it is weak. The Eval Lab did not contradict the screen, but with CIs about 27 points wide it could not have caught a modest edge either, and its point estimates are positive (median +4.5) for a strategy whose screen was PF 1.067 with a CI on expectancy that includes zero. Those two facts fit either a thin real edge or the bias below. They do not separate the two.
   - **The concern logged above is not tested.** The diagnostic (full A2 bracket on both sides) needs code the Eval Lab does not have, so it was not run. The direction of the bias is as predicted (random side too weak, gap too large), so the positive gaps should be read as an upper bound. No conclusion is drawn about how much.
   - **Calibration verdict, one data point:** a PF < 1.15 kill and a no-evidence Eval Lab result agreed on A2. They also agreed on A1. Neither run shows what the Eval Lab would say about a strategy the screen passes, so this does not show that the screen's kill rule is too strict or too loose.
+
+#### A2 native port — logged 2026-12-21, before any native run on real bars
+- **Why port a killed idea:** to see whether the platform's screen, run natively on our bars and costs, reproduces TradingView's (PF 1.067). It is a cross-check of the screen machinery, **not a new test**. **A2 stays killed by the Pine screen whatever the native numbers say**; a native PF at or above 1.15 does not revive it (a revival would be logged here as a new test first).
+- **What was read to fix the port's rules:** only the screen's trade list (`data/tv_A2_MNQ.xlsx`, import `9f72ac6c2bd9`, already looked at) and our 1-minute bars to rebuild the overnight range, to see what Pine did where the logged rule is silent. No native strategy has been run. Roll weeks (55 of the 595 trades) are left out of these checks because the two price series differ there.
+- **What the 540 non-roll-week trades show:**
+  - Every one reproduces the logged geometry on our bars: a 5-minute bar trades through the overnight extreme, and the reclaim bar closes back inside. The overnight range runs from 18:00 ET on the previous *calendar* day (Sunday 18:00 for Mondays) to 09:30 ET.
+  - The sweep and the reclaim can be the **same bar**: 158 of the 540 entries are on the 09:35 bar, so the 09:30–09:35 bar both swept and reclaimed. The last entry bar is 11:00, so "window 09:30–11:00" means the reclaim bar closes by 11:00.
+  - **Stop** = the sweep's extreme ± 1 tick, the sweep running from its first bar **through the reclaim bar inclusive**. Losing trades exit within 0.25 points of that level in 99.4% of 341 cases (median one tick worse, the stop's 1 tick of slippage).
+  - **Target** = 2 × (reclaim bar's **close** to the stop), measured from that close, **not from the fill**. All 168 target exits sit at 2.00 R on that basis (within 0.05), against 75.6% on a fill basis. The fill is the next bar's open, a median 0 and on average 0.38 points (absolute) from the close.
+  - **Flat:** all 32 flat exits fill at 16:00 ET (labelled "flat by 15:55"), as in A1.
+  - No trade in the list has a stop-to-close distance under 1.75 points, so the "skip if risk < 1 point" rule never bound there and cannot be checked against the list.
+- **Native port rules (fixed now):**
+  1. 5-minute bars built from the 1-minute bars; decisions only on a completed 5-minute bar; entry is a market order filled at the next bar's open.
+  2. Overnight range from 1-minute bars, 18:00 ET previous calendar day to 09:30 ET. No bar in that range, or a range of zero width: no trade that day.
+  3. Short: a bar with high above the overnight high is the sweep; the first bar (the sweep bar itself, or a later one) that closes back below it is the reclaim, if its close is by 11:00 ET. Long: the mirror. Only the first reclaim per side is considered, whether or not it is taken.
+  4. Stop: sweep extreme ± 1 tick, as above. Risk = |reclaim close − stop|, skipped if under 1 point. Target = reclaim close ∓ 2 × risk, in price levels, on the tick grid, the farther tick when between ticks (A1's rule).
+  5. One trade a day: the first reclaim in time order takes the day. If one bar reclaims both sides, no trade that day (not observable in the list; the number of such days is reported).
+  6. Flat by 15:55 ET through the engine's holding rule (early-close days flatten at the day's last bar). A second, "TV-aligned" setting flats at 16:00 and exists only for the comparison, as for A1.
+  7. Costs as everywhere: $0.65/side, 1 tick slippage on stop and market fills, 1 contract, limits off (not a Combine).
+- **Comparison bar, fixed now** (A1's): outside roll weeks, on days both traded, at least 95% the same direction and a median entry difference of at most 1 tick. Also reported, with no bar: same exit reason, exit within a tick, trades / net / PF by year for both, and everything inside roll weeks. Differences are reported, **not closed**: nothing is tuned toward the screen's 1.067.
+- **Not done here:** a native A2 sweep in the Eval Lab. The logged concern about the import's one-sided bracket stays untested.
 
 ## How to fill a row (daily loop)
 
