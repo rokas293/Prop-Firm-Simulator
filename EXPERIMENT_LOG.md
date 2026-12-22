@@ -243,6 +243,92 @@ note: native port of the A2 Pine screen, to compare the platform's screen with T
 - **Read it as:** the platform's screen, run natively, agrees with a Pine screen on a rule whose open points were read from that screen's list, so the agreement on stop and target levels is by construction; the agreement on *which days trade and on which side* is the real check of the machinery.
 - **A2 stays killed.** The native screen also kills it on the logged rules (PF 1.068 < 1.15) and, by the best-year rule added on 2026-12-21, because 2022 carries 70.7% of the net profit (60.3% on the TradingView list). The screen's own verdict for an idea with `purpose: cross-check` changes nothing about A2's stage-1 verdict.
 
+### A3 to A5: the rules they share — logged 2026-12-22, before any run on real bars
+
+- **Common to A3, A4 and A5 (fixed now):**
+  - 5-minute bars built from the 1-minute bars, aligned to the clock (09:30, 09:35, ...). A decision is made when a bar's last 1-minute bar arrives and reads nothing later; the order is a market order filled at the next bar's open. A window "from X to Y" holds a 5-minute bar if it starts at or after X and ends by Y, and the whole pattern (not only its last bar) must lie inside it.
+  - **Stop and target are price levels set at the decision, and the target is measured from the decision bar's close, not from the fill** (the fill is not known at the decision; A2's port found the TradingView screen measured it this way). Risk = |decision close - stop|; a setup whose risk is under 1 point is skipped. A skipped setup is used up (its side, or for A3 the day's direction) and is not replaced by a later one; the other side stays open.
+  - One trade per day, the first setup in time order. Flat by 15:55 ET through the engine's holding rule (an early-close day flattens at its last bar). Target prices go to the farther tick, as for A1 and A2.
+  - Loss limits and profit target off (not a Combine), as in the A1 and A2 screens. In-sample only (2021-07-16 to 2024-10-13), data version 2, MNQ; MES is not run.
+
+### A3 — Trend-day pullback (MNQ) — logged 2026-12-22, before any run on real bars
+- **Idea:** when the first hour moves far (relative to a normal day), the day tends to keep its direction; buy the first dip to a short-term average on a trend day, sell the first rally on a down day.
+- **Rules:**
+  - **Trend day:** at 10:30 ET the move is the close of the 5-minute bar ending 10:30 minus the open of the 09:30 bar. If |move| ≥ 0.5 × the average daily range of the previous 14 completed sessions, the day's direction is the sign of the move; otherwise no trade. Average daily range = the mean of (high - low) of the regular session (09:30-16:00 ET) over the 14 most recent earlier days the data has; fewer than 14 earlier days: no trade. Early-close and holiday sessions count as they are. Today is never in the average.
+  - **Entry:** from 10:30 to 14:00 (the pullback bar starts at or after 10:30 and ends by 14:00): with the trend up, the first 5-minute bar whose low is at or below the 20-bar EMA and that closes above it (strictly) goes long at the next bar's open. Mirror for a down day: high at or above the EMA, close below it.
+  - **EMA:** of the 5-minute closes, weight 2/21, over every 5-minute bar in the data (overnight included, continuous across days), seeded with the first close and not used before 20 bars; the value at a bar includes that bar's own close.
+  - **Stop:** that bar's low - 1 tick (high + 1 tick for a short). **Target:** 2R from the bar's close.
+- **Costs:** $0.65/side per contract and 1 tick slippage (the engine's, as for A1 and A2), 1 contract.
+- **Data:** in-sample only, 2021-07-16 → 2024-10-13, data version 2 (volume-rolled), MNQ, 5-minute bars from the 1-minute bars.
+- **Kill if:** < 200 trades, profit factor < 1.15 after costs, or the best calendar year's net P&L is more than 50% of the total net profit (the rules of the "Strategy funnel" section, as for every idea so far).
+- **Parameters fixed for the screen:** 0.5 × ADR, 14 sessions, EMA 20, 2R, 1 tick. None is tuned; they were given with the idea.
+- **Expectation, written before the run:** most intraday trend-following filters on index futures are near flat after costs; I expect a profit factor between 1.0 and 1.15 and a kill. The trend filter leaves only some days, so the 200-trade rule could bind.
+- **Known limits:** (1) it is a Stage 1 screen at 1 contract: a survivor is only allowed into the Eval Lab, it is not an edge; (2) A3, A4 and A5 are screened in one queue on the same in-sample bars, so the chance that at least one of three passes by luck is higher than for one idea alone; (3) the native screen runs the engine's fills (stop and target inside the bar, 1 tick of slippage on stops and market orders), not TradingView's; (4) no chain grid is logged, so a survivor is **not** chained into the Eval Lab by `--chain`: that needs a logged grid and an Eval Lab strategy first.
+
+```screen
+id: A3
+strategy: a3
+purpose: screen
+instruments: [MNQ]
+data_version: 2
+contracts: 1
+kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
+params_hash: 71cab9df71b9
+note: trend-day pullback, move 09:30-10:30 vs 0.5 x 14-session ADR, first 5m pullback to the 20-bar EMA, 2R
+```
+
+### A4 — VWAP stretch reversion (MNQ) — logged 2026-12-22, before any run on real bars
+- **Idea:** price that has stretched two volume-weighted standard deviations from the session VWAP tends to snap back toward it; fade the first bar that closes back inside the band.
+- **Rules:**
+  - **VWAP and sigma:** from the 09:30 bar of each day, on 5-minute bars, price p = (high + low + close) / 3 of the bar and weight = the bar's volume. vwap = Σ(p v) / Σ v; sigma = sqrt(max(Σ(p² v) / Σ v - vwap², 0)) (population). Each bar's values include that bar. Overnight bars are not in it.
+  - **Excursion:** from 10:00 to 15:00 (the excursion's first bar starts at or after 10:00 and the bar that ends it ends by 15:00): a bar that closes above vwap + 2 sigma starts an upper excursion; the first later bar that closes at or below that band ends it and goes short at the next bar's open, fading toward VWAP. Lower side: the mirror (close below vwap - 2 sigma, then the first bar that closes at or above it, long). Only the first excursion per side is considered, taken or skipped. A bar that closes beyond the band while an excursion is open just extends it.
+  - **Stop:** the highest high (lowest low) of the bars from the excursion's first bar through the bar that ends it, inclusive, + 1 tick (- 1 tick for a long). Risk = |close of the ending bar - stop|, skipped under 1 point.
+  - **Target:** the VWAP value at the ending bar (a fixed level, taken to the farther tick from that bar's close). Skipped if it is under 1R (1 × the risk) away from the close, or on the wrong side of it (the ending bar closed past the VWAP).
+- **Costs:** $0.65/side per contract and 1 tick slippage (the engine's, as for A1 and A2), 1 contract.
+- **Data:** in-sample only, 2021-07-16 → 2024-10-13, data version 2 (volume-rolled), MNQ, 5-minute bars from the 1-minute bars.
+- **Kill if:** < 200 trades, profit factor < 1.15 after costs, or the best calendar year's net P&L is more than 50% of the total net profit (the rules of the "Strategy funnel" section, as for every idea so far).
+- **Parameters fixed for the screen:** 2 sigma, 10:00-15:00, 1R minimum reward, 1 tick. None is tuned.
+- **Expectation, written before the run:** mean reversion to VWAP is the best-known intraday idea and so the most crowded; with the 1R floor and costs I expect a profit factor near 1.0, a win rate above 55% with average losses larger than average wins, and a kill. If a noisy sigma on thin sessions matters, that is read from the results; nothing is adjusted in advance.
+- **Known limits:** (1) it is a Stage 1 screen at 1 contract: a survivor is only allowed into the Eval Lab, it is not an edge; (2) A3, A4 and A5 are screened in one queue on the same in-sample bars, so the chance that at least one of three passes by luck is higher than for one idea alone; (3) the native screen runs the engine's fills (stop and target inside the bar, 1 tick of slippage on stops and market orders), not TradingView's; (4) no chain grid is logged, so a survivor is **not** chained into the Eval Lab by `--chain`: that needs a logged grid and an Eval Lab strategy first.
+
+```screen
+id: A4
+strategy: a4
+purpose: screen
+instruments: [MNQ]
+data_version: 2
+contracts: 1
+kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
+params_hash: 8f29778dea09
+note: VWAP stretch reversion, first 5m close back inside VWAP +/- 2 sigma, fade to the VWAP level, stop at the excursion extreme
+```
+
+### A5 — Prior-day level break and retest (MNQ) — logged 2026-12-22, before any run on real bars
+- **Idea:** yesterday's high and low are widely watched; when price breaks one and comes back to test it from the other side, the level acts as support (or resistance), so trade the retest in the direction of the break.
+- **Rules:**
+  - **Levels:** the high and low of the previous regular session (09:30-16:00 ET), the latest earlier day the data has (Monday uses Friday). Overnight is not part of them. **No trade on a day when the contract changed between that session and today's open** (data version 2 prices are not adjusted, so the levels would belong to the old contract); those days are counted and reported.
+  - **Break:** from 09:45 to 13:00 (the break bar, like every bar of the pattern, starts at or after 09:45 and ends by 13:00; a close above the level before 09:45 does not count): a 5-minute bar that closes above the prior-day high is a break. Once broken, the level stays broken for the day.
+  - **Retest:** the first LATER bar (not the break bar itself) whose low is at or below the level + 1 tick and that closes above the level goes long at the next bar's open. Mirror for the prior-day low: a bar that closes below it is the break; the first later bar whose high is at or above the level - 1 tick and that closes below the level goes short.
+  - **Stop:** the retest bar's low - 1 tick (high + 1 tick for a short). **Target:** 2R from the retest bar's close. The first retest per side is the only one considered, taken or skipped.
+- **Costs:** $0.65/side per contract and 1 tick slippage (the engine's, as for A1 and A2), 1 contract.
+- **Data:** in-sample only, 2021-07-16 → 2024-10-13, data version 2 (volume-rolled), MNQ, 5-minute bars from the 1-minute bars.
+- **Kill if:** < 200 trades, profit factor < 1.15 after costs, or the best calendar year's net P&L is more than 50% of the total net profit (the rules of the "Strategy funnel" section, as for every idea so far).
+- **Parameters fixed for the screen:** 09:45-13:00, within 1 tick, 2R, 1 tick. None is tuned. The "whole pattern inside the window" reading is a choice: the other reading (only the retest bar must be in the window) would also count breaks before 09:45; it is a different test and would be logged first.
+- **Expectation, written before the run:** price-level reactions are noisy; it needs a break and then a retest inside a 3 hour window, so the 200-trade rule could bind; I expect a profit factor of 1.0 to 1.1 and a kill.
+- **Known limits:** (1) it is a Stage 1 screen at 1 contract: a survivor is only allowed into the Eval Lab, it is not an edge; (2) A3, A4 and A5 are screened in one queue on the same in-sample bars, so the chance that at least one of three passes by luck is higher than for one idea alone; (3) the native screen runs the engine's fills (stop and target inside the bar, 1 tick of slippage on stops and market orders), not TradingView's; (4) no chain grid is logged, so a survivor is **not** chained into the Eval Lab by `--chain`: that needs a logged grid and an Eval Lab strategy first.
+
+```screen
+id: A5
+strategy: a5
+purpose: screen
+instruments: [MNQ]
+data_version: 2
+contracts: 1
+kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
+params_hash: e7e3fd15efec
+note: prior-day high/low break and retest, close beyond the level, first later bar within 1 tick that closes back beyond it, 2R
+```
+
 ## How to fill a row (daily loop)
 
 1. Edit `propbt/config/strategy.yaml` — one change.

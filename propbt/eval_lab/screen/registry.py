@@ -13,15 +13,23 @@ from typing import Any
 
 import pandas as pd
 
-from propbt.config import load_prop_rules
+from propbt.config import load_contracts, load_prop_rules
 from propbt.data import versions
 from propbt.eval_lab import store
 from propbt.eval_lab.grid import canonical
 from propbt.reporting.metrics import Trade
 from propbt.research.a1 import limits_off, run_a1
 from propbt.research.a2 import run_a2
+from propbt.research.five_minute import run_five_minute
 from propbt.strategy.opening_range import load_opening_range_config
 from propbt.strategy.overnight_sweep import load_overnight_sweep_config
+from propbt.strategy.prior_day_break import (
+    PriorDayBreakRetest,
+    load_prior_day_break_config,
+    switch_opens,
+)
+from propbt.strategy.trend_pullback import TrendDayPullback, load_trend_pullback_config
+from propbt.strategy.vwap_stretch import VwapStretchReversion, load_vwap_stretch_config
 
 
 class ScreenStrategy(ABC):
@@ -79,7 +87,68 @@ class A2Screen(ScreenStrategy):
         return run.trades
 
 
-REGISTRY: dict[str, type[ScreenStrategy]] = {"a1": A1Screen, "a2": A2Screen}
+FIVE_MINUTE_FILES = ("strategy/five_minute.py", "strategy/base.py", "research/five_minute.py")
+
+
+class A3Screen(ScreenStrategy):
+    """Trend-day pullback, as logged under "A3": the 09:30 to 10:30 move against half the 14-session average range,
+    then the first 5-minute pullback to the 20-bar EMA, 2R, flat 15:55."""
+
+    id = "a3"
+    code_files = (*FIVE_MINUTE_FILES, "strategy/trend_pullback.py", "config/strategy_a3.yaml")
+
+    def params(self) -> dict[str, Any]:
+        config = dataclasses.asdict(load_trend_pullback_config())
+        config.pop("symbol")
+        return config
+
+    def trades(self, bars: pd.DataFrame, instrument: str, data_version: int) -> list[Trade]:
+        config = dataclasses.replace(load_trend_pullback_config(), symbol=instrument, contracts=1)
+        strategy = TrendDayPullback(config, load_contracts()[instrument])
+        return run_five_minute(bars, instrument, strategy, config.flat_by, limits_off(load_prop_rules()),
+                               versions.roll_schedule(instrument, data_version)).trades
+
+
+class A4Screen(ScreenStrategy):
+    """VWAP stretch reversion, as logged under "A4": the first bar back inside the 2-sigma band, faded to VWAP."""
+
+    id = "a4"
+    code_files = (*FIVE_MINUTE_FILES, "strategy/vwap_stretch.py", "config/strategy_a4.yaml")
+
+    def params(self) -> dict[str, Any]:
+        config = dataclasses.asdict(load_vwap_stretch_config())
+        config.pop("symbol")
+        return config
+
+    def trades(self, bars: pd.DataFrame, instrument: str, data_version: int) -> list[Trade]:
+        config = dataclasses.replace(load_vwap_stretch_config(), symbol=instrument, contracts=1)
+        strategy = VwapStretchReversion(config, load_contracts()[instrument])
+        return run_five_minute(bars, instrument, strategy, config.flat_by, limits_off(load_prop_rules()),
+                               versions.roll_schedule(instrument, data_version)).trades
+
+
+class A5Screen(ScreenStrategy):
+    """Prior-day level break and retest, as logged under "A5": the first retest after a close beyond the level, 2R."""
+
+    id = "a5"
+    code_files = (*FIVE_MINUTE_FILES, "strategy/prior_day_break.py", "data/rolls.py", "config/strategy_a5.yaml")
+
+    def params(self) -> dict[str, Any]:
+        config = dataclasses.asdict(load_prior_day_break_config())
+        config.pop("symbol")
+        return config
+
+    def trades(self, bars: pd.DataFrame, instrument: str, data_version: int) -> list[Trade]:
+        config = dataclasses.replace(load_prior_day_break_config(), symbol=instrument, contracts=1)
+        schedule = versions.roll_schedule(instrument, data_version)
+        strategy = PriorDayBreakRetest(config, load_contracts()[instrument], switch_opens(schedule))
+        return run_five_minute(bars, instrument, strategy, config.flat_by, limits_off(load_prop_rules()),
+                               schedule).trades
+
+
+REGISTRY: dict[str, type[ScreenStrategy]] = {
+    "a1": A1Screen, "a2": A2Screen, "a3": A3Screen, "a4": A4Screen, "a5": A5Screen,
+}
 
 
 def get(strategy_id: str) -> ScreenStrategy:

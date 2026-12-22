@@ -1,0 +1,13 @@
+# A4: VWAP stretch reversion (EXPERIMENT_LOG.md, "A4"; propbt/strategy/vwap_stretch.py).
+# All times are America/New_York wall clock. No top-level `legs` key on purpose: Autopilot cannot run this.
+strategy: vwap_stretch_reversion
+symbol: MNQ
+
+window_start: "10:00"     # an excursion and its end bar must both lie inside [window_start, window_end]
+window_end: "15:00"
+band_sigmas: 2.0          # the band is session VWAP +/- this many volume-weighted standard deviations
+min_reward_r: 1.0         # skip if the VWAP target is under this many risks from the close
+stop_ticks: 1             # the stop is the excursion's extreme plus/minus this many ticks
+min_risk_points: 1.0      # skip a setup whose |close - stop| is under this
+flat_by: "15:55"          # flat by this time (the account's own 16:10 rule still applies)
+contracts: 1
