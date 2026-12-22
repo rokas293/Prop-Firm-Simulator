@@ -277,6 +277,20 @@ params_hash: 71cab9df71b9
 note: trend-day pullback, move 09:30-10:30 vs 0.5 x 14-session ADR, first 5m pullback to the 20-bar EMA, 2R
 ```
 
+#### A3 native screen — MNQ — 2026-12-22
+- **Run:** the native engine, 1 contract, data version 2, in-sample only (2021-08-19 to 2024-10-04), loss limits and target off (not a Combine), the engine's costs. Strategy hash `71cab9df71b9` (the block's), block committed at `0a95330`.
+- **Verdict by the rules in the block** (at least 200 trades, profit factor at least 1.15, no year over 50% of net profit): **KILLED**: 118 trades, fewer than 200; profit factor 0.823 is below 1.15.
+- **A3 is killed by its pre-registered rule.**
+- **Numbers:** 118 trades, profit factor **0.823**, net -$553, win rate 36.4%, average win $60 / average loss -$42, expectancy -$5 per trade (bootstrap 95% CI -$15 to $6), max closed-trade drawdown $864.
+- **Best year:** 2021, net profit is not positive.
+
+| Year | Trades | Net | PF | Win rate |
+|---|---|---|---|---|
+| 2021 | 20 | $308 | 2.249 | 50.0% |
+| 2022 | 32 | -$486 | 0.542 | 34.4% |
+| 2023 | 38 | $48 | 1.059 | 36.8% |
+| 2024 | 28 | -$422 | 0.578 | 28.6% |
+
 ### A4 — VWAP stretch reversion (MNQ) — logged 2026-12-22, before any run on real bars
 - **Idea:** price that has stretched two volume-weighted standard deviations from the session VWAP tends to snap back toward it; fade the first bar that closes back inside the band.
 - **Rules:**
@@ -303,6 +317,20 @@ params_hash: 8f29778dea09
 note: VWAP stretch reversion, first 5m close back inside VWAP +/- 2 sigma, fade to the VWAP level, stop at the excursion extreme
 ```
 
+#### A4 native screen — MNQ — 2026-12-22
+- **Run:** the native engine, 1 contract, data version 2, in-sample only (2021-07-16 to 2024-10-11), loss limits and target off (not a Combine), the engine's costs. Strategy hash `8f29778dea09` (the block's), block committed at `0a95330`.
+- **Verdict by the rules in the block** (at least 200 trades, profit factor at least 1.15, no year over 50% of net profit): **KILLED**: profit factor 0.848 is below 1.15.
+- **A4 is killed by its pre-registered rule.**
+- **Numbers:** 621 trades, profit factor **0.848**, net -$2,950, win rate 26.7%, average win $99 / average loss -$43, expectancy -$5 per trade (bootstrap 95% CI -$10 to $1), max closed-trade drawdown $5,521.
+- **Best year:** 2024, net profit is not positive.
+
+| Year | Trades | Net | PF | Win rate |
+|---|---|---|---|---|
+| 2021 | 84 | -$1,767 | 0.344 | 17.9% |
+| 2022 | 196 | -$3,072 | 0.622 | 23.0% |
+| 2023 | 194 | $145 | 1.030 | 29.9% |
+| 2024 | 147 | $1,744 | 1.457 | 32.7% |
+
 ### A5 — Prior-day level break and retest (MNQ) — logged 2026-12-22, before any run on real bars
 - **Idea:** yesterday's high and low are widely watched; when price breaks one and comes back to test it from the other side, the level acts as support (or resistance), so trade the retest in the direction of the break.
 - **Rules:**
@@ -328,6 +356,20 @@ kill: {min_trades: 200, min_pf: 1.15, max_best_year_share: 0.5}
 params_hash: e7e3fd15efec
 note: prior-day high/low break and retest, close beyond the level, first later bar within 1 tick that closes back beyond it, 2R
 ```
+
+#### A5 native screen — MNQ — 2026-12-22
+- **Run:** the native engine, 1 contract, data version 2, in-sample only (2021-07-20 to 2024-10-09), loss limits and target off (not a Combine), the engine's costs. Strategy hash `e7e3fd15efec` (the block's), block committed at `0a95330`.
+- **Verdict by the rules in the block** (at least 200 trades, profit factor at least 1.15, no year over 50% of net profit): **KILLED**: profit factor 0.847 is below 1.15.
+- **A5 is killed by its pre-registered rule.**
+- **Numbers:** 395 trades, profit factor **0.847**, net -$2,025, win rate 33.2%, average win $85 / average loss -$50, expectancy -$5 per trade (bootstrap 95% CI -$13 to $3), max closed-trade drawdown $3,500.
+- **Best year:** 2021, net profit is not positive.
+
+| Year | Trades | Net | PF | Win rate |
+|---|---|---|---|---|
+| 2021 | 56 | $787 | 1.647 | 48.2% |
+| 2022 | 118 | -$1,412 | 0.717 | 30.5% |
+| 2023 | 119 | -$313 | 0.902 | 32.8% |
+| 2024 | 102 | -$1,087 | 0.715 | 28.4% |
 
 ## How to fill a row (daily loop)
 

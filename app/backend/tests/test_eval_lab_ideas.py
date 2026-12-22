@@ -111,7 +111,8 @@ def test_ideas_carry_the_latest_result_per_symbol_and_list_unlogged_strategies(m
     # the key numbers never travel without their verdict and the best-of-N caveat
     assert result["verdict"]["title"] == "No edge detected" and result["caveat_short"] == "short j_new"
     assert found["session_open"]["results"] == []
-    assert found["vwap_mean_reversion"]["status"] == "active"
+    assert (found["a4"]["status"], found["a4"]["stage"], found["a4"]["stage_label"]) == ("killed", "pine_screen", "Native screen")
+    assert found["a4"]["code"] == "A4" and found["a4"]["results"] == []
     assert found["import_abc"]["status"] == "unlogged" and found["import_abc"]["stage"] is None
     assert "log" in found["import_abc"]["rules"].lower()
     assert found["import_abc"]["name"] == "Imported · list.csv"

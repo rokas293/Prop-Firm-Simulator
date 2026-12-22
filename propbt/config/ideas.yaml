@@ -42,35 +42,64 @@ ideas:
       strategy through the machinery.
     strategies: [a1]
     log: EXPERIMENT_LOG.md
-  - id: vwap_mean_reversion
-    name: VWAP mean reversion
-    rules: Not written down yet. Write the rules in EXPERIMENT_LOG.md before testing.
-    stage: written
-    status: active
-    kill_reason: null
-    strategies: []
-    log: ROADMAP.md
-  - id: overnight_sweep
+  - id: a2
     name: Overnight high/low sweep
-    rules: Not written down yet. Write the rules in EXPERIMENT_LOG.md before testing.
-    stage: written
-    status: active
-    kill_reason: null
+    code: A2
+    rules: >-
+      Overnight range is the high and low from 18:00 ET to 09:30 ET. Entry window 09:30 to 11:00 ET on 5-minute
+      bars. When price runs the overnight high (or low) and a bar then closes back inside, fade it at the next
+      open: stop 1 tick beyond the sweep's extreme, target a multiple of the risk.
+    stage: pine_screen
+    status: killed
+    kill_reason: >-
+      At the Pine screen, by the pre-registered rule: profit factor 1.067 on MNQ1!, below the 1.15 line. The
+      native screen agrees (595 trades, profit factor 1.068, and 2022 carries 70.7% of the net profit). The Eval
+      Lab calibration found no config meeting the evidence rule.
     strategies: []
-    log: ROADMAP.md
-  - id: trend_day_continuation
-    name: Trend-day continuation
-    rules: Not written down yet. Write the rules in EXPERIMENT_LOG.md before testing.
-    stage: written
-    status: active
-    kill_reason: null
+    log: EXPERIMENT_LOG.md
+  - id: a3
+    name: Trend-day pullback
+    code: A3
+    rules: >-
+      At 10:30 ET, if the move from the 09:30 open is at least half the average daily range of the previous 14
+      sessions, the day has a direction. From 10:30 to 14:00 ET, take the first 5-minute pullback to the 20-bar
+      EMA that closes back on the trend side. Stop beyond that bar, target 2R, one trade a day, flat by 15:55 ET.
+    stage: pine_screen
+    stage_label: Native screen
+    status: killed
+    kill_reason: >-
+      At the native screen, by the pre-registered rule, 2026-12-22: 118 trades (the rule asks for 200) and profit
+      factor 0.823 on MNQ, below the 1.15 line. Net -$553 after costs, expectancy -$5 a trade.
     strategies: []
-    log: ROADMAP.md
-  - id: prior_day_level
-    name: Prior-day level reaction
-    rules: Not written down yet. Write the rules in EXPERIMENT_LOG.md before testing.
-    stage: written
-    status: active
-    kill_reason: null
+    log: EXPERIMENT_LOG.md
+  - id: a4
+    name: VWAP stretch reversion
+    code: A4
+    rules: >-
+      From 09:30 ET, track the session VWAP and its volume-weighted standard deviation. From 10:00 to 15:00 ET,
+      after a 5-minute bar closes beyond VWAP plus or minus two deviations, fade the first bar that closes back
+      inside the band toward VWAP. Stop at the excursion's extreme, target the VWAP level, flat by 15:55 ET.
+    stage: pine_screen
+    stage_label: Native screen
+    status: killed
+    kill_reason: >-
+      At the native screen, by the pre-registered rule, 2026-12-22: profit factor 0.848 on MNQ over 621 trades,
+      below the 1.15 line. Net -$2,950 after costs, expectancy -$5 a trade. It lost in 2021 and 2022 and made money
+      only in 2024.
     strategies: []
-    log: ROADMAP.md
+    log: EXPERIMENT_LOG.md
+  - id: a5
+    name: Prior-day level break and retest
+    code: A5
+    rules: >-
+      Prior day's regular-session high and low. From 09:45 to 13:00 ET, after a 5-minute bar closes beyond a
+      level, the first later bar that comes back within a tick of it and closes beyond it again is taken in the
+      direction of the break. Stop beyond the retest bar, target 2R, flat by 15:55 ET.
+    stage: pine_screen
+    stage_label: Native screen
+    status: killed
+    kill_reason: >-
+      At the native screen, by the pre-registered rule, 2026-12-22: profit factor 0.847 on MNQ over 395 trades,
+      below the 1.15 line. Net -$2,025 after costs, expectancy -$5 a trade. Only 2021 was positive.
+    strategies: []
+    log: EXPERIMENT_LOG.md
