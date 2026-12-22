@@ -1,0 +1,13 @@
+# A5: prior-day level break and retest (EXPERIMENT_LOG.md, "A5"; propbt/strategy/prior_day_break.py).
+# All times are America/New_York wall clock. No top-level `legs` key on purpose: Autopilot cannot run this.
+strategy: prior_day_break_retest
+symbol: MNQ
+
+window_start: "09:45"     # a break and its retest bar must both lie inside [window_start, window_end]
+window_end: "13:00"
+retest_ticks: 1           # the retest bar's low (high) must come within this many ticks of the level, or beyond it
+target_r: 2.0             # target = this many risks from the retest bar's CLOSE
+stop_ticks: 1             # the stop is the retest bar's low (high) minus (plus) this many ticks
+min_risk_points: 1.0      # skip a setup whose |close - stop| is under this
+flat_by: "15:55"          # flat by this time (the account's own 16:10 rule still applies)
+contracts: 1

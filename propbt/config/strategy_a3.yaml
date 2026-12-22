@@ -1,0 +1,15 @@
+# A3: trend-day pullback (EXPERIMENT_LOG.md, "A3"; propbt/strategy/trend_pullback.py).
+# All times are America/New_York wall clock. No top-level `legs` key on purpose: Autopilot cannot run this.
+strategy: trend_day_pullback
+symbol: MNQ
+
+trend_time: "10:30"       # the move is measured from the 09:30 open to the close of the 5-minute bar ending now
+window_end: "14:00"       # the pullback bar (5 minutes) must end by this time; entry is the next bar's open
+move_adr_fraction: 0.5    # trend day if |move| >= this x the average daily range of the previous sessions
+adr_sessions: 14          # previous completed regular sessions (09:30-16:00) averaged for the daily range
+ema_bars: 20              # EMA of 5-minute closes
+target_r: 2.0             # target = this many risks from the pullback bar's CLOSE
+stop_ticks: 1             # the stop is the pullback bar's low (high) minus (plus) this many ticks
+min_risk_points: 1.0      # skip a setup whose |close - stop| is under this
+flat_by: "15:55"          # flat by this time (the account's own 16:10 rule still applies)
+contracts: 1
