@@ -62,9 +62,11 @@ Every idea goes through the same stages. Log it in `EXPERIMENT_LOG.md` **before*
 
 **Timebox:** 10 ideas through stage 2. If none survives, stop and reassess rather than keep tuning.
 
-Ideas: ~~A1 NY opening-range breakout~~ (killed, PF 1.14) · VWAP mean reversion · overnight high/low sweep · trend-day continuation · prior-day level reaction.
+**Timebox progress: 5 of 10 ideas tested, 0 survivors.** Each was killed at stage 1 by its pre-registered rule (`EXPERIMENT_LOG.md`).
 
-Closed: session-open strategy (R1/R2/E2 — negative expectancy; aggressive sizing passes ~24% but random entries pass ~22%; no edge). A1 (see `EXPERIMENT_LOG.md`).
+Ideas: ~~A1 NY opening-range breakout~~ (killed, PF 1.14) · ~~A2 overnight high/low sweep~~ (killed, PF 1.07; one year carries it) · ~~A3 trend-day pullback~~ (killed, PF 0.82, 118 trades) · ~~A4 VWAP stretch reversion~~ (killed, PF 0.85) · ~~A5 prior-day level break and retest~~ (killed, PF 0.85). Five more ideas to write down and test.
+
+Closed: session-open strategy (R1/R2/E2 — negative expectancy; aggressive sizing passes ~24% but random entries pass ~22%; no edge). A1 to A5 (see `EXPERIMENT_LOG.md`).
 
 ---
 
