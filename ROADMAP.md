@@ -109,6 +109,17 @@ Only add a CV line once the release is done.
 - **Done when:** one URL explains the whole project to a recruiter.
 - **Skill:** static site pipeline, Pages deploy.
 
+### Next: perfect the current workspace, then the TradingView-style upgrade
+1. **Polish first:** audit the existing replay/chart workspace and Eval Lab for bugs, rough edges and inconsistencies; fix them before adding features.
+2. **Then the TradingView-style upgrade** (parked until 1 is done), in this order:
+   - Multi-chart layouts: 1–4 synced panes, each with its own symbol and timeframe, crosshair/time sync, saved layouts.
+   - Replay like TradingView: replay all charts in sync or a single chart, start from a bar / a date / the first date / a **random bar**, step and speed controls, replay timeframe, resume the last replay.
+   - Blind study mode (for testing discretionary trading): random hidden dates, setup tags and A/B/C grades decided before playback, trades sent to the Eval Lab vs random entries.
+   - Indicators: session boxes, overnight and prior-day levels, VWAP + bands, EMAs, opening range, with a settings panel (computed on the backend).
+   - Drawing tools: fuller set (lines, channels, Fibonacci, …) and a floating style toolbar.
+   - Theme: the soft pastel chart canvas look.
+   - Reference screenshots (private, git-ignored): `reports/design-reference/`. Still wanted: indicators dialog + one indicator's settings, the layout grid menu, a selected drawing's style toolbar, chart settings → Appearance.
+
 ### Later
 Gap by year in the Eval Lab (#10) · the import's time-exit gap (#62) · parity check started from the app · pyarrow exit race outside the image smoke test (#65) · pandas-stubs (#66) · Dependency upgrade (pandas 3 / numpy 2.4) proven by CI · scheduled data updates with validation · paper trading from TradingView webhooks · real Combine tracking and payouts · Terraform for the VM · more instruments.
 
