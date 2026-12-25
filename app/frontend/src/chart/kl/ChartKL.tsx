@@ -60,6 +60,8 @@ import {
   reanchorRestoreIndex,
   rightMarginForPane,
   timeframeSwitchView,
+  fitScrollIndex,
+  fitSpan,
 } from './cameraPreserve'
 import { bucketStart, formingBar, lastIndexAtOrBefore, revealedBars, visibleBars } from '../replayBars'
 import { smoothFrame } from '../smoothCandle'
@@ -111,7 +113,7 @@ export interface ChartKLHandle {
   // Phase A1's "preserve Fit trade"). KLineCharts has no direct
   // setVisibleRange-by-time like Lightweight Charts -- this derives the
   // bar-space (zoom level) that fits the range into the pane's current
-  // pixel width, then scrolls to center it.
+  // pixel width, then scrolls so the range fills the view.
   fitRange: (from: number, to: number) => void
   // The first view of a session: the newest (cursor) bar in view, `visibleBars`
   // across the pane, the right margin applied -- placed instantly, never animated.
@@ -2735,20 +2737,16 @@ const ChartKL = forwardRef<ChartKLHandle, ChartKLProps>(function ChartKL(
   // "Reset chart view" (which calls it with the full loaded window).
   const fitRangeImpl = (from: number, to: number) => {
     withReadyChart(chartRef.current, loadedBarsRef.current.length > 0, (chart) => {
-      const seconds = tfToSeconds(requestRef.current.timeframe)
-      const width = chart.getSize()?.width
-      if (!seconds || !width) return
-      const barCount = Math.max(1, (to - from) / seconds)
+      const width = chart.getSize('candle_pane', 'main')?.width
+      const span = fitSpan(chart.getDataList().map((d) => d.timestamp / 1000), from, to)
+      if (!width || !span) return
       // setBarSpace (the zoom step) has no animation/duration parameter in
       // klinecharts' public API -- confirmed against the v10.0.3 type
-      // declarations, so only the pan (scrollToTimestamp) half of "fit
-      // trade" can ease. Still a real improvement over the previous
-      // duration:0 (an instant snap on both axes) -- matches
-      // scrollToTrade's own 200ms below, so a trade-list click and an "F"
-      // fit-trade press feel like the same motion (POLISH_ROADMAP Phase
-      // P6: "subtle easing on fit trade/scroll-to-trade").
-      chart.setBarSpace(width / barCount)
-      chart.scrollToTimestamp(((from + to) / 2) * 1000, 200)
+      // declarations, so only the pan half of "fit trade" can ease (200ms,
+      // the same as scrollToTrade's). It also clamps the zoom, so the bars
+      // actually on screen are read back before the range is placed.
+      chart.setBarSpace(width / (span.last - span.first + 1))
+      chart.scrollToDataIndex(fitScrollIndex(span, width / chart.getBarSpace().bar), 200)
     })
   }
 

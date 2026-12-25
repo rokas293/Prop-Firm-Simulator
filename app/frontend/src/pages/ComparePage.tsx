@@ -4,6 +4,7 @@ import { mixedDataNotice } from '../analytics/dataVersion'
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useEquity, useRun, useStats, type StatsScope } from '../api/hooks'
+import { defaultScope } from '../compass/defaultScope'
 import { useUiStore } from '../state/uiStore'
 import { useThemeStore, COMPARE_B_COLOR } from '../state/themeStore'
 import Card from '../components/Card'
@@ -25,13 +26,15 @@ interface MergedPoint {
 export default function ComparePage() {
   const compareRunIds = useUiStore((s) => s.compareRunIds)
   const setCompareRunIds = useUiStore((s) => s.setCompareRunIds)
-  const [scope, setScope] = useState<StatsScope>('oos')
+  const [pickedScope, setScope] = useState<StatsScope | null>(null)
   const colorA = useThemeStore((s) => s.colors.accent)
 
   const [idA, idB] = compareRunIds ?? [null, null]
 
   const { data: runA } = useRun(idA)
   const { data: runB } = useRun(idB)
+  // In-sample, unless neither run has anything there.
+  const scope: StatsScope = pickedScope ?? (defaultScope(runA) === 'oos' && defaultScope(runB) === 'oos' ? 'oos' : 'is')
   const { data: statsA } = useStats(idA, scope)
   const { data: statsB } = useStats(idB, scope)
   const { data: equityA } = useEquity(idA, 3000)

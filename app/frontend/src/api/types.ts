@@ -303,6 +303,10 @@ export interface StatsResponse {
   // G10: manual vs bot (Autopilot) trades.
   by_source?: Record<string, GroupStats>
   result: StatsResult | null
+  // The consistency line for this scope, in percent (the session's rule, else the rules config's);
+  // `consistency_rule_off` = the session switched the rule off.
+  consistency_limit_pct: number
+  consistency_rule_off: boolean
 }
 
 // Percentile keys are strings on the wire ("5", "25", "50", "75", "95").

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useAiStatus, useRun, useStats, useSummarizeRun, useTrades, type StatsScope } from '../api/hooks'
+import { defaultScope } from '../compass/defaultScope'
 import { useUiStore } from '../state/uiStore'
 import { filtersToStatsParams, scopeTradeParams, useTradeStore, type TradeFilters } from '../state/tradeStore'
 import { CHART_PANEL_ID, PROP_RISK_PANEL_ID } from '../workspace/panelIds'
@@ -212,11 +213,14 @@ export default function DashboardPanel({ containerApi }: IDockviewPanelProps) {
   const setFilter = useTradeStore((s) => s.setFilter)
   const clearFilters = useTradeStore((s) => s.clearFilters)
 
-  const [scope, setScope] = useState<StatsScope>('oos')
+  // Opens on in-sample: out-of-sample is often empty (a run that ends before the split) and is looked
+  // at on purpose. A run that starts on or after the split has nothing in-sample.
+  const [pickedScope, setScope] = useState<StatsScope | null>(null)
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
   const colors = useThemeStore((s) => s.colors)
 
   const { data: run } = useRun(runId)
+  const scope = pickedScope ?? defaultScope(run)
   // FXR_SPEC.md phase F6: a manual session (or all of an instrument's
   // sessions) is served through the same endpoints under a "bt:" run id.
   // It has no IS/OOS split, so the scope toggle is hidden for it, and its
@@ -249,7 +253,13 @@ export default function DashboardPanel({ containerApi }: IDockviewPanelProps) {
   const streaks = useMemo(() => summarizeStreaks(trades), [trades])
   const regime = useMemo(() => computeMaeMfeRegime(trades), [trades])
   const heat = useMemo(() => heatSummary(trades), [trades])
-  const score = useMemo(() => (stats ? computeCompassScore(stats.overall, trades) : null), [stats, trades])
+  const score = useMemo(
+    () =>
+      stats
+        ? computeCompassScore(stats.overall, trades, { limitPct: stats.consistency_limit_pct, off: stats.consistency_rule_off })
+        : null,
+    [stats, trades],
+  )
 
   // "Would've won but got stopped": exited at SL yet still traveled at
   // least the planned TP distance in favorable excursion at some point. One
@@ -331,7 +341,6 @@ export default function DashboardPanel({ containerApi }: IDockviewPanelProps) {
                 }`}
               >
                 {s.label}
-                {s.key === 'oos' && <span className="ml-1 text-[11px] opacity-70">(headline)</span>}
               </button>
             ))}
             {!run?.is_oos_split_date && (

@@ -62,7 +62,7 @@ export function useRequestPassLabSample() {
 // trip. Doesn't chase every filtered/scoped variant a panel might request
 // (e.g. Dashboard's IS-scoped trades depend on the run's own
 // is_oos_split_date, unknown until /runs/{id} itself resolves) -- just the
-// unfiltered trades list, the default ('oos') and 'all' stats scopes, and
+// unfiltered trades list, the default ('is') and 'all' stats scopes, and
 // the run metadata, which cover the first paint of every panel that opens
 // by default.
 export function usePrefetchRun() {
@@ -71,7 +71,7 @@ export function usePrefetchRun() {
     void queryClient.prefetchQuery({ queryKey: ['run', runId], queryFn: () => api.getRun(runId) })
     void queryClient.prefetchQuery({ queryKey: ['trades', runId, undefined], queryFn: () => api.getTrades(runId) })
     void queryClient.prefetchQuery({ queryKey: ['trades', runId, {}], queryFn: () => api.getTrades(runId, {}) })
-    void queryClient.prefetchQuery({ queryKey: ['stats', runId, 'oos'], queryFn: () => api.getStats(runId, 'oos') })
+    void queryClient.prefetchQuery({ queryKey: ['stats', runId, 'is'], queryFn: () => api.getStats(runId, 'is') })
     void queryClient.prefetchQuery({ queryKey: ['stats', runId, 'all'], queryFn: () => api.getStats(runId, 'all') })
   }
 }

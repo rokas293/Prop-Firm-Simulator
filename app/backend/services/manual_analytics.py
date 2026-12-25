@@ -1031,7 +1031,8 @@ def get_stats(
     instrument: Optional[str] = None,
     source: Optional[str] = None,
 ) -> models.StatsResponse:
-    _, df_all, replay = _session_replay(run_id)
+    session_in_scope, df_all, replay = _session_replay(run_id)
+    rules_cfg = session_engine_config(session_in_scope) if replay is not None and session_in_scope is not None else None
     df = filter_trades_frame(
         df_all, session=session, tag=tag, setup=setup, grade=grade, session_id=session_id, hour_ny=hour_ny,
         instrument=instrument, source=source,
@@ -1061,6 +1062,7 @@ def get_stats(
 
     multi_session = len(df) and df["session_id"].nunique() > 1
     return models.StatsResponse(
+        **prop_presets.consistency_line(rules_cfg),
         scope="all",
         overall=_group_stats(base["overall"]),
         by_leg={k: _group_stats(v) for k, v in base["by_leg"].items()},
