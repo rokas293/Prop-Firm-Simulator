@@ -106,6 +106,14 @@ def label_for(rules: models.PropRules, starting_balance: float) -> str:
     return CUSTOM
 
 
+def consistency_line(rules_cfg: Optional[PropRulesConfig] = None) -> dict:
+    """The StatsResponse consistency fields for a scope judged by `rules_cfg` (None = no session rules)."""
+    own = None if rules_cfg is None else rules_cfg.consistency_max_pct
+    line = own if own is not None else load_prop_rules().consistency_max_pct
+    assert line is not None, "prop_rules.yaml has no consistency rule"
+    return {"consistency_limit_pct": round(line * 100, 9), "consistency_rule_off": rules_cfg is not None and own is None}
+
+
 def engine_config(
     rules: models.PropRules, starting_balance: float, commissions: Optional[Dict[str, float]] = None
 ) -> PropRulesConfig:

@@ -13,57 +13,8 @@ import { activeFilterChips } from '../compass/filterChips'
 import Skeleton from '../components/Skeleton'
 import { fmtEtDateTime } from '../timeFormat'
 import { fmtPoints, fmtPrice, fmtUsd } from '../format'
+import { COLUMNS, MANUAL_COLUMNS, type SortColumn } from './tradeColumns'
 
-type SortColumn =
-  | 'entry_time'
-  | 'leg'
-  | 'session'
-  | 'side'
-  | 'size_contracts'
-  | 'entry_price'
-  | 'exit_price'
-  | 'exit_type'
-  | 'pnl_usd'
-  | 'r_multiple'
-  | 'mae_points'
-  | 'mfe_points'
-  | 'setup_name'
-  | 'grade'
-  | 'tags'
-
-// Width lives with the column definition (not a separate Tailwind class per
-// cell) so the header row and every virtualized body row derive their grid
-// from exactly the same source -- see GRID_TEMPLATE/GRID_TOTAL_WIDTH below
-// (POLISH_ROADMAP Phase P4: row-virtualized table, not a native <table>
-// with content-driven column widths).
-// `numeric` drives both the header's alignment (right, over its column's
-// numbers -- DESIGN_LANGUAGE.md section 6) and which cells get the `.num`
-// tabular/right-aligned treatment below (DESIGN_AUDIT.md T1/T2).
-const COLUMNS: { key: SortColumn; label: string; width: number; numeric?: boolean }[] = [
-  { key: 'entry_time', label: 'Entry time', width: 150 },
-  { key: 'leg', label: 'Leg', width: 110 },
-  { key: 'session', label: 'Session', width: 90 },
-  { key: 'side', label: 'Side', width: 64 },
-  { key: 'size_contracts', label: 'Size', width: 56, numeric: true },
-  { key: 'entry_price', label: 'Entry', width: 84, numeric: true },
-  { key: 'exit_price', label: 'Exit', width: 84, numeric: true },
-  { key: 'exit_type', label: 'Exit type', width: 84 },
-  { key: 'pnl_usd', label: 'PnL', width: 84, numeric: true },
-  { key: 'r_multiple', label: 'R', width: 64, numeric: true },
-  { key: 'mae_points', label: 'MAE', width: 64, numeric: true },
-  { key: 'mfe_points', label: 'MFE', width: 64, numeric: true },
-]
-
-// FXR_SPEC.md phase F6: a manual run's trades have no strategy "leg", so that
-// column becomes the journal's setup name, and grade + tags are added -- the
-// same table, the journal's own dimensions.
-const MANUAL_COLUMNS: typeof COLUMNS = [
-  ...COLUMNS.slice(0, 1),
-  { key: 'setup_name', label: 'Setup', width: 128 },
-  ...COLUMNS.slice(2),
-  { key: 'grade', label: 'Grade', width: 56 },
-  { key: 'tags', label: 'Tags', width: 160 },
-]
 const GRADE_OPTIONS = ['A', 'B', 'C'] as const
 const ROW_HEIGHT = 28
 
@@ -71,6 +22,43 @@ const ROW_HEIGHT = 28
 function sortValue(t: TradeRecord, col: SortColumn): string | number | null {
   if (col === 'tags') return t.tags && t.tags.length > 0 ? t.tags.join(', ') : null
   return t[col] ?? null
+}
+
+function TradeCell({ column, trade: t }: { column: SortColumn; trade: TradeRecord }) {
+  const text = (value: string) => <div className="truncate px-2 text-text">{value}</div>
+  const num = (value: string | number, tone = 'text-text') => <div className={`num truncate px-2 ${tone}`}>{value}</div>
+  switch (column) {
+    case 'entry_time':
+      return <div className="truncate whitespace-nowrap px-2 tabular-nums text-text">{fmtEtDateTime(t.entry_time)}</div>
+    case 'side':
+      return text(t.side)
+    case 'pnl_usd':
+      return num(fmtUsd(t.pnl_usd), t.pnl_usd >= 0 ? 'text-positive-fg' : 'text-negative-fg')
+    case 'r_multiple':
+      return num(t.r_multiple !== null ? t.r_multiple.toFixed(2) : '-')
+    case 'leg':
+      return text(t.leg ?? '-')
+    case 'setup_name':
+      return text(t.setup_name ?? '-')
+    case 'session':
+      return text(t.session ?? '-')
+    case 'size_contracts':
+      return num(t.size_contracts)
+    case 'entry_price':
+      return num(fmtPrice(t.entry_price, t.instrument))
+    case 'exit_price':
+      return num(fmtPrice(t.exit_price, t.instrument))
+    case 'exit_type':
+      return text(exitTypeLabel(t.exit_type))
+    case 'mae_points':
+      return num(fmtPoints(t.mae_points))
+    case 'mfe_points':
+      return num(fmtPoints(t.mfe_points))
+    case 'grade':
+      return text(t.grade ?? '-')
+    case 'tags':
+      return <div className="truncate px-2 text-text-muted">{t.tags && t.tags.length > 0 ? t.tags.join(', ') : '-'}</div>
+  }
 }
 
 // A standalone dockable panel (POLISH_ROADMAP Phase P1): no props from a
@@ -501,34 +489,9 @@ export default function TradeListPanel() {
                     selected ? 'bg-surface-2' : ''
                   }`}
                 >
-                  <div className="truncate whitespace-nowrap px-2 tabular-nums text-text">
-                    {fmtEtDateTime(t.entry_time)}
-                  </div>
-                  {manual ? (
-                    <div className="truncate px-2 text-text">{t.setup_name ?? '-'}</div>
-                  ) : (
-                    <div className="truncate px-2 text-text">{t.leg ?? '-'}</div>
-                  )}
-                  <div className="truncate px-2 text-text">{t.session ?? '-'}</div>
-                  <div className="truncate px-2 text-text">{t.side}</div>
-                  <div className="num truncate px-2 text-text">{t.size_contracts}</div>
-                  <div className="num truncate px-2 text-text">{fmtPrice(t.entry_price, t.instrument)}</div>
-                  <div className="num truncate px-2 text-text">{fmtPrice(t.exit_price, t.instrument)}</div>
-                  <div className="truncate px-2 text-text">{exitTypeLabel(t.exit_type)}</div>
-                  <div className={`num truncate px-2 ${t.pnl_usd >= 0 ? 'text-positive-fg' : 'text-negative-fg'}`}>
-                    {fmtUsd(t.pnl_usd)}
-                  </div>
-                  <div className="num truncate px-2 text-text">
-                    {t.r_multiple !== null ? t.r_multiple.toFixed(2) : '-'}
-                  </div>
-                  <div className="num truncate px-2 text-text">{fmtPoints(t.mae_points)}</div>
-                  <div className="num truncate px-2 text-text">{fmtPoints(t.mfe_points)}</div>
-                  {manual && (
-                    <>
-                      <div className="truncate px-2 text-text">{t.grade ?? '-'}</div>
-                      <div className="truncate px-2 text-text-muted">{t.tags && t.tags.length > 0 ? t.tags.join(', ') : '-'}</div>
-                    </>
-                  )}
+                  {columns.map((c) => (
+                    <TradeCell key={c.key} column={c.key} trade={t} />
+                  ))}
                 </div>
               )
             })}

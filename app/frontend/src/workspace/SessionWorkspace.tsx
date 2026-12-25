@@ -171,6 +171,7 @@ import {
   type UpdateTradeJournalRequest,
 } from '../api/types'
 import EmptyState from '../components/EmptyState'
+import NoBarsState from './NoBarsState'
 import { AUTOPILOT_SAVE_WINDOW_MS, createPersistBatcher, type PersistBatcher } from '../chart/persistBatcher'
 import { fmtEtDateTime, fmtEtLongDate, fmtEtLongDateTime } from '../timeFormat'
 import { fmtPrice } from '../format'
@@ -2435,6 +2436,9 @@ export default function SessionWorkspace({ sessionId }: { sessionId: string }) {
   }
   if (isError || !session) {
     return <EmptyState title="Failed to load session" hint={(error as Error | undefined)?.message} />
+  }
+  if (primaryQuery.data?.length === 0) {
+    return <NoBarsState startTime={session.start_time} onBack={() => selectSession(null)} />
   }
 
   const cursorBar = bars?.[cursorIndex]

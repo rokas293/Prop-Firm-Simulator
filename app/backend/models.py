@@ -180,6 +180,11 @@ class StatsResponse(BaseModel):
     by_source: Dict[str, GroupStats] = Field(default_factory=dict)
     by_backtest_session: Dict[str, GroupStats] = Field(default_factory=dict)
     result: Optional[StatsResult] = None
+    # The consistency line the Score tab judges against, in percent: the scope's own session rule
+    # when it has one, else the rules config's (prop_rules.yaml). `consistency_rule_off` says the
+    # session's rules switched the rule off, so the config's line is only a reference.
+    consistency_limit_pct: float
+    consistency_rule_off: bool = False
 
 
 class MonteCarloResponse(BaseModel):

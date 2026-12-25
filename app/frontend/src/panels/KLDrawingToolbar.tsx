@@ -427,13 +427,15 @@ export default function KLDrawingToolbar({
               {/* Explicit "open the variant picker" affordance -- always
                   available regardless of the main button's quick-arm
                   behavior above (TradingView's own small corner caret). */}
+              {/* Its enlarged hit area stops short of the button's middle: the
+                  middle selects the tool, only the corner opens the menu. */}
               <button
                 onClick={(e) => {
                   e.stopPropagation()
                   setOpenGroup((g) => (g === group ? null : group))
                 }}
                 aria-label={`More ${GROUP_LABELS[group]} tools`}
-                className="absolute -bottom-1 -right-1 flex h-3 w-3 items-center justify-center rounded-sm bg-bg text-text-muted before:absolute before:-bottom-1 before:-right-1 before:-left-3 before:-top-3 before:content-[''] hover:text-text"
+                className="absolute -bottom-1 -right-1 flex h-3 w-3 items-center justify-center rounded-sm bg-bg text-text-muted before:absolute before:-bottom-1 before:-right-1 before:-left-1 before:-top-1 before:content-[''] hover:text-text"
               >
                 <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
                   <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />

@@ -43,15 +43,22 @@ export function computeExpectancyComponent(overall: GroupStats): ScoreComponent 
   }
 }
 
-// Topstep's own consistency rule (CLAUDE.md section 3): the single best
-// trading day must be <= 50% of total profit when the target is hit. This
+// The consistency rule (docs/DATA_AND_RULES.md section 3): the single best
+// trading day may be at most a set share of total profit when the target is
+// hit. The share comes from the server (StatsResponse.consistency_limit_pct:
+// the session's rule or the rules config), never from a constant here. This
 // component estimates the same ratio continuously across the whole scoped
 // trade set (not just at the moment the target was reached, which is what
 // StatsResponse.result.consistency_passed checks) -- so it's a related but
 // distinct, clearly-labeled read, not a restatement of the engine's pass/fail.
-export const CONSISTENCY_FAIL_SHARE = 0.5
+export interface ConsistencyRule {
+  limitPct: number
+  // The session's own rules have no consistency line; limitPct is the config's, for reference.
+  off: boolean
+}
 
-export function computeConsistencyComponent(trades: TradeRecord[]): ScoreComponent {
+export function computeConsistencyComponent(trades: TradeRecord[], rule: ConsistencyRule): ScoreComponent {
+  const limitShare = rule.limitPct / 100
   const byDay = new Map<string, number>()
   for (const t of trades) {
     const day = t.trading_day ?? 'unknown'
@@ -60,12 +67,12 @@ export function computeConsistencyComponent(trades: TradeRecord[]): ScoreCompone
   const totalPnl = [...byDay.values()].reduce((a, b) => a + b, 0)
   const bestDayPnl = byDay.size > 0 ? Math.max(...byDay.values()) : 0
   const bestDayShare = totalPnl > 0 ? bestDayPnl / totalPnl : 0
-  const score = Math.round(100 * clamp01(1 - bestDayShare / CONSISTENCY_FAIL_SHARE))
+  const score = Math.round(100 * clamp01(1 - bestDayShare / limitShare))
   return {
     key: 'consistency',
     label: 'Consistency',
     score,
-    detail: `Best trading day is an estimated ${(bestDayShare * 100).toFixed(0)}% of total profit (Topstep's own rule fails a run at ${CONSISTENCY_FAIL_SHARE * 100}%)`,
+    detail: `Best trading day is an estimated ${(bestDayShare * 100).toFixed(0)}% of total profit (${rule.off ? `this session has no consistency rule; scored against ${rule.limitPct}%` : `the rule allows at most ${rule.limitPct}%`})`,
   }
 }
 
@@ -110,10 +117,10 @@ export function computeStopEfficiencyComponent(trades: TradeRecord[]): ScoreComp
   }
 }
 
-export function computeCompassScore(overall: GroupStats, trades: TradeRecord[]): CompassScore {
+export function computeCompassScore(overall: GroupStats, trades: TradeRecord[], rule: ConsistencyRule): CompassScore {
   const components = [
     computeExpectancyComponent(overall),
-    computeConsistencyComponent(trades),
+    computeConsistencyComponent(trades, rule),
     computeDrawdownComponent(overall),
     computeStopEfficiencyComponent(trades),
   ]

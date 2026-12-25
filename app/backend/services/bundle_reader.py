@@ -12,6 +12,7 @@ import pandas as pd
 
 from app.backend import models
 from app.backend.config import get_runs_dir
+from app.backend.services import prop_presets
 from propbt.reporting import run_bundle as rb
 
 
@@ -359,6 +360,7 @@ def get_stats(run_id: str, scope: str = "all", **filters) -> models.StatsRespons
     result = base_stats.get("result")  # pass/fail is a property of the whole run, not the scope
 
     return models.StatsResponse(
+        **prop_presets.consistency_line(),
         scope=scope,
         overall=_group_stats(stats["overall"]),
         by_leg={k: _group_stats(v) for k, v in stats["by_leg"].items()},

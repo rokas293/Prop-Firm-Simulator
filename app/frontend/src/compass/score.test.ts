@@ -72,13 +72,26 @@ describe('computeExpectancyComponent', () => {
   })
 })
 
+const RULE = { limitPct: 50, off: false }
+
 describe('computeConsistencyComponent', () => {
+  it('judges against the limit the server sends, not a built-in one', () => {
+    // Best day 52 of 100: over a 50% line, inside the 55% rule.
+    const trades = [makeTrade({ trading_day: '2025-03-03', pnl_usd: 52 }), makeTrade({ trading_day: '2025-03-04', pnl_usd: 48 })]
+    const at55 = computeConsistencyComponent(trades, { limitPct: 55, off: false })
+    expect(at55.score).toBeGreaterThan(0)
+    expect(at55.detail).toContain('at most 55%')
+    expect(at55.detail).not.toContain('50%')
+    expect(computeConsistencyComponent(trades, RULE).score).toBe(0)
+    expect(computeConsistencyComponent(trades, { limitPct: 55, off: true }).detail).toContain('no consistency rule')
+  })
+
   it('scores 100 when profit is evenly spread across many days', () => {
     const trades = Array.from({ length: 10 }, (_, i) =>
       makeTrade({ trade_id: i, trading_day: `2021-07-${10 + i}`, pnl_usd: 100 }),
     )
     // best day (100) / total (1000) = 10% share, well under the 50% fail threshold
-    expect(computeConsistencyComponent(trades).score).toBe(80)
+    expect(computeConsistencyComponent(trades, RULE).score).toBe(80)
   })
 
   it('scores 0 when a single day is the entire profit (fails the actual rule)', () => {
@@ -86,12 +99,12 @@ describe('computeConsistencyComponent', () => {
       makeTrade({ trade_id: 1, trading_day: '2021-07-16', pnl_usd: 1000 }),
       makeTrade({ trade_id: 2, trading_day: '2021-07-17', pnl_usd: 0 }),
     ]
-    expect(computeConsistencyComponent(trades).score).toBe(0)
+    expect(computeConsistencyComponent(trades, RULE).score).toBe(0)
   })
 
   it('does not divide by zero when total pnl is zero or negative', () => {
     const trades = [makeTrade({ trading_day: '2021-07-16', pnl_usd: -50 })]
-    expect(computeConsistencyComponent(trades).score).toBe(100)
+    expect(computeConsistencyComponent(trades, RULE).score).toBe(100)
   })
 })
 
@@ -152,7 +165,7 @@ describe('computeCompassScore', () => {
   it('averages the four components and reconciles the label set', () => {
     const overall = makeGroupStats()
     const trades = [makeTrade()]
-    const result = computeCompassScore(overall, trades)
+    const result = computeCompassScore(overall, trades, RULE)
     expect(result.components).toHaveLength(4)
     expect(result.components.map((c) => c.key)).toEqual(['expectancy', 'consistency', 'drawdown', 'stopEfficiency'])
     const expectedAvg = Math.round(result.components.reduce((s, c) => s + c.score, 0) / 4)

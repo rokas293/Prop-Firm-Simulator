@@ -139,3 +139,10 @@ def last_bar_time_at_or_before(instrument: str, t: int, data_version: int) -> in
     idx = _load_raw(instrument, data_version).index
     pos = idx.searchsorted(pd.Timestamp(t, unit="s", tz="UTC"), side="right") - 1
     return None if pos < 0 else int(idx[pos].value // 1_000_000_000)
+
+
+def first_bar_time_at_or_after(instrument: str, t: int, data_version: int) -> int | None:
+    """Open time of the earliest 1-minute bar at or after `t`, None after the data."""
+    idx = _load_raw(instrument, data_version).index
+    pos = idx.searchsorted(pd.Timestamp(t, unit="s", tz="UTC"), side="left")
+    return None if pos >= len(idx) else int(idx[pos].value // 1_000_000_000)

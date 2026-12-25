@@ -28,6 +28,7 @@ import uuid
 from functools import lru_cache, wraps
 from pathlib import Path
 from typing import List, Optional
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -186,6 +187,41 @@ def data_version_of(data: dict) -> int:
     return int(data.get("data_version", 1))
 
 
+# The replay opens on a feed of 1-minute bars reaching this far either side of the cursor
+# (computeWindow in workspace/SessionWorkspace.tsx). A start with no bar inside it would
+# open a blank session.
+_FEED_BEHIND_SECONDS = 15 * 3600
+_FEED_AHEAD_SECONDS = 35 * 3600
+_RANDOM_START_TRIES = 1000
+
+
+def _has_bars_around(asset: str, t: int, data_version: int) -> bool:
+    last = bar_service.last_bar_time_at_or_before(asset, t + _FEED_AHEAD_SECONDS, data_version)
+    return last is not None and last >= t - _FEED_BEHIND_SECONDS
+
+
+def _et_date(t: int) -> str:
+    d = dt.datetime.fromtimestamp(t, ZoneInfo("America/New_York"))
+    return f"{d.day} {d:%b %Y}"
+
+
+def _no_bars_message(asset: str, t: int, data_version: int) -> str:
+    before = bar_service.last_bar_time_at_or_before(asset, t, data_version)
+    after = bar_service.first_bar_time_at_or_after(asset, t, data_version)
+    near = [f"the last one before it is on {_et_date(before)}" if before is not None else "",
+            f"the next one is on {_et_date(after)}" if after is not None else ""]
+    return (f"{asset} has no bars around {_et_date(t)}: {' and '.join(n for n in near if n)}. "
+            "Choose a start date with data.")
+
+
+def _random_start(assets: List[str], lo: int, hi: int, data_version: int) -> int:
+    for _ in range(_RANDOM_START_TRIES):
+        start = random.randint(lo, hi)
+        if all(_has_bars_around(a, start, data_version) for a in assets):
+            return start
+    raise InvalidSessionRequest("could not find a random start with bars; choose a start date instead")
+
+
 def _resolve_window(assets: List[str], req: models.CreateSessionRequest, data_version: int) -> tuple:
     """(start_time, end_date) for the new session; end_date is None for an open-ended one.
 
@@ -210,12 +246,12 @@ def _resolve_window(assets: List[str], req: models.CreateSessionRequest, data_ve
         duration = req.random_duration_seconds
         if duration is None:
             buffered_hi = max(lo, hi - RANDOM_START_END_BUFFER_SECONDS)
-            return random.randint(lo, buffered_hi), None
+            return _random_start(assets, lo, buffered_hi, data_version), None
         if duration < ONE_MINUTE:
             raise InvalidSessionRequest("random_duration_seconds must be at least one minute")
         if lo + duration > hi:
             raise InvalidSessionRequest(f"a {duration}-second session is longer than {instrument}'s data")
-        start = random.randint(lo, hi - duration)
+        start = _random_start(assets, lo, hi - duration, data_version)
         return start, start + duration
 
     if req.random_duration_seconds is not None:
@@ -226,6 +262,9 @@ def _resolve_window(assets: List[str], req: models.CreateSessionRequest, data_ve
         raise InvalidSessionRequest(
             f"start_time {req.start_time} is outside {instrument}'s available data range [{lo}, {hi}]"
         )
+    for asset in assets:
+        if not _has_bars_around(asset, req.start_time, data_version):
+            raise InvalidSessionRequest(_no_bars_message(asset, req.start_time, data_version))
     if req.end_date is not None:
         if req.end_date <= req.start_time:
             raise InvalidSessionRequest(f"end_date {req.end_date} must be after start_time {req.start_time}")

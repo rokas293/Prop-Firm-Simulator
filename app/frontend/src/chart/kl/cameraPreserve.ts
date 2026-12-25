@@ -277,3 +277,34 @@ export function timeframeSwitchView({ anchor, afterTimes, newTimeframeSeconds, p
   }
   return { barSpace, scrollIndex: targetRealTo - RIGHT_EDGE_INDEX_OFFSET, visibleBars }
 }
+
+// ---- fitting a time range ----------------------------------------------------
+//
+// "Show me from..to": zoom so the range fills the pane, then put its END at the
+// right edge. scrollToTimestamp() pins the bar it is given to the right edge (see
+// the top of this file), so handing it the range's midpoint showed only the first
+// half -- a jumped-to trade sat off screen.
+
+export interface FitSpan {
+  // Index of the first and last loaded bar inside the range.
+  first: number
+  last: number
+}
+
+export function fitSpan(times: readonly number[], from: number, to: number): FitSpan | null {
+  if (times.length === 0) return null
+  let first = times.findIndex((t) => t >= from)
+  if (first < 0) first = times.length - 1
+  let last = first
+  while (last + 1 < times.length && times[last + 1] <= to) last += 1
+  return { first, last }
+}
+
+// The dataIndex to hand scrollToDataIndex so the span is centred in a pane
+// `visibleBars` wide: flush when the zoom is exactly the span's, centred when
+// the chart clamped the zoom and more bars are on screen.
+export function fitScrollIndex(span: FitSpan, visibleBars: number): number {
+  const count = span.last - span.first + 1
+  const rightEdge = Math.round(span.last + 1 + Math.max(0, visibleBars - count) / 2)
+  return rightEdge - RIGHT_EDGE_INDEX_OFFSET
+}
